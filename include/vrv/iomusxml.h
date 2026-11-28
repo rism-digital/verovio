@@ -707,6 +707,7 @@ private:
     std::vector<Dir *> m_dirStack;
     std::vector<Dynam *> m_dynamStack;
     std::vector<Gliss *> m_glissStack;
+    std::map<std::pair<int, std::string>, std::string> m_glissStops;
     std::vector<Harm *> m_harmStack;
     std::vector<Octave *> m_octaveStack;
     std::vector<Pedal *> m_pedalStack;
