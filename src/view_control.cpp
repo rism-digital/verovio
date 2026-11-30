@@ -81,9 +81,7 @@ void View::DrawControlElement(DeviceContext *dc, ControlElement *element, Measur
     // For dir, dynam, fermata, and harm, we do not consider the @tstamp2 for rendering
     if (element->IsAnyOf(std::array{ ANNOTSCORE, BEAMSPAN, BRACKETSPAN, FIGURE, GLISS, HAIRPIN, LV, OCTAVE, PHRASE,
             PITCHINFLECTION, SLUR, TIE })) {
-        // create placeholder
-        dc->StartGraphic(element, "", element->GetID());
-        dc->EndGraphic(element, this);
+        dc->CreateGraphicPlaceholder(element, "", element->GetID(), this);
         system->AddToDrawingList(element);
     }
     else if (element->Is(ARPEG)) {
@@ -1115,6 +1113,8 @@ void View::DrawPedalLine(
     assert(pedal->GetStart());
     assert(pedal->GetEnd());
 
+    const data_PEDALSTYLE style = pedal->GetDrawingStyle();
+
     int y = pedal->GetDrawingY();
     this->CalcOffsetY(dc, y);
 
@@ -1132,8 +1132,8 @@ void View::DrawPedalLine(
     if (spanningType == SPANNING_START_END || spanningType == SPANNING_START) {
         x1 -= startRadius;
         // With pedline we need to take into account the initial symbol
-        if ((pedal->GetForm() == PEDALSTYLE_pedline) || (pedal->GetForm() == PEDALSTYLE_pedstar)) {
-            x1 += m_doc->GetGlyphWidth(SMUFL_E650_keyboardPedalPed, staff->m_drawingStaffSize, false);
+        if ((style == PEDALSTYLE_pedline) || (style == PEDALSTYLE_pedstar)) {
+            x1 += m_doc->GetGlyphWidth(pedal->GetPedalGlyph(), staff->m_drawingStaffSize, false);
         }
     }
     // Adjust the end if necessary
@@ -1153,14 +1153,14 @@ void View::DrawPedalLine(
 
     // Opening bracket - but only if not a pedline value
     if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_START)) {
-        if ((pedal->GetForm() != PEDALSTYLE_pedline && pedal->GetForm() != PEDALSTYLE_pedstar)) {
+        if ((style != PEDALSTYLE_pedline) && (style != PEDALSTYLE_pedstar)) {
             this->DrawFilledRectangle(dc, x1, y, x1 + bracketSize / 2, y + lineWidth);
             this->DrawFilledRectangle(dc, x1, y, x1 + lineWidth, y + bracketSize);
         }
     }
     // Closing bracket
     if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_END)) {
-        if (pedal->GetForm() != PEDALSTYLE_pedstar) {
+        if (style != PEDALSTYLE_pedstar) {
             this->DrawFilledRectangle(dc, x2 - bracketSize / 2, y, x2, y + lineWidth);
             this->DrawFilledRectangle(dc, x2 - lineWidth, y, x2, y + bracketSize);
         }
@@ -2517,16 +2517,16 @@ void View::DrawPedal(DeviceContext *dc, Pedal *pedal, Measure *measure, System *
 
     dc->StartGraphic(pedal, "", pedal->GetID());
 
-    data_PEDALSTYLE form = pedal->GetPedalForm(m_doc, system);
+    const data_PEDALSTYLE style = pedal->GetDrawingStyle();
 
-    bool drawSymbol = (form != PEDALSTYLE_line);
-    if (pedal->GetDir() == pedalLog_DIR_up && form == PEDALSTYLE_pedline) drawSymbol = false;
+    bool drawSymbol = (style != PEDALSTYLE_line);
+    if ((pedal->GetDir() == pedalLog_DIR_up) && (style == PEDALSTYLE_pedline)) drawSymbol = false;
 
     // Draw a symbol, if it's not a line
     if (drawSymbol) {
 
         bool bounceStar = true;
-        if (form == PEDALSTYLE_altpedstar) bounceStar = false;
+        if (style == PEDALSTYLE_altpedstar) bounceStar = false;
 
         int drawingX = pedal->GetStart()->GetDrawingX() + pedal->GetStart()->GetDrawingRadius(m_doc);
 
@@ -3026,8 +3026,7 @@ void View::DrawSystemElement(DeviceContext *dc, SystemElement *element, System *
         // Create placeholder - A graphic for the end milestone will be created
         // but only if it is on a different system - See View::DrawEnding
         // The Ending is added to the System drawing list by View::DrawMeasure
-        dc->StartGraphic(element, "systemMilestone", element->GetID());
-        dc->EndGraphic(element, this);
+        dc->CreateGraphicPlaceholder(element, "systemMilestone", element->GetID(), this);
     }
     else if (element->Is(PB)) {
         dc->StartGraphic(element, "placeholder", element->GetID());
@@ -3133,13 +3132,6 @@ void View::DrawEnding(DeviceContext *dc, Ending *ending, System *system)
         spanningType = SPANNING_MIDDLE;
     }
 
-    if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_START)) {
-        dc->ResumeGraphic(ending, ending->GetID());
-    }
-    else {
-        dc->StartGraphic(ending, "", ending->GetID(), SPANNING);
-    }
-
     std::vector<Staff *> staffList;
     assert(system->GetDrawingScoreDef());
     assert(measure);
@@ -3158,7 +3150,17 @@ void View::DrawEnding(DeviceContext *dc, Ending *ending, System *system)
     else {
         staffList = measure->GetFirstStaffGrpStaves(system->GetDrawingScoreDef());
     }
+    if (staffList.empty()) return;
 
+    const bool resume = (spanningType == SPANNING_START_END) || (spanningType == SPANNING_START);
+    if (resume) {
+        dc->ResumeGraphic(ending, ending->GetID());
+    }
+    else {
+        dc->StartGraphic(ending, "", ending->GetID(), SPANNING);
+    }
+
+    View *boundingBoxView = NULL;
     for (Staff *staff : staffList) {
         if (!system->SetCurrentFloatingPositioner(staff->GetN(), ending, objectX, staff)) {
             continue;
@@ -3256,13 +3258,15 @@ void View::DrawEnding(DeviceContext *dc, Ending *ending, System *system)
         dc->ResetPen();
 
         dc->EndCustomGraphic();
+        dc->DrawGraphicBoundingBox(ending, this);
+        boundingBoxView = this;
     }
 
-    if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_START)) {
-        dc->EndResumedGraphic(ending, this);
+    if (resume) {
+        dc->EndResumedGraphic(ending, boundingBoxView);
     }
     else {
-        dc->EndGraphic(ending, this);
+        dc->EndGraphic(ending, boundingBoxView);
     }
 }
 
