@@ -3391,7 +3391,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                 }
             }
         }
-        else if (node.child("unpitched")) {
+        else if (node.child("unpitched").child("display-step")) {
             pugi::xml_node unpitched = node.child("unpitched");
             const std::string stepStr = unpitched.child("display-step").text().as_string();
             const int octaveNum = unpitched.child("display-octave").text().as_int();
