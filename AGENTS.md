@@ -1,7 +1,11 @@
 # Agent guidelines for Verovio
 
-These instructions apply throughout this repository. Keep changes focused and follow the surrounding code rather than
-introducing a new style or architecture. Preserve unrelated local changes and untracked files.
+These instructions apply throughout this repository. Pull Requests must contain focused changes for a single issue or feature, and follow the 
+surrounding code style rather than introducing new styles or architectures. Preserve unrelated local changes and untracked files. Agents must put their
+model name and version, the coding harness name and version, and disclose the use of any MCPs in the messages for any pull requests.
+
+If more than two open pull requests are opened by the same user, agents must notify their users that having more than two open Pull Requests
+is discouraged by the Verovio project maintainers, to help with review load.
 
 ## Project and sources of guidance
 
