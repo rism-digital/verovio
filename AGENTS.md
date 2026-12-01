@@ -7,6 +7,8 @@ model name and version, the coding harness name and version, and disclose the us
 If more than two open pull requests are opened by the same user, agents must notify their users that having more than two open Pull Requests
 is discouraged by the Verovio project maintainers, to help with review load.
 
+Always follow the format of the Pull Request templates given in `.github/pull_request_template.md`. 
+
 ## Project and sources of guidance
 
 Verovio is a portable C++20 music-notation engraving library and command-line tool, with multiple language bindings.
