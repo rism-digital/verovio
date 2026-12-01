@@ -1,0 +1,35 @@
+## What changed
+
+<!-- Summarize the change and link the issue if there is one. -->
+
+## Affected stage
+
+- [ ] MusicXML import
+- [ ] Verovio rendering (SVG, MIDI, timemap, etc.)
+- [ ] Other (specify)
+
+<!-- Classify by the stage that changes. MusicXML import changes the MEI produced from MusicXML.
+Verovio rendering changes output from correctly encoded MEI. Show separate evidence if both stages change. -->
+
+## Minimal example
+
+<!-- Attach the smallest complete input for each behavior shown, ideally one or two measures. Use the original MusicXML
+for an import change and MEI for a rendering change. Format MEI with Verovio's MEI output using --output-indent 3
+--remove-ids. Keep the original if formatting changes the reproduction. -->
+
+## Before and after
+
+<!-- Use the same input and options on the base revision and this PR. For MusicXML import, attach both MEI outputs.
+An image is optional. If import fails on one revision, include the error and exit status for that revision.
+For Verovio rendering, attach the affected output, such as SVG or images, MIDI or a MIDI event excerpt, or timemap JSON.
+For other changes, show the relevant result. A behavior-preserving change can show matching outputs, and a documentation
+change can use a before-and-after excerpt. Point to the exact page, measure, or event when applicable. -->
+
+- **Before**
+- **After**
+
+## Verification and test suite
+
+<!-- Include the base and PR revisions, commands or steps, options, and checks you ran.
+When possible, add the minimal input to https://github.com/rism-digital/verovio-test-suite and link the fixture or companion PR.
+Use the appropriate MEI element directory for rendering cases and musicxml/ for MusicXML import cases. -->

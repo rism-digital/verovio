@@ -3,7 +3,7 @@
 # This script need to be run from ./doc in the branch with the changes
 # add parameter true to rebuild the develop (reference) branch and tests
 
-# The path to the directory of tests in verovio.org
+# The path to the directory of the verovio-test-suite repository
 testdir="/Users/laurent/Documents/verovio/gh-pages/_tests"
 # The path to the directory of musicxml tests
 testmusicxmldir="/Users/laurent/Documents/verovio/gh-pages/musicxmlTestSuite"
