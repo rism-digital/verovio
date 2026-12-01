@@ -704,18 +704,22 @@ bool EditorToolkitNeume::Drag(std::string elementId, int x, int y, bool topLevel
             return false;
         }
 
-        // Move staff and all staff children with facsimiles
+        // Move staff and all staff children with facsimiles. Several elements can refer to the same zone
+        // (e.g., a neume and its nc, or two nc), so collect the zones first and shift each one only once.
         Zone *staffZone = staff->GetZone();
         assert(staffZone);
-        staffZone->ShiftByXY(x, -y);
+        std::set<Zone *> zones = { staffZone };
         ListOfObjects children;
         InterfaceComparison ic(INTERFACE_FACSIMILE);
         staff->FindAllDescendantsByComparison(&children, &ic);
-        for (auto it = children.begin(); it != children.end(); ++it) {
-            FacsimileInterface *fi = (*it)->GetFacsimileInterface();
+        for (Object *child : children) {
+            FacsimileInterface *fi = child->GetFacsimileInterface();
             assert(fi);
             Zone *zone = fi->GetZone();
-            if (zone) zone->ShiftByXY(x, -y);
+            if (zone) zones.insert(zone);
+        }
+        for (Zone *zone : zones) {
+            zone->ShiftByXY(x, -y);
         }
 
         this->SortStaves();
@@ -3677,13 +3681,14 @@ bool EditorToolkitNeume::ToggleNeumeConnection(std::vector<std::string> elementI
         return false;
     }
 
+    // @con is set on the second nc and describes its connection to the preceding nc
     Nc *currentNc = (firstIdx > secondIdx) ? firstNc : secondNc;
-    Staff *staff = vrv_cast<Staff *>(currentNc->GetFirstAncestor(STAFF));
-    assert(staff);
-    if (staff->m_drawingNotationType != NOTATIONTYPE_neume_hufnagel) {
-        LogError("Neume connections are supported only for Hufnagel notation.");
+
+    // Only toggle the extended connection; other connection types (gapped, looped) are left unchanged
+    if (currentNc->GetCon() == ncForm_CON_g || currentNc->GetCon() == ncForm_CON_l) {
+        LogError("The selected ncs already have a gapped or looped connection.");
         m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Neume connections are supported only for Hufnagel notation.");
+        m_editStatus.import("message", "The selected ncs already have a gapped or looped connection.");
         return false;
     }
 

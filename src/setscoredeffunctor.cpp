@@ -29,14 +29,17 @@ namespace vrv {
 //----------------------------------------------------------------------------
 
 ReplaceDrawingValuesInStaffDefFunctor::ReplaceDrawingValuesInStaffDefFunctor(const Clef *clef, const KeySig *keySig,
-    const Mensur *mensur, const MeterSig *meterSig, const MeterSigGrp *meterSigGrp)
+    const Mensur *mensur, const MeterSig *meterSig, const MeterSigGrp *meterSigGrp, const ScoreDef *newScoreDef)
     : Functor()
 {
+    assert(newScoreDef);
+
     m_clef = clef;
     m_keySig = keySig;
     m_mensur = mensur;
     m_meterSig = meterSig;
     m_meterSigGrp = meterSigGrp;
+    m_newScoreDef = newScoreDef;
 }
 
 FunctorCode ReplaceDrawingValuesInStaffDefFunctor::VisitStaffDef(StaffDef *staffDef)
@@ -56,6 +59,15 @@ FunctorCode ReplaceDrawingValuesInStaffDefFunctor::VisitStaffDef(StaffDef *staff
     if (m_meterSigGrp) {
         staffDef->SetCurrentMeterSigGrp(m_meterSigGrp);
     }
+
+    // The text styles of the staffDef take precedence over the ones of the scoreDef. When the initial scoreDef is
+    // applied to itself, the new staffDef is the staffDef itself, so its text styles are kept before merging the
+    // scoreDef ones.
+    const StaffDef *newStaffDef = m_newScoreDef->GetStaffDef(staffDef->GetN());
+    ScoreDefInterface staffDefTextStyles;
+    if (newStaffDef) staffDefTextStyles.MergeTextStyles(newStaffDef);
+    staffDef->MergeTextStyles(m_newScoreDef);
+    staffDef->MergeTextStyles(&staffDefTextStyles);
 
     return FUNCTOR_CONTINUE;
 }
@@ -284,7 +296,7 @@ FunctorCode ScoreDefSetCurrentFunctor::VisitScoreDef(ScoreDef *scoreDef)
     // m_setAsDrawing to true so it will then be taken into account at the next measure
     if (scoreDef->HasClefInfo(UNLIMITED_DEPTH) || scoreDef->HasKeySigInfo(UNLIMITED_DEPTH)
         || scoreDef->HasMensurInfo(UNLIMITED_DEPTH) || scoreDef->HasMeterSigGrpInfo(UNLIMITED_DEPTH)
-        || scoreDef->HasMeterSigInfo(UNLIMITED_DEPTH)) {
+        || scoreDef->HasMeterSigInfo(UNLIMITED_DEPTH) || scoreDef->HasTextStyles()) {
         m_upcomingScoreDef.ReplaceDrawingValues(scoreDef);
         m_upcomingScoreDef.m_insertScoreDef = true;
     }

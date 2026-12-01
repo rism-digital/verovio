@@ -118,6 +118,7 @@
 #import <VerovioFramework/findlayerelementsfunctor.h>
 #import <VerovioFramework/fing.h>
 #import <VerovioFramework/floatingobject.h>
+#import <VerovioFramework/fontstore.h>
 #import <VerovioFramework/fraction.h>
 #import <VerovioFramework/ftrem.h>
 #import <VerovioFramework/functor.h>
@@ -144,6 +145,7 @@
 #import <VerovioFramework/iohumdrum.h>
 #import <VerovioFramework/iomei.h>
 #import <VerovioFramework/iomusxml.h>
+#import <VerovioFramework/iomusxmloutput.h>
 #import <VerovioFramework/iopae.h>
 #import <VerovioFramework/iovolpiano.h>
 #import <VerovioFramework/jsonxx.h>
@@ -168,6 +170,7 @@
 #import <VerovioFramework/mensur.h>
 #import <VerovioFramework/metersig.h>
 #import <VerovioFramework/metersiggrp.h>
+#import <VerovioFramework/midibuilder.h>
 #import <VerovioFramework/midifunctor.h>
 #import <VerovioFramework/miscfunctor.h>
 #import <VerovioFramework/mnum.h>

@@ -35,9 +35,6 @@ const std::map<int, std::string> Option::s_durationEq
 const std::map<int, std::string> Option::s_elision = { { ELISION_regular, "regular" }, { ELISION_narrow, "narrow" },
     { ELISION_wide, "wide" }, { ELISION_unicode, "unicode" } };
 
-const std::map<int, std::string> Option::s_fontFallback
-    = { { FONT_FALLBACK_Leipzig, "Leipzig" }, { FONT_FALLBACK_Bravura, "Bravura" } };
-
 const std::map<int, std::string> Option::s_footer
     = { { FOOTER_none, "none" }, { FOOTER_auto, "auto" }, { FOOTER_encoded, "encoded" }, { FOOTER_always, "always" } };
 
@@ -54,7 +51,7 @@ const std::map<int, std::string> Option::s_multiRestStyle = { { MULTIRESTSTYLE_a
     { MULTIRESTSTYLE_default, "default" }, { MULTIRESTSTYLE_block, "block" }, { MULTIRESTSTYLE_symbols, "symbols" } };
 
 const std::map<int, std::string> Option::s_pedalStyle = { { PEDALSTYLE_NONE, "auto" }, { PEDALSTYLE_line, "line" },
-    { PEDALSTYLE_pedstar, "pedstar" }, { PEDALSTYLE_altpedstar, "altpedstar" } };
+    { PEDALSTYLE_pedline, "pedline" }, { PEDALSTYLE_pedstar, "pedstar" }, { PEDALSTYLE_altpedstar, "altpedstar" } };
 
 const std::map<int, std::string> Option::s_systemDivider = { { SYSTEMDIVIDER_none, "none" },
     { SYSTEMDIVIDER_auto, "auto" }, { SYSTEMDIVIDER_left, "left" }, { SYSTEMDIVIDER_left_right, "left-right" } };
@@ -925,9 +922,8 @@ Options::Options()
 
     m_inputFrom.SetInfo("Input from",
         "Select input format from: \"abc\", \"cmme.xml\", \"darms\", \"esac\", \"gabc\", \"humdrum\", "
-        "\"mei\", \"pae\", "
-        "\"volpiano\", \"xml\" "
-        "(musicxml), \"musicxml-hum\" (musicxml via humdrum) or \"mei-pb-serialized\"");
+        "\"mei\", \"pae\", \"volpiano\", \"xml\" (deprecated), "
+        "\"musicxml\", \"musicxml-hum\" (musicxml via humdrum) or \"mei-pb-serialized\"");
     m_inputFrom.Init("mei");
     m_inputFrom.SetKey("inputFrom");
     m_inputFrom.SetShortOption('f', false);
@@ -965,7 +961,7 @@ Options::Options()
 
     m_outputTo.SetInfo("Output to",
         "Select output format to: \"mei\", \"mei-pb\", \"mei-facs\", \"mei-basic\", \"svg\", \"midi\", \"timemap\", "
-        "\"expansionmap\", \"humdrum\", \"pae\" or \"mei-pb-serialized\"");
+        "\"expansionmap\", \"humdrum\", \"pae\", \"musicxml\" or \"mei-pb-serialized\"");
     m_outputTo.Init("svg");
     m_outputTo.SetKey("outputTo");
     m_outputTo.SetShortOption('t', true);
@@ -1095,6 +1091,10 @@ Options::Options()
     m_outputIndentTab.Init(false);
     this->Register(&m_outputIndentTab, "outputIndentTab", &m_general);
 
+    m_outputReleaseSchema.SetInfo("Output release MEI schema", "Output using the release version of the MEI schema");
+    m_outputReleaseSchema.Init(false);
+    this->Register(&m_outputReleaseSchema, "outputReleaseSchema", &m_general);
+
     m_outputSmuflXmlEntities.SetInfo(
         "Output SMuFL XML entities", "Output SMuFL characters as XML entities instead of hex byte codes ");
     m_outputSmuflXmlEntities.Init(false);
@@ -1196,6 +1196,17 @@ Options::Options()
         "Removes the xlink: prefix on href attributes for compatibility with some newer browsers");
     m_svgRemoveXlink.Init(false);
     this->Register(&m_svgRemoveXlink, "svgRemoveXlink", &m_general);
+
+    m_svgTextAsPaths.SetInfo("Render SVG text as paths",
+        "Render text as glyph outlines instead of SVG text elements, making the output independent of the fonts "
+        "available to the SVG renderer");
+    m_svgTextAsPaths.Init(false);
+    this->Register(&m_svgTextAsPaths, "svgTextAsPaths", &m_general);
+
+    m_svgTextEmbedFont.SetInfo("Embed text font in SVG",
+        "Embed the registered text fonts used in the SVG as base64 @font-face rules (ignored with svgTextAsPaths)");
+    m_svgTextEmbedFont.Init(false);
+    this->Register(&m_svgTextEmbedFont, "svgTextEmbedFont", &m_general);
 
     m_svgAdditionalAttribute.SetInfo("Add additional attribute in SVG",
         "Add additional attribute for graphical elements in SVG as \"data-*\", for "
@@ -1311,21 +1322,31 @@ Options::Options()
     m_font.Init("Leipzig");
     this->Register(&m_font, "font", &m_generalLayout);
 
-    m_fontAddCustom.SetInfo("Add custom font", "Add a custom music font as zip file");
-    m_fontAddCustom.Init();
-    this->Register(&m_fontAddCustom, "fontAddCustom", &m_generalLayout);
+    m_fontAddMusic.SetInfo("Add music font", "Register a static SMuFL OTF, TTF, WOFF, or WOFF2 font file");
+    m_fontAddMusic.Init();
+    this->Register(&m_fontAddMusic, "fontAddMusic", &m_generalLayout);
+
+    m_fontAddMusicAs.SetInfo(
+        "Add music font with alias", "Register a static SMuFL font using an ALIAS=FILE specification");
+    m_fontAddMusicAs.Init();
+    this->Register(&m_fontAddMusicAs, "fontAddMusicAs", &m_generalLayout);
+
+    m_fontAddText.SetInfo("Add text font", "Register a static text OTF, TTF, WOFF, or WOFF2 font file");
+    m_fontAddText.Init();
+    this->Register(&m_fontAddText, "fontAddText", &m_generalLayout);
+
+    m_fontAddTextAs.SetInfo(
+        "Add text font with alias", "Register a static text font using an ALIAS=FILE specification");
+    m_fontAddTextAs.Init();
+    this->Register(&m_fontAddTextAs, "fontAddTextAs", &m_generalLayout);
 
     m_fontFallback.SetInfo("Font fallback", "The music font fallback for missing glyphs");
-    m_fontFallback.Init(FONT_FALLBACK_Leipzig, &Option::s_fontFallback);
+    m_fontFallback.Init("Bravura");
     this->Register(&m_fontFallback, "fontFallback", &m_generalLayout);
 
-    m_fontLoadAll.SetInfo("Font init all", "Load all music fonts");
-    m_fontLoadAll.Init(false);
-    this->Register(&m_fontLoadAll, "fontLoadAll", &m_generalLayout);
-
-    m_fontTextLiberation.SetInfo("Font text Liberation", "Use the Liberation text font");
-    m_fontTextLiberation.Init(false);
-    this->Register(&m_fontTextLiberation, "fontTextLiberation", &m_generalLayout);
+    m_fontText.SetInfo("Text font", "Set the default registered text font family");
+    m_fontText.Init("Tinos");
+    this->Register(&m_fontText, "fontText", &m_generalLayout);
 
     m_graceFactor.SetInfo("Grace factor", "The grace size ratio numerator");
     m_graceFactor.Init(0.75, 0.5, 1.0);
@@ -2020,6 +2041,9 @@ bool Options::SetOutputTo(std::string const &outputTo)
     else if (outputTo == "pae") {
         m_outputToFormat = PAE;
     }
+    else if (outputTo == "musicxml") {
+        m_outputToFormat = MUSICXML;
+    }
     else if (outputTo == "mei-pb-serialized") {
         m_outputToFormat = SERIALIZATION;
     }
@@ -2060,6 +2084,7 @@ bool Options::SetInputFrom(std::string const &inputFrom)
         m_inputFromFormat = MEI;
     }
     else if ((inputFrom == "musicxml") || (inputFrom == "xml")) {
+        if (inputFrom == "xml") LogWarning("Input from 'xml' is deprecated, use 'musicxml' instead");
         m_inputFromFormat = MUSICXML;
     }
     else if (inputFrom == "md") {
