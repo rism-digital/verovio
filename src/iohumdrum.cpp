@@ -8567,7 +8567,6 @@ void HumdrumInput::addInstrumentDefinition(StaffDef *staffdef, hum::HTp partstar
     while (partstart != NULL) {
         if (partstart->isData()) {
             break;
-            ;
         }
         if (!partstart->isInterpretation()) {
             partstart = partstart->getNextToken();
