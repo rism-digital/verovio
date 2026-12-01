@@ -154,7 +154,7 @@ revisions. Issues should show the observed result and describe or illustrate the
 - **Other changes.** Show the relevant before-and-after result. For a change intended to preserve behavior, show
   matching results from a representative check. A documentation change can use a before-and-after excerpt.
 
-Prefer complete, valid examples with one or two measures and only the necessary staves, voices, and notation.
+Require complete, valid examples with one or two measures and only the necessary staves, voices, and notation.
 Include the original-format input or API driver for other importer or binding issues. If malformed input is the subject
 of the change, keep the relevant malformed data and explain why. Keep IDs that are referenced or needed to reproduce
 the behavior.
