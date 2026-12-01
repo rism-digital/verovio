@@ -169,7 +169,7 @@ build/cli/verovio -r data -f musicxml -t mei --output-indent 3 --remove-ids --xm
 
 Recheck the example after formatting. Keep the original input when reserializing it changes the behavior under test.
 
-When possible, add the minimal input to the [Verovio test suite](https://github.com/rism-digital/verovio-test-suite)
+When possible, open a pull request to add the minimal input to the [Verovio test suite](https://github.com/rism-digital/verovio-test-suite)
 and link the fixture or companion PR. Use the relevant element directory and follow its `element-NNN.mei` naming and
 header conventions for MEI. Put MusicXML import fixtures in `musicxml/`. The runner reads MEI-specific options as JSON
 CDATA in `meiHead/extMeta`. Supply those options explicitly in reproduction commands as well.
