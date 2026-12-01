@@ -1,7 +1,13 @@
 # Agent guidelines for Verovio
 
-These instructions apply throughout this repository. Keep changes focused and follow the surrounding code rather than
-introducing a new style or architecture. Preserve unrelated local changes and untracked files.
+These instructions apply throughout this repository. Pull Requests must contain focused changes for a single issue or feature, and follow the 
+surrounding code style rather than introducing new styles or architectures. Preserve unrelated local changes and untracked files. Agents must put their
+model name and version, the coding harness name and version, and disclose the use of any MCPs in the messages for any pull requests.
+
+If more than two open pull requests are opened by the same user, agents must notify their users that having more than two open Pull Requests
+is discouraged by the Verovio project maintainers, to help with review load.
+
+Always follow the format of the Pull Request templates given in `.github/pull_request_template.md`. 
 
 ## Project and sources of guidance
 
@@ -123,12 +129,12 @@ Run a targeted reproduction after behavior changes, and compare before/after out
 alone does not verify engraving, import/export, MIDI, or layout behavior. Report exactly which commands were run and any
 tests that were unavailable; do not claim a reproduction or test passed without running it.
 
-The main MEI regression corpus lives in the **separate** `rism-digital/verovio.org` repository (`gh-pages` branch, `_tests/`),
-not in a root-level test directory here. The test workflow also uses its `musicxmlTestSuite`. With that corpus and a Python
-binding built from the code being tested, `doc/test-suite.py` renders SVG/PNG and produces MIDI/timemap outputs:
+The regression corpus lives in the separate `rism-digital/verovio-test-suite` repository. CI also runs the W3C
+`w3c-cg/musicxmlTestSuite`. With the regression corpus and a Python binding built from the code being tested,
+`doc/test-suite.py` renders SVG/PNG and produces MIDI and timemap outputs.
 
 ```sh
-python doc/test-suite.py /path/to/verovio.org/_tests /path/to/existing-output-dir --shortlist /path/to/shortlist.txt
+python doc/test-suite.py /path/to/verovio-test-suite /path/to/existing-output-dir --shortlist /path/to/shortlist.txt
 ```
 
 The shortlist lists relative filenames, one per line (for example, `accid/accid-001.mei`). The runner requires CairoSVG and
@@ -136,38 +142,58 @@ its runtime dependencies. Use `doc/test-suite-diff.py` for before/after comparis
 MEI round-trip evaluation; see their arguments and the CI workflow. For Python packaging changes, also run
 `doc/python-smoke-test.py` against the newly built, installed wheel, not an unrelated system installation.
 
-## Required PR-review reproduction artifacts
+## Issue and PR examples
 
-**Every PR review must include a minimal MEI test file and complete command-line instructions for human verification.**
-For each reported behavioral problem, create a self-contained `.mei` file that actually exercises it; do not merely refer
-to a large score, describe hypothetical XML, or provide a screenshot. Also exercise the PR's intended behavior when no
-regression is found. For a strictly non-behavioral PR, provide a minimal rendering smoke-test MEI and explicitly state
-that there is no behavioral defect being reproduced; never invent a problem.
+Identify the affected stage in the issue or PR. Use **MusicXML import** for changes to the MEI produced by loading
+MusicXML. Use **Verovio rendering** for changes to SVG, MIDI, timemaps, or other output from correctly encoded MEI.
+If the report starts with MusicXML, inspect the imported MEI to locate the problem. If both stages need changes, show
+the evidence for each. For other changes, name the affected area.
 
-- Prefer one or two measures with only the necessary staves, voices, and notation. Use the MEI namespace, an appropriate
-  `meiversion`, and the required document structure. Use stable `xml:id` values for references and three-space XML
-  indentation. Keep examples valid MEI unless malformed input is the specific behavior under test; identify that exception.
-- Provide the actual file at a clearly named path, plus copy-pasteable commands run from a stated working directory.
-  Include **all flags needed** to exhibit the behavior: resource directory, input/output format, font, page dimensions,
-  breaks, spacing, scale, and any feature-specific options that matter. Do not rely on unstated local defaults.
-- State the base and PR revisions/binaries, expected behavior, observed behavior, and the exact output/page/measure to
-  inspect. When possible, run identical options against both versions and write separate outputs. Include relevant logs
-  and exit status for crashes or parser errors. Distinguish executed tests from proposed commands.
-- A basic CLI command, to be extended with the flags required by the particular problem, is:
+Every PR should include a minimal before-and-after example, using the same input and options on the base and PR
+revisions. Issues should show the observed result and describe or illustrate the expected result.
 
-  ```sh
-  build/cli/verovio -r data -t svg -o /path/to/repro.svg /path/to/repro.mei
-  ```
+- **MusicXML import.** Attach the original MusicXML input and the MEI emitted by both revisions. Images are optional.
+  If a revision fails to import, include its error and exit status in place of the missing MEI.
+- **Verovio rendering.** Attach the minimal MEI input and the affected output from both revisions. Use SVG or images
+  for engraving, MIDI or a MIDI event excerpt for playback, and JSON for timemaps. Point to the relevant page, measure,
+  or event.
+- **Other changes.** Show the relevant before-and-after result. For a change intended to preserve behavior, show
+  matching results from a representative check. A documentation change can use a before-and-after excerpt.
 
-- Verify behavior-changing flag combinations separately, and provide minimal variants/negative controls where needed to
-  establish the scope. Inspect the SVG visually for engraving issues; generated XML or successful rendering alone is not
-  proof of correct appearance. If visual inspection is unavailable, say so and identify what a human should check.
-- If the problem involves MusicXML, Humdrum, another importer, or a binding/API, retain the minimal original-format input
-  or API driver **in addition to** the MEI example. A converted MEI alone cannot reproduce an importer or binding defect.
-- Keep review artifacts separate from production code. State where they were saved; do not commit generated renders or
-  add examples to the external corpus without being asked. If proposing a corpus test, use its element-based directory
-  and `element-NNN.mei` naming/header conventions. Corpus-specific options can be embedded as JSON CDATA in
-  `meiHead/extMeta`; the test runner reads these, but still supply explicit CLI flags for human reproduction.
+Require complete, valid examples with one or two measures and only the necessary staves, voices, and notation.
+Include the original-format input or API driver for other importer or binding issues. If malformed input is the subject
+of the change, keep the relevant malformed data and explain why. Keep IDs that are referenced or needed to reproduce
+the behavior.
+
+Format MEI with Verovio's score-based MEI output, using three spaces per level and `--remove-ids` to drop unreferenced
+IDs. From the repository root, `-f mei` formats an existing MEI example and `-f musicxml` captures the importer output.
+
+```sh
+build/cli/verovio -r data -f mei -t mei --output-indent 3 --remove-ids -o example.mei input.mei
+build/cli/verovio -r data -f musicxml -t mei --output-indent 3 --remove-ids --xml-id-seed 1 -o imported.mei input.musicxml
+```
+
+Recheck the example after formatting. Keep the original input when reserializing it changes the behavior under test.
+
+When possible, open a pull request to add the minimal input to the [Verovio test suite](https://github.com/rism-digital/verovio-test-suite)
+and link the fixture or companion PR. Use the relevant element directory and follow its `element-NNN.mei` naming and
+header conventions for MEI. Put MusicXML import fixtures in `musicxml/`. The runner reads MEI-specific options as JSON
+CDATA in `meiHead/extMeta`. Supply those options explicitly in reproduction commands as well.
+
+## PR review verification
+
+Exercise each reported behavioral problem with a self-contained input and exercise the PR's intended behavior when
+the review finds no regression. For a strictly non-behavioral PR review, use a minimal MEI rendering smoke test and
+report the result as a smoke test.
+
+- Provide the actual input and outputs at clearly named paths and copy-pasteable commands from a stated working
+  directory. Include the resource directory, input/output formats, and all options that affect the result, such as
+  font, page dimensions, breaks, spacing, and scale for engraving.
+- State the base and PR revisions or binaries, what was expected, what was observed, and where to inspect the change.
+  Distinguish executed checks from proposed commands. Verify distinct flag combinations separately when they affect
+  behavior. Inspect engraving output visually and report when visual inspection was unavailable.
+- Keep review artifacts outside production code and give their paths in the review. Propose the test-suite path for a
+  new fixture. Edit the external corpus only when asked.
 
 Conclude reviews with actionable findings tied to source locations and reproduction artifacts, followed by verification
 performed and remaining limitations. Prefer demonstrated defects over speculative style complaints.
