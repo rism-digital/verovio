@@ -359,7 +359,6 @@ void ExpansionMap::ToJson(std::string &output)
         jsonxx::Array expandedIds;
         for (auto i : ids) expandedIds << i;
         expansionmap << id << expandedIds;
-        ;
     }
     output = expansionmap.json();
 }

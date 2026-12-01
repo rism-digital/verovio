@@ -509,7 +509,6 @@ void SvgDeviceContext::StartTextGraphic(Object *object, const std::string &gClas
         assert(att);
         if (att->HasSpace()) {
             m_currentNode.append_attribute("xml:space") = att->GetSpace().c_str();
-            ;
         }
     }
 }

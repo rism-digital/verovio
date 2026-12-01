@@ -300,10 +300,7 @@ int DarmsInput::do_Clef(int pos, const char *data)
         mclef->SetShape(CLEFSHAPE_F);
         switch (position) {
             case 3: mclef->SetLine(3); break;
-            case 5:
-                mclef->SetLine(4);
-                ;
-                break;
+            case 5: mclef->SetLine(4); break;
             case 7: mclef->SetLine(5); break;
             default: LogWarning("DARMS import: Invalid F clef on line %i", position); break;
         }

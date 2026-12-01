@@ -143,7 +143,6 @@ FunctorCode SyncFromFacsimileFunctor::VisitPb(Pb *pb)
             m_currentPage->m_pageMarginLeft = m_pageMarginLeft;
             // Calculate the right margin looking at the surface lrx and zone lrx
             m_currentPage->m_pageMarginRight = m_currentPage->m_pageWidth - zone->GetLrx() * DEFINITION_FACTOR;
-            ;
             m_doc->UpdatePageDrawingSizes();
         }
     }
