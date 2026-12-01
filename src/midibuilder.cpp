@@ -149,7 +149,7 @@ void MIDIBuilder::Build(Doc &doc)
                 tuningDef = buffer.str();
             }
             else {
-                LogError("Tuning file '%s' is not recognized", midiTuningFile.c_str());
+                LogError("Tuning file '{}' is not recognized", midiTuningFile);
             }
         }
         else {
@@ -162,7 +162,7 @@ void MIDIBuilder::Build(Doc &doc)
             }
             else {
                 delete tuning;
-                LogWarning("Error parsing tuning %s", f.good() ? "file" : "definition");
+                LogWarning("Error parsing tuning {}", f.good() ? "file" : "definition");
             }
         }
     }
@@ -208,7 +208,7 @@ void MIDIBuilder::Build(Doc &doc)
                     midiTrack = instrDef->GetMidiTrack();
                     this->EnsureTrack(midiTrack);
                     if (midiTrack > 255) {
-                        LogWarning("A high MIDI track number was assigned to staff %d", staffDef->GetN());
+                        LogWarning("A high MIDI track number was assigned to staff {}", staffDef->GetN());
                     }
                 }
                 if (instrDef->HasMidiInstrnum()) {
@@ -282,7 +282,7 @@ void MIDIBuilder::Build(Doc &doc)
             generateMIDI.SetInstrDef(instrDef);
             generateMIDI.SetCustomTuning(scoreDef->GetCustomTuning());
 
-            // LogDebug("Exporting track %d ----------------", midiTrack);
+            // LogDebug("Exporting track {} ----------------", midiTrack);
             doc.Process(generateMIDI);
 
             tempoEventTicks = generateMIDI.GetTempoEventTicks();

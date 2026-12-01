@@ -800,7 +800,7 @@ public:
         if (!alias.empty()
             && ((alias.find('=') != std::string::npos)
                 || std::ranges::all_of(alias, [](unsigned char character) { return std::isspace(character); }))) {
-            LogError("Font alias '%s' is invalid.", alias.c_str());
+            LogError("Font alias '{}' is invalid.", alias);
             return {};
         }
         const size_t size = static_cast<size_t>(length);
@@ -857,21 +857,19 @@ public:
         const FamilyKey familyKey{ kind, family };
         const AliasMap::const_iterator canonicalAlias = m_aliases.find(familyKey);
         if ((canonicalAlias != m_aliases.end()) && (canonicalAlias->second != family)) {
-            LogError("Font family '%s' is already registered as an alias for '%s'.", family.c_str(),
-                canonicalAlias->second.c_str());
+            LogError("Font family '{}' is already registered as an alias for '{}'.", family, canonicalAlias->second);
             return {};
         }
         FamilyKey aliasKey{ kind, alias };
         bool addAlias = false;
         if (!alias.empty() && (alias != family)) {
             if (m_families.contains(aliasKey)) {
-                LogError("Font alias '%s' conflicts with an existing canonical family.", alias.c_str());
+                LogError("Font alias '{}' conflicts with an existing canonical family.", alias);
                 return {};
             }
             const AliasMap::const_iterator existingAlias = m_aliases.find(aliasKey);
             if ((existingAlias != m_aliases.end()) && (existingAlias->second != family)) {
-                LogError(
-                    "Font alias '%s' is already registered for '%s'.", alias.c_str(), existingAlias->second.c_str());
+                LogError("Font alias '{}' is already registered for '{}'.", alias, existingAlias->second);
                 return {};
             }
             addAlias = (existingAlias == m_aliases.end());

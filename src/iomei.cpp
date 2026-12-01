@@ -354,7 +354,7 @@ std::string MEIOutput::Export()
         return streamStringOutput.str();
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
         return "";
     }
 }
@@ -1043,7 +1043,7 @@ bool MEIOutput::WriteObjectInternal(Object *object, bool useCustomScoreDef)
 
     else {
         // Missing output method for the class
-        LogError("Output method missing for '%s'", object->GetClassName().c_str());
+        LogError("Output method missing for '{}'", object->GetClassName());
         assert(false); // let's make it stop because this should not happen
     }
 
@@ -1384,7 +1384,7 @@ void MEIOutput::PruneAttributes(pugi::xml_node node)
 {
     if (node.text()) return;
     if (!MEIBasic::map.contains(node.name())) {
-        LogWarning("Element '%s' is not supported but will be preserved", node.name());
+        LogWarning("Element '{}' is not supported but will be preserved", node.name());
         return;
     }
     std::list<std::string> unsupported;
@@ -1562,7 +1562,7 @@ bool MEIOutput::AdjustLabel(Label *label)
 std::string MEIOutput::IDToMeiStr(Object *element)
 {
     std::string out = element->GetID();
-    // LogDebug("id: %s", out.c_str());
+    // LogDebug("id: {}", out);
     return out;
 }
 
@@ -1666,7 +1666,7 @@ void MEIOutput::WriteRevisionDesc(pugi::xml_node meiHead)
     // add isodate
     const time_t t = time(0); // get time now
     struct tm *now = localtime(&t);
-    std::string dateStr = StringFormat("%d-%02d-%02dT%02d:%02d:%02d", now->tm_year + 1900, now->tm_mon + 1,
+    std::string dateStr = StringFormat("{}-{:02}-{:02}T{:02}:{:02}:{:02}", now->tm_year + 1900, now->tm_mon + 1,
         now->tm_mday, now->tm_hour, now->tm_min, now->tm_sec);
     change.append_attribute("isodate").set_value(dateStr.c_str());
     pugi::xml_node changeDesc = change.append_child("changeDesc");
@@ -1754,21 +1754,21 @@ void MEIOutput::WritePage(pugi::xml_node currentNode, Page *page)
     this->WriteXmlId(currentNode, page);
     // size and margins but only if any - we rely on page.height only to check this
     if (page->m_pageHeight != -1) {
-        currentNode.append_attribute("page.width") = StringFormat("%d", page->m_pageWidth / DEFINITION_FACTOR).c_str();
+        currentNode.append_attribute("page.width") = StringFormat("{}", page->m_pageWidth / DEFINITION_FACTOR).c_str();
         currentNode.append_attribute("page.height")
-            = StringFormat("%d", page->m_pageHeight / DEFINITION_FACTOR).c_str();
+            = StringFormat("{}", page->m_pageHeight / DEFINITION_FACTOR).c_str();
         currentNode.append_attribute("page.leftmar")
-            = StringFormat("%d", page->m_pageMarginLeft / DEFINITION_FACTOR).c_str();
+            = StringFormat("{}", page->m_pageMarginLeft / DEFINITION_FACTOR).c_str();
         currentNode.append_attribute("page.rightmar")
-            = StringFormat("%d", page->m_pageMarginRight / DEFINITION_FACTOR).c_str();
+            = StringFormat("{}", page->m_pageMarginRight / DEFINITION_FACTOR).c_str();
         currentNode.append_attribute("page.rightmar")
-            = StringFormat("%d", page->m_pageMarginRight / DEFINITION_FACTOR).c_str();
+            = StringFormat("{}", page->m_pageMarginRight / DEFINITION_FACTOR).c_str();
     }
     if (!page->m_surface.empty()) {
         currentNode.append_attribute("surface") = page->m_surface.c_str();
     }
     if (page->m_PPUFactor != 1.0) {
-        currentNode.append_attribute("ppu") = StringFormat("%f", page->m_PPUFactor).c_str();
+        currentNode.append_attribute("ppu") = StringFormat("{}", page->m_PPUFactor).c_str();
     }
 }
 
@@ -3151,7 +3151,7 @@ void MEIOutput::WriteFacsimile(pugi::xml_node currentNode, Facsimile *facsimile)
             this->WriteSurface(childNode, dynamic_cast<Surface *>(child));
         }
         else {
-            LogWarning("Unable to write child '%s' of facsimile", child->GetClassName().c_str());
+            LogWarning("Unable to write child '{}' of facsimile", child->GetClassName());
         }
     }
 }
@@ -3184,7 +3184,7 @@ void MEIOutput::WriteSurface(pugi::xml_node currentNode, Surface *surface)
             this->WriteZone(childNode, dynamic_cast<Zone *>(child));
         }
         else {
-            LogWarning("Unable to write child '%s' of surface", child->GetClassName().c_str());
+            LogWarning("Unable to write child '{}' of surface", child->GetClassName());
         }
     }
 }
@@ -3434,7 +3434,7 @@ void MEIOutput::WriteUnsupportedAttr(pugi::xml_node element, Object *object)
 {
     for (const auto &pair : object->m_unsupported) {
         if (element.attribute(pair.first.c_str())) {
-            LogDebug("Attribute '%s' for '%s' is not supported", pair.first.c_str(), object->GetClassName().c_str());
+            LogDebug("Attribute '{}' for '{}' is not supported", pair.first, object->GetClassName());
         }
         else {
             element.append_attribute(pair.first.c_str()) = pair.second.c_str();
@@ -3653,7 +3653,7 @@ std::string MEIOutput::DocTypeToStr(DocType type)
         case Rendering: value = "rendering"; break;
         case FacTranscription: value = "transcription"; break;
         default:
-            LogWarning("Unknown document type '%d'", type);
+            LogWarning("Unknown document type '{}'", type);
             value = "";
             break;
     }
@@ -3680,7 +3680,7 @@ jsonxx::Object MEIOutputExtended::ExportScoreDef()
         return ToJson(meiDoc);
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
         return jsonxx::Object();
     }
 }
@@ -3698,7 +3698,7 @@ jsonxx::Object MEIOutputExtended::ExportStaffGrp(ScoreDef *scoreDef)
         return ToJson(meiDoc);
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
         return jsonxx::Object();
     }
 }
@@ -3718,7 +3718,7 @@ jsonxx::Object MEIOutputExtended::ExportStaffDef(ScoreDef *scoreDef, int staffN)
         return ToJson(meiDoc);
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
         return jsonxx::Object();
     }
 }
@@ -3744,7 +3744,7 @@ jsonxx::Object MEIOutputExtended::ExportMeterSig(ScoreDef *scoreDef)
         return ToJson(meiDoc);
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
         return jsonxx::Object();
     }
 }
@@ -3773,7 +3773,7 @@ jsonxx::Object MEIOutputExtended::ExportKeySig(ScoreDef *scoreDef)
         return ToJson(meiDoc);
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
         return jsonxx::Object();
     }
 }
@@ -3873,7 +3873,7 @@ bool MEIInput::Import(const std::string &mei)
         }
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
         return false;
     }
 }
@@ -4378,7 +4378,7 @@ bool MEIInput::IsAllowed(std::string element, Object *filterParent)
         }
     }
     else {
-        LogDebug("Unknown filter for '%s'", filterParent->GetClassName().c_str());
+        LogDebug("Unknown filter for '{}'", filterParent->GetClassName());
         return true;
     }
 }
@@ -4504,7 +4504,7 @@ bool MEIInput::ReadDoc(pugi::xml_node root)
                 m_selectedMdiv = selection.node();
             }
             else {
-                LogError("The <mdiv> requested with the xpath query '%s' could not be found", xPathQuery.c_str());
+                LogError("The <mdiv> requested with the xpath query '{}' could not be found", xPathQuery);
                 return false;
             }
         }
@@ -4667,7 +4667,7 @@ bool MEIInput::ReadPages(Object *parent, pugi::xml_node pages)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <pages>", current.name());
+            LogWarning("Unsupported '<{}>' within <pages>", current.name());
         }
     }
 
@@ -4767,7 +4767,7 @@ bool MEIInput::ReadPageChildren(Object *parent, pugi::xml_node parentNode)
             this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <page>", current.name());
+            LogWarning("Unsupported '<{}>' within <page>", current.name());
         }
     }
 
@@ -4788,14 +4788,14 @@ bool MEIInput::ReadPageMilestoneEnd(Object *parent, pugi::xml_node milestoneEnd)
     std::string startID = milestoneEnd.attribute("startid").value();
     Object *start = m_doc->FindDescendantByID(ExtractIDFragment(startID));
     if (!start) {
-        LogError("Could not find start element '%s' for milestoneEnd", startID.c_str());
+        LogError("Could not find start element '{}' for milestoneEnd", startID);
         return false;
     }
 
     // Check that it is a page milestone
     PageMilestoneInterface *interface = dynamic_cast<PageMilestoneInterface *>(start);
     if (!interface) {
-        LogError("The start element  '%s' is not a page milestone element", startID.c_str());
+        LogError("The start element  '{}' is not a page milestone element", startID);
         return false;
     }
 
@@ -4871,7 +4871,7 @@ bool MEIInput::ReadMdivChildren(Object *parent, pugi::xml_node parentNode, bool 
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <mdiv>", current.name());
+            LogWarning("Unsupported '<{}>' within <mdiv>", current.name());
         }
     }
 
@@ -4915,7 +4915,7 @@ bool MEIInput::ReadPartsChildren(Object *parent, pugi::xml_node parentNode)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <mdiv>", current.name());
+            LogWarning("Unsupported '<{}>' within <mdiv>", current.name());
         }
     }
 
@@ -5007,7 +5007,7 @@ bool MEIInput::ReadScoreOrPartChildren(Object *parent, pugi::xml_node parentNode
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Element <%s> within <score> is not supported and will be ignored ", elementName.c_str());
+            LogWarning("Element <{}> within <score> is not supported and will be ignored ", elementName);
         }
     }
 
@@ -5135,7 +5135,7 @@ bool MEIInput::ReadSectionChildren(Object *parent, pugi::xml_node parentNode)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <section>", current.name());
+            LogWarning("Unsupported '<{}>' within <section>", current.name());
         }
     }
 
@@ -5310,7 +5310,7 @@ bool MEIInput::ReadSystemChildren(Object *parent, pugi::xml_node parentNode)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <system>", current.name());
+            LogWarning("Unsupported '<{}>' within <system>", current.name());
         }
     }
     return success;
@@ -5330,14 +5330,14 @@ bool MEIInput::ReadSystemMilestoneEnd(Object *parent, pugi::xml_node milestoneEn
     std::string startID = milestoneEnd.attribute("startid").value();
     Object *start = m_doc->FindDescendantByID(ExtractIDFragment(startID));
     if (!start) {
-        LogError("Could not find start element '%s' for milestoneEnd", startID.c_str());
+        LogError("Could not find start element '{}' for milestoneEnd", startID);
         return false;
     }
 
     // Check that it is a page milestone
     SystemMilestoneInterface *interface = dynamic_cast<SystemMilestoneInterface *>(start);
     if (!interface) {
-        LogError("The start element  '%s' is not a system milestone element", startID.c_str());
+        LogError("The start element  '{}' is not a system milestone element", startID);
         return false;
     }
 
@@ -5549,7 +5549,7 @@ bool MEIInput::ReadScoreDefChildren(Object *parent, pugi::xml_node parentNode)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <scoreDef>", current.name());
+            LogWarning("Unsupported '<{}>' within <scoreDef>", current.name());
         }
     }
     return success;
@@ -5626,7 +5626,7 @@ bool MEIInput::ReadStaffGrpChildren(Object *parent, pugi::xml_node parentNode)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <staffGrp>", current.name());
+            LogWarning("Unsupported '<{}>' within <staffGrp>", current.name());
         }
     }
 
@@ -5676,7 +5676,7 @@ bool MEIInput::ReadGrpSym(Object *parent, pugi::xml_node grpSym)
 
     if (parent->Is(SCOREDEF)) {
         if (!vrvGrpSym->HasLevel() || !vrvGrpSym->HasStartid() || !vrvGrpSym->HasEndid()) {
-            LogWarning("<%s>' nested under <scoreDef> must have @level, @startId and @endId attributes", grpSym.name());
+            LogWarning("<{}>' nested under <scoreDef> must have @level, @startId and @endId attributes", grpSym.name());
             delete vrvGrpSym;
             return true;
         }
@@ -5729,8 +5729,8 @@ bool MEIInput::ReadRunningChildren(Object *parent, pugi::xml_node parentNode, Ob
         this->NormalizeAttributes(xmlElement);
         elementName = std::string(xmlElement.name());
         if (filter && !this->IsAllowed(elementName, filter)) {
-            LogWarning("Element <%s> within <%s> is not supported and will be ignored ", xmlElement.name(),
-                filter->GetClassName().c_str());
+            LogWarning("Element <{}> within <{}> is not supported and will be ignored ", xmlElement.name(),
+                filter->GetClassName());
             continue;
         }
         // editorial
@@ -5750,7 +5750,7 @@ bool MEIInput::ReadRunningChildren(Object *parent, pugi::xml_node parentNode, Ob
         }
         // unknown
         else {
-            LogWarning("Element <%s> is unknown and will be ignored", xmlElement.name());
+            LogWarning("Element <{}> is unknown and will be ignored", xmlElement.name());
         }
     }
     return success;
@@ -5837,7 +5837,7 @@ bool MEIInput::ReadStaffDefChildren(Object *parent, pugi::xml_node parentNode)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <staffGrp>", current.name());
+            LogWarning("Unsupported '<{}>' within <staffGrp>", current.name());
         }
     }
     return success;
@@ -5870,7 +5870,7 @@ bool MEIInput::ReadTuningChildren(Object *parent, pugi::xml_node parentNode)
             success = this->ReadCourse(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <staffGrp>", current.name());
+            LogWarning("Unsupported '<{}>' within <staffGrp>", current.name());
         }
     }
     return success;
@@ -5915,7 +5915,7 @@ bool MEIInput::ReadSymbolTable(Object *parent, pugi::xml_node symbolTable)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <symbolTable>", current.name());
+            LogWarning("Unsupported '<{}>' within <symbolTable>", current.name());
         }
     }
 
@@ -5931,7 +5931,7 @@ bool MEIInput::ReadInstrDef(Object *parent, pugi::xml_node instrDef)
     if (m_meiversion < meiVersion_MEIVERSION_4_0_0) {
         if (instrDef.attribute("midi.volume")) {
             const float midiValue = instrDef.attribute("midi.volume").as_float();
-            instrDef.attribute("midi.volume").set_value(StringFormat("%.2f%%", midiValue / 127 * 100).c_str());
+            instrDef.attribute("midi.volume").set_value(StringFormat("{:.2f}%", midiValue / 127 * 100).c_str());
         }
     }
 
@@ -6001,7 +6001,7 @@ bool MEIInput::ReadLayerDefChildren(Object *parent, pugi::xml_node parentNode)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <layerDef>", current.name());
+            LogWarning("Unsupported '<{}>' within <layerDef>", current.name());
         }
     }
     return success;
@@ -6159,7 +6159,7 @@ bool MEIInput::ReadMeasureChildren(Object *parent, pugi::xml_node parentNode)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <measure>", current.name());
+            LogWarning("Unsupported '<{}>' within <measure>", current.name());
         }
     }
     return success;
@@ -6239,7 +6239,7 @@ bool MEIInput::ReadMeterSigGrpChildren(Object *parent, pugi::xml_node parentNode
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <meterSigGrp>", current.name());
+            LogWarning("Unsupported '<{}>' within <meterSigGrp>", current.name());
         }
     }
     return success;
@@ -6761,7 +6761,7 @@ bool MEIInput::ReadFbChildren(Object *parent, pugi::xml_node parentNode)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <staff>", current.name());
+            LogWarning("Unsupported '<{}>' within <staff>", current.name());
         }
     }
     return success;
@@ -6834,7 +6834,7 @@ bool MEIInput::ReadStaffChildren(Object *parent, pugi::xml_node parentNode)
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <staff>", current.name());
+            LogWarning("Unsupported '<{}>' within <staff>", current.name());
         }
     }
     return success;
@@ -6878,10 +6878,10 @@ bool MEIInput::ReadLayerChildren(Object *parent, pugi::xml_node parentNode, Obje
         this->NormalizeAttributes(xmlElement);
 
         elementName = std::string(xmlElement.name());
-        // LogDebug("ReadLayerChildren: element <%s>", xmlElement.name());
+        // LogDebug("ReadLayerChildren: element <{}>", xmlElement.name());
         if (!this->IsAllowed(elementName, filter)) {
-            LogWarning("Element <%s> within <%s> is not supported and will be ignored ", xmlElement.name(),
-                filter->GetClassName().c_str());
+            LogWarning("Element <{}> within <{}> is not supported and will be ignored ", xmlElement.name(),
+                filter->GetClassName());
             continue;
         }
         // editorial
@@ -7051,7 +7051,7 @@ bool MEIInput::ReadLayerChildren(Object *parent, pugi::xml_node parentNode, Obje
         }
         // unknown
         else {
-            LogWarning("Element <%s> is unknown and will be ignored", xmlElement.name());
+            LogWarning("Element <{}> is unknown and will be ignored", xmlElement.name());
         }
     }
     return success;
@@ -7949,8 +7949,8 @@ bool MEIInput::ReadTextChildren(Object *parent, pugi::xml_node parentNode, Objec
         this->NormalizeAttributes(xmlElement);
         elementName = std::string(xmlElement.name());
         if (filter && !this->IsAllowed(elementName, filter)) {
-            LogWarning("Element <%s> within <%s> is not supported and will be ignored ", xmlElement.name(),
-                filter->GetClassName().c_str());
+            LogWarning("Element <{}> within <{}> is not supported and will be ignored ", xmlElement.name(),
+                filter->GetClassName());
             continue;
         }
         // editorial
@@ -7991,7 +7991,7 @@ bool MEIInput::ReadTextChildren(Object *parent, pugi::xml_node parentNode, Objec
         }
         // unknown
         else {
-            LogWarning("Element <%s> is unknown and will be ignored", xmlElement.name());
+            LogWarning("Element <{}> is unknown and will be ignored", xmlElement.name());
         }
         ++i;
     }
@@ -8010,8 +8010,8 @@ bool MEIInput::ReadSymbolDefChildren(Object *parent, pugi::xml_node parentNode, 
         this->NormalizeAttributes(xmlElement);
         elementName = std::string(xmlElement.name());
         if (filter && !this->IsAllowed(elementName, filter)) {
-            LogWarning("Element <%s> within <%s> is not supported and will be ignored ", xmlElement.name(),
-                filter->GetClassName().c_str());
+            LogWarning("Element <{}> within <{}> is not supported and will be ignored ", xmlElement.name(),
+                filter->GetClassName());
             continue;
         }
         // content
@@ -8030,7 +8030,7 @@ bool MEIInput::ReadSymbolDefChildren(Object *parent, pugi::xml_node parentNode, 
         }
         // unknown
         else {
-            LogWarning("Element <%s> is unknown and will be ignored", xmlElement.name());
+            LogWarning("Element <{}> is unknown and will be ignored", xmlElement.name());
         }
     }
     return success;
@@ -8110,7 +8110,7 @@ bool MEIInput::ReadRend(Object *parent, pugi::xml_node rend)
     vrvRend->ReadWhitespace(rend);
 
     if (vrvRend->GetFirstAncestor(REND) && (vrvRend->HasHalign() || vrvRend->HasValign())) {
-        LogWarning("@halign or @valign in nested <rend> element <rend> %s will be ignored", vrvRend->GetID().c_str());
+        LogWarning("@halign or @valign in nested <rend> element <rend> {} will be ignored", vrvRend->GetID());
         // Eventually to be added to unsupported attributes?
         vrvRend->SetHalign(HORIZONTALALIGNMENT_NONE);
         vrvRend->SetValign(VERTICALALIGNMENT_NONE);
@@ -8144,7 +8144,7 @@ bool MEIInput::ReadSvg(Object *parent, pugi::xml_node svg)
         vrvSvg->Set(svg);
     }
     else {
-        LogWarning("No svg content found for <fig> %s", parent->GetID().c_str());
+        LogWarning("No svg content found for <fig> {}", parent->GetID());
     }
 
     parent->AddChild(vrvSvg);
@@ -8523,7 +8523,7 @@ bool MEIInput::ReadAppChildren(Object *parent, pugi::xml_node parentNode, Editor
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <app>", current.name());
+            LogWarning("Unsupported '<{}>' within <app>", current.name());
         }
         // Now we check if the xpath selection (if any) matches the current node.
         // If yes, make it visible
@@ -8614,7 +8614,7 @@ bool MEIInput::ReadChoiceChildren(Object *parent, pugi::xml_node parentNode, Edi
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <choice>", current.name());
+            LogWarning("Unsupported '<{}>' within <choice>", current.name());
         }
         // Now we check if the xpath selection (if any) matches the current node.
         // If yes, make it visible
@@ -8828,7 +8828,7 @@ bool MEIInput::ReadSubstChildren(Object *parent, pugi::xml_node parentNode, Edit
             success = this->ReadXMLComment(parent, current);
         }
         else {
-            LogWarning("Unsupported '<%s>' within <subst>", current.name());
+            LogWarning("Unsupported '<{}>' within <subst>", current.name());
         }
         // Now we check if the xpath selection (if any) matches the current node.
         // If yes, make it visible
@@ -8986,14 +8986,14 @@ bool MEIInput::ReadTupletSpanAsTuplet(Measure *measure, pugi::xml_node tupletSpa
         std::string refId = ExtractIDFragment(tupletSpan.attribute("startid").value());
         start = dynamic_cast<LayerElement *>(measure->FindDescendantByID(refId));
         if (!start) {
-            LogWarning("Element with @startid '%s' not found when trying to read the <tupletSpan>", refId.c_str());
+            LogWarning("Element with @startid '{}' not found when trying to read the <tupletSpan>", refId);
         }
     }
     if (tupletSpan.attribute("endid")) {
         std::string refId = ExtractIDFragment(tupletSpan.attribute("endid").value());
         end = dynamic_cast<LayerElement *>(measure->FindDescendantByID(refId));
         if (!end) {
-            LogWarning("Element with @endid '%s' not found when trying to read the <tupletSpan>", refId.c_str());
+            LogWarning("Element with @endid '{}' not found when trying to read the <tupletSpan>", refId);
         }
     }
     if (!start || !end) {
@@ -9005,7 +9005,7 @@ bool MEIInput::ReadTupletSpanAsTuplet(Measure *measure, pugi::xml_node tupletSpa
     LayerElement *endChild = dynamic_cast<LayerElement *>(end->GetLastAncestorNot(LAYER));
 
     if (!startChild || !endChild || (startChild->GetParent() != endChild->GetParent())) {
-        LogWarning("Start and end elements for <tupletSpan> '%s' not in the same layer", tuplet->GetID().c_str());
+        LogWarning("Start and end elements for <tupletSpan> '{}' not in the same layer", tuplet->GetID());
         delete tuplet;
         return false;
     }
@@ -9015,7 +9015,7 @@ bool MEIInput::ReadTupletSpanAsTuplet(Measure *measure, pugi::xml_node tupletSpa
 
     int startIdx = startChild->GetIdx();
     int endIdx = endChild->GetIdx();
-    // LogDebug("%d %d %s!", startIdx, endIdx, start->GetID().c_str());
+    // LogDebug("{} {} {}!", startIdx, endIdx, start->GetID());
     for (int i = endIdx; i >= startIdx; --i) {
         LayerElement *element = dynamic_cast<LayerElement *>(parentLayer->DetachChild(i));
         if (element) tuplet->InsertChild(element, 0);
@@ -9045,7 +9045,7 @@ DocType MEIInput::StrToDocType(std::string type)
     if (type == "raw") return Raw;
     if (type == "rendering") return Rendering;
     if (type == "transcription") return FacTranscription;
-    LogWarning("Unknown layout type '%s'", type.c_str());
+    LogWarning("Unknown layout type '{}'", type);
     return Raw;
 }
 
@@ -9289,7 +9289,7 @@ void MEIInput::UpgradeDurGesTo_4_0_0(pugi::xml_node element, DurationInterface *
                 interface->SetDurReal(std::stof(durGes));
             }
             catch (const std::invalid_argument &ia) {
-                LogError("Upgrading to 4.0.0: %s", ia.what());
+                LogError("Upgrading to 4.0.0: {}", ia.what());
             }
         }
         element.remove_attribute("dur.ges");
@@ -9325,7 +9325,7 @@ void MEIInput::UpgradeMordentTo_4_0_0(pugi::xml_node mordent, Mordent *vrvMorden
             vrvMordent->SetForm(mordentLog_FORM_upper);
         }
         else {
-            LogWarning("Unsupported value '%s' for att.mordent.log@form (MEI 3.0)", form.c_str());
+            LogWarning("Unsupported value '{}' for att.mordent.log@form (MEI 3.0)", form);
         }
         mordent.remove_attribute("form");
     }
@@ -9424,7 +9424,7 @@ void MEIInput::UpgradeTurnTo_4_0_0(pugi::xml_node turn, Turn *vrvTurn)
             vrvTurn->SetForm(turnLog_FORM_lower);
         }
         else {
-            LogWarning("Unsupported value '%s' for att.turn.log@form (MEI 3.0)", form.c_str());
+            LogWarning("Unsupported value '{}' for att.turn.log@form (MEI 3.0)", form);
         }
         turn.remove_attribute("form");
     }
@@ -9455,7 +9455,7 @@ void MEIInput::UpgradePageTo_3_0_0(Page *page, Doc *doc)
     // use m_unit instead of DEFAULT_UNIT - For the upgraded call Page->SetPPU(12.5);
 
     page->m_PPUFactor = (25.0 / 2.0 / doc->GetOptions()->m_unit.GetDefault());
-    // LogDebug("PPUFactor: %f", m_PPUFactor);
+    // LogDebug("PPUFactor: {}", m_PPUFactor);
 }
 
 bool MEIInput::ReadGraphic(Object *parent, pugi::xml_node graphic)
@@ -9489,7 +9489,7 @@ bool MEIInput::ReadSurface(Facsimile *parent, pugi::xml_node surface)
             this->ReadZone(vrvSurface, child);
         }
         else {
-            LogWarning("Unsupported element <%s> in <surface>", child.name());
+            LogWarning("Unsupported element <{}> in <surface>", child.name());
         }
     }
     parent->AddChild(vrvSurface);
@@ -9521,7 +9521,7 @@ bool MEIInput::ReadFacsimile(Doc *doc, pugi::xml_node facsimile)
             this->ReadSurface(vrvFacsimile, child);
         }
         else {
-            LogWarning("Unsupported element <%s> in <facsimile>", child.name());
+            LogWarning("Unsupported element <{}> in <facsimile>", child.name());
         }
     }
     doc->SetFacsimile(vrvFacsimile);
@@ -9553,7 +9553,7 @@ void MEIInputExtended::ImportScoreDef(const jsonxx::Object &scoreDef)
         }
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
     }
 }
 
@@ -9577,7 +9577,7 @@ void MEIInputExtended::ImportStaffGrp(const jsonxx::Object &staffGrp, ScoreDef *
         }
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
     }
 }
 
@@ -9601,7 +9601,7 @@ void MEIInputExtended::ImportStaffDef(const jsonxx::Object &staffDef, ScoreDef *
         }
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
     }
 }
 
@@ -9622,7 +9622,7 @@ void MEIInputExtended::ImportMeterSigOrGrpIntoLayer(Layer *layer, const jsonxx::
         }
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
     }
 }
 
@@ -9636,7 +9636,7 @@ void MEIInputExtended::ImportKeySigIntoLayer(Layer *layer, const jsonxx::Object 
         this->ReadKeySigExt(layer, meiDoc.first_child());
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
     }
 }
 

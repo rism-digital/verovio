@@ -27092,7 +27092,7 @@ void HumdrumFileContent::fillMidiInfo(vector<vector<vector<pair<HTp, int>>>>& tr
 	}
 	// each entry is trackMidi[track][key] is an array of <token, subtoken> pairs.
 	// using trackMidi[track][0] for rests;
-	
+
 	vector<int> trackToKernIndex = infile.getTrackToKernIndex();
 
 	for (int i=0; i<infile.getStrandCount(); i++) {
@@ -57256,9 +57256,9 @@ void Tool_1520ify::processFile(HumdrumFile& infile) {
 		bool hasMet = false;
 		for (int j = 0; j < infile[i].getFieldCount(); ++j) {
 			HTp tok = infile.token(i, j);
-			if (tok->compare(0, 5, "*met(") == 0) { 
-				hasMet = true; 
-				break; 
+			if (tok->compare(0, 5, "*met(") == 0) {
+				hasMet = true;
+				break;
 			}
 		}
 		if (!hasMet) continue;
@@ -57298,13 +57298,13 @@ void Tool_1520ify::processFile(HumdrumFile& infile) {
 		bool emptyLine = true;
 		for (int j = 0; j < infile[i].getFieldCount(); ++j) {
 			HTp tok = infile.token(i, j);
-			if (tok && *tok != "*") { 
-				emptyLine = false; 
-				break; 
+			if (tok && *tok != "*") {
+				emptyLine = false;
+				break;
 			}
 		}
-		if (emptyLine) { 
-			infile.deleteLine(i); --i; continue; 
+		if (emptyLine) {
+			infile.deleteLine(i); --i; continue;
 		}
 
 		// If another *met line immediately follows, remove the later duplicate(s)
@@ -57312,9 +57312,9 @@ void Tool_1520ify::processFile(HumdrumFile& infile) {
 			bool nextHasMet = false;
 			for (int j = 0; j < infile[i + 1].getFieldCount(); ++j) {
 				HTp tok = infile.token(i + 1, j);
-				if (tok && tok->compare(0, 5, "*met(") == 0) { 
-					nextHasMet = true; 
-					break; 
+				if (tok && tok->compare(0, 5, "*met(") == 0) {
+					nextHasMet = true;
+					break;
 				}
 			}
 			if (!nextHasMet) {
@@ -57335,8 +57335,8 @@ void Tool_1520ify::processFile(HumdrumFile& infile) {
 		bool hasMens = false;
 		for (int j = 0; j < infile[i].getFieldCount(); ++j) {
 			HTp tok = infile.token(i, j);
-			if (tok && tok->compare(0, 2, "*M") == 0) { 
-				hasMens = true; 
+			if (tok && tok->compare(0, 2, "*M") == 0) {
+				hasMens = true;
 				break;
 			}
 		}
@@ -57349,9 +57349,9 @@ void Tool_1520ify::processFile(HumdrumFile& infile) {
 			bool nextHasMet = false;
 			for (int k = 0; k < infile[i + 1].getFieldCount(); ++k) {
 				HTp nt = infile.token(i + 1, k);
-				if (nt && nt->compare(0, 5, "*met(") == 0) { 
-					nextHasMet = true; 
-					break; 
+				if (nt && nt->compare(0, 5, "*met(") == 0) {
+					nextHasMet = true;
+					break;
 				}
 			}
 			if (nextHasMet) {
@@ -57367,13 +57367,13 @@ void Tool_1520ify::processFile(HumdrumFile& infile) {
 			HTp tok = infile.token(i, j);
 			const char* out = "*";
 			if (tok && !tok->isNull()) {
-				if (*tok == "*M2/1") { 
-					out = "*met(C|)"; 
-					willInsert = true; 
+				if (*tok == "*M2/1") {
+					out = "*met(C|)";
+					willInsert = true;
 				}
-				else if (*tok == "*M3/1") { 
-					out = "*met(O)"; 
-					willInsert = true; 
+				else if (*tok == "*M3/1") {
+					out = "*met(O)";
+					willInsert = true;
 				}
 			}
 			newline += out;
@@ -57657,7 +57657,7 @@ void Tool_1520ify::fixInstrumentAbbreviations(HumdrumFile& infile) {
 	}
 	if (aline < 0){
 		return;
-	} 
+	}
 	if (infile[iline].getFieldCount() != infile[aline].getFieldCount()){
 		return;
 	}
@@ -57673,8 +57673,8 @@ void Tool_1520ify::fixInstrumentAbbreviations(HumdrumFile& infile) {
 		std::string tmp;
 		for (char c : s) {
 			if (std::isspace((unsigned char)c)) {
-				if (!tmp.empty()) { 
-					words.push_back(tmp); tmp.clear(); 
+				if (!tmp.empty()) {
+					words.push_back(tmp); tmp.clear();
 				}
 			} else {
 				tmp.push_back(c);
@@ -57682,7 +57682,7 @@ void Tool_1520ify::fixInstrumentAbbreviations(HumdrumFile& infile) {
 		}
 		if (!tmp.empty()){
 			words.push_back(tmp);
-		} 
+		}
 
 		std::string base;
 		std::string roman;
@@ -57729,13 +57729,13 @@ void Tool_1520ify::fixInstrumentAbbreviations(HumdrumFile& infile) {
 	auto baseToAbbr = [&](const std::string& base) -> std::string {
 		if (base == "Superius"){
 			return "S.";
-		} 
+		}
 		if (base == "Altus"){
 			return "A.";
-		}    
+		}
 		if (base == "Tenor"){
 			return "T.";
-		}   
+		}
 		if (base == "Bassus"){
 			return "B.";
 		}
@@ -57815,7 +57815,7 @@ void Tool_1520ify::deleteBreaks(HumdrumFile& infile) {
 // !!!RDF**kern: l = terminal long        (if needed)
 // !!!RDF**kern: i = editorial accidental (if needed)
 // !!!ENC: Benjamin Ory
-// !!!END: 
+// !!!END:
 // !!!EED: Benjamin Ory
 // !!!EEV: <DATE>
 // !!!YEC: Copyright <YEAR> Benjamin Ory, All Rights Reserved
@@ -57881,7 +57881,7 @@ void Tool_1520ify::addBibliographicRecords(HumdrumFile& infile) {
 		}
 	}
 
-	// Create !!!!SEGMENT 
+	// Create !!!!SEGMENT
 	// Try to get a usable "basename" for this piece.
 	// 1) Prefer the actual filename if present.
 	// 2) If reading from stdin (pipelines), fall back to existing !!!OTL: value.
@@ -57991,9 +57991,9 @@ void Tool_1520ify::addBibliographicRecords(HumdrumFile& infile) {
 	    size_t start = 0;
 	    while (true) {
 	        size_t pos = mainPart.find('-', start);
-	        if (pos == std::string::npos) { 
-	        	chunks.push_back(mainPart.substr(start)); 
-	        	break; 
+	        if (pos == std::string::npos) {
+	        	chunks.push_back(mainPart.substr(start));
+	        	break;
 	        }
 	        chunks.push_back(mainPart.substr(start, pos - start));
 	        start = pos + 1;
@@ -58001,9 +58001,9 @@ void Tool_1520ify::addBibliographicRecords(HumdrumFile& infile) {
 	}
 
 	// helper: underscores → spaces
-	auto us2sp = [](std::string s) { 
-		std::replace(s.begin(), s.end(), '_', ' '); 
-		return s; 
+	auto us2sp = [](std::string s) {
+		std::replace(s.begin(), s.end(), '_', ' ');
+		return s;
 	};
 
 	// Compute desired OTL / OPR
@@ -58165,7 +58165,7 @@ void Tool_1520ify::addBibliographicRecords(HumdrumFile& infile) {
 
 
 	// --- Auto-fill AGN (genre + optional movement name) based on numeric id ---
-	
+
 	{
 	    // Extract first 4 digits from id (e.g., Con2008 → 2008)
 	    int workNumber = -1;
@@ -58280,7 +58280,7 @@ void Tool_1520ify::addBibliographicRecords(HumdrumFile& infile) {
 
 	        if (tok->compare(0, 7, "!!!ENC:") == 0) {
 	            std::string text = tok->getText();  // "!!!ENC: Last, First"
-	            
+
 	            // Extract the part after the colon
 	            size_t colon = text.find(':');
 	            if (colon == std::string::npos) {
@@ -58367,7 +58367,7 @@ void Tool_1520ify::addBibliographicRecords(HumdrumFile& infile) {
 	for (int i = 0; i < infile.getLineCount(); ++i) {
 	    if (!infile[i].isReference()) {
 	    	continue;
-	    } 
+	    }
 	    HTp tok = infile.token(i, 0);
 	    if (!tok) {
 	    	continue;
@@ -58775,7 +58775,7 @@ string Tool_1520ify::getDate(void) {
 	std::time_t now_time = std::chrono::system_clock::to_time_t(now);
 	std::tm* local_time = std::localtime(&now_time);
 	int year = local_time->tm_year + 1900;
-	int month = local_time->tm_mon + 1; 
+	int month = local_time->tm_mon + 1;
 	int day = local_time->tm_mday;
 	stringstream ss;
 	ss << year << "/";
@@ -61304,7 +61304,7 @@ void Tool_autobeam::processMeasure(vector<HTp>& measure) {
 
 	// First, get the beat positions of all notes in the measure:
 	vector<pair<int, HumNum> >& timesig = m_timesigs[measure[0]->getTrack()];
-	// Force 4/4 time signature if no time siguature (perhaps refine the 
+	// Force 4/4 time signature if no time siguature (perhaps refine the
 	// top number of the time signature to the duration of the measure, but
 	// currently this is probably not necessary.
 	for (int i=0; i<(int)timesig.size(); i++) {
@@ -61777,7 +61777,7 @@ void Tool_autocadence::printScore(HumdrumFile& infile) {
 			} else if (infile[i].isCommentLocal()) {
 				m_humdrum_text << "!\t";
 			} else if (infile[i].isData()) {
-				
+
 			} else {
 				m_humdrum_text << "ERROR\t";
 			}
@@ -62127,7 +62127,7 @@ void Tool_autocadence::colorNotes(HTp startTok, HTp endTok) {
 		string text = *current;
 		text += m_marker;
 		current->setText(text);
-	
+
 		if (current == endTok) {
 			break;
 		}
@@ -62222,7 +62222,7 @@ void Tool_autocadence::highlightNoteAttack(HTp startTok) {
 // line in the score, the second dimension is the voice (kern spine) index in
 // the score for the lower voice.  For example, if the score has four **kern
 // spines, the second dimension size will be four, and the third dimensions
-// will be 3, 2, 1 and 0.  
+// will be 3, 2, 1 and 0.
 // Dimensions:
 //     0: line index in the Humdrum data
 //     1: voice index of the lower voice
@@ -62305,7 +62305,7 @@ bool Tool_autocadence::getCadenceEndSliceNotes(HTp& endL, HTp& endU, int count,
 			pcounter++;
 		}
 	}
-	
+
 	if (endU == NULL) {
 		cerr << "ERROR: Problem finding upper voice ending token" << endl;
 		return false;
@@ -62419,7 +62419,7 @@ void Tool_autocadence::searchIntervalSequences(void) {
 				}
 			}
 		}
-	} 
+	}
 }
 
 
@@ -63870,7 +63870,7 @@ string Tool_autocadence::getDissonanceNames(const string& input) {
 // Tool_autocadence::getFunctionNames -- convert CVF name list into a popup title string.
 //     The names can be postfixed with the cadence formula index number.
 //        Example: C73,C29
-//     In this case the output will be "Cantizans".  
+//     In this case the output will be "Cantizans".
 //        Example: C73,T29
 //     In this case the output will be "Cantizans, Tenorzans".
 //
@@ -64409,8 +64409,8 @@ void Tool_autocadence::prepareCadenceDefinitions(void) {
 	// /*   2 */ addCadenceDefinition("", "",		"__3",	R"(^4D_1:-2, 3_1:-2, 2_1:2, 3_-3:2, 6_)");
 	// /*   3 */ addCadenceDefinition("", "",		"__4",	R"(^7_1:-2, 6_-2:2, 8_)");
 
-	
-	
+
+
 	/*   4 */ addCadenceDefinition("", "",		"__1",	R"(^2_-2:1, 3_-2:1, 4_-3:-3, 4_)");
 	/* 105 */ addCadenceDefinition("", "",		"__2",	R"(^2_-2:1, 3_-2:1, 4_5:1, 7_)");
 	/* 105 */ addCadenceDefinition("", "",		"__3",	R"(^2_-2:1, 3_-2:1, 4_-2:1, 5_2:1, 4_)");
@@ -64640,7 +64640,7 @@ void Tool_autocadence::prepareCadenceDefinitions(void) {
 	/* 132 */ addCadenceDefinition("z", "y",	"zy3",	R"(^7_1:-2, 6_R:R, R_)");
 	/* 133 */ addCadenceDefinition("t", "y",	"ty1",	R"(^7_1:-2, 6_(?!-2:)-?\d+:R, R_)");
 	/* 133 */ addCadenceDefinition("t", "y",	"ty2",	R"(^-2_1:-2, -3_2:R, R_)");
-}   
+}
 
 
 
@@ -64996,7 +64996,7 @@ void Tool_autocadence::prepareDissonancesForLine(HumdrumLine& iline, HumdrumLine
 // Tool_autocadence::fillInLastMeloficInterval --
 //
 
-void Tool_autocadence::fillInLastMelodicInterval(HumdrumFile& infile) { 
+void Tool_autocadence::fillInLastMelodicInterval(HumdrumFile& infile) {
 
 	vector<HTp> sstarts;
 	infile.getKernSpineStartList(sstarts);
@@ -65046,7 +65046,7 @@ void Tool_autocadence::fillInLastMelodicInterval(HumdrumFile& infile) {
 			m_lastmel.at(row).at(col) = interval.at(i).at(j);
 		}
 	}
-	
+
 }
 
 
@@ -65138,7 +65138,7 @@ void Tool_autocadence::calculateVoiceIntervals(const std::vector<HTp>& contents,
 
 	// duplicate intervals for secondarty tied notes
 	for (int i=1; i<(int)contents.size(); i++) {
-		if ((contents[i]->find('_') != string::npos) || 
+		if ((contents[i]->find('_') != string::npos) ||
 			(contents[i]->find(']') != string::npos)) {
 			if (interval[i] == "1") {
 				interval[i] = interval[i-1];
@@ -65154,7 +65154,7 @@ void Tool_autocadence::calculateVoiceIntervals(const std::vector<HTp>& contents,
 // Tool_autocadence::getTokenList --
 //
 
-void Tool_autocadence::getTokenList(HTp start, std::vector<HTp>& holder) { 
+void Tool_autocadence::getTokenList(HTp start, std::vector<HTp>& holder) {
 	HTp current = start;
 	while (current) {
 		if (current->isKern() && current->isData() && !current->isNull()) {
@@ -101228,7 +101228,7 @@ void Tool_hands::removeNotes(HumdrumFile& infile, const string& htype) {
 		counter++;
 	}
 
-	
+
 	if (counter) {
 		infile.createLinesFromTokens();
 	}
@@ -106641,7 +106641,7 @@ void Tool_kernify::processFile(HumdrumFile& infile) {
 //////////////////////////////
 //
 // Tool_kernify::prepareDataSpines --
-// 
+//
 
 bool Tool_kernify::prepareDataSpines(HumdrumFile& infile) {
 	vector<HTp> spinestarts;
@@ -119365,7 +119365,7 @@ void Tool_musicxml2hum::checkForInformation(ostream& out, xml_document& doc) {
 		while (!text.empty() && std::isspace((unsigned char)text.back())) {
 			text.pop_back();
 		}
-	
+
 		if (text.empty()) {
 			continue;
 		}
@@ -119380,7 +119380,7 @@ void Tool_musicxml2hum::checkForInformation(ostream& out, xml_document& doc) {
 		if (tokens.empty()) {
 			continue;
 		}
-	
+
 		// Build "Last, First" format
 		std::string output;
 		std::string last = tokens.back();
@@ -119403,9 +119403,9 @@ void Tool_musicxml2hum::checkForInformation(ostream& out, xml_document& doc) {
 		// trim leading/trailing spaces:
 		while (!text.empty() && std::isspace((unsigned char)text.front())) text.erase(text.begin());
 		while (!text.empty() && std::isspace((unsigned char)text.back())) text.pop_back();
-	
+
 		if (text.empty()) continue;
-	
+
 		// tokenize
 		std::istringstream ss(text);
 		std::vector<std::string> tokens;
@@ -119420,10 +119420,10 @@ void Tool_musicxml2hum::checkForInformation(ostream& out, xml_document& doc) {
 		// check if last token is a date in form YYYY/MM/DD
 		std::string date;
 		std::string last = tokens.back();
-		if (last.size() == 10 && std::isdigit(last[0]) && 
-			std::isdigit(last[1]) && std::isdigit(last[2]) && 
-			std::isdigit(last[3]) && last[4] == '/' && std::isdigit(last[5]) && 
-			std::isdigit(last[6]) && last[7] == '/' && std::isdigit(last[8]) && 
+		if (last.size() == 10 && std::isdigit(last[0]) &&
+			std::isdigit(last[1]) && std::isdigit(last[2]) &&
+			std::isdigit(last[3]) && last[4] == '/' && std::isdigit(last[5]) &&
+			std::isdigit(last[6]) && last[7] == '/' && std::isdigit(last[8]) &&
 			std::isdigit(last[9])) {
 			date = last;
 			tokens.pop_back();
@@ -143143,7 +143143,7 @@ string Tool_tandeminfo::checkForTuplet(const string& tok) {
 	if (tok == "tupbreak") {
 		return "break tuplet at this point";
 	}
-	
+
 
 	return m_unknown;
 }
@@ -145215,8 +145215,8 @@ bool Tool_text::hasParam(HTp tspine, const string& target) {
 
 /////////////////////////////
 //
-// Text_tool::getParamList -- Find the parameter anywhere in the list of tokens. 
-//     Example if the target is "*rf:" and the first token found is *rf:e, the 
+// Text_tool::getParamList -- Find the parameter anywhere in the list of tokens.
+//     Example if the target is "*rf:" and the first token found is *rf:e, the
 //     string returned will be "e".
 //
 
@@ -145394,10 +145394,10 @@ string Tool_text::makeStyle(void) {
 !!   margin-right: 20px;
 !!   margin-bottom: 50px;
 !! }
-!! table.pline th { 
-!!   cursor: pointer; position: 
-!!   sticky; top: 0;  
-!!   background: orange; 
+!! table.pline th {
+!!   cursor: pointer; position:
+!!   sticky; top: 0;
+!!   background: orange;
 !!   opacity: 0.8
 !!}
 !! table.pline td {  vertical-align: top; padding-right: 20px;}
