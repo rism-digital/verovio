@@ -351,7 +351,7 @@ std::string Att::LinewidthToStr(data_LINEWIDTH data) const
 {
     std::string value;
     if (data.GetType() == LINEWIDTHTYPE_lineWidthTerm) {
-        value = data.GetLineWithTerm();
+        value = LinewidthtermToStr(data.GetLineWithTerm());
     }
     else if (data.GetType() == LINEWIDTHTYPE_measurementunsigned) {
         value = MeasurementunsignedToStr(data.GetMeasurementunsigned());
