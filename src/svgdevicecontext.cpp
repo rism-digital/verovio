@@ -1373,6 +1373,16 @@ void SvgDeviceContext::DrawTextAsTspan(const std::u32string &wtext, int x, int y
     if (font->GetLetterSpacing() != 0) {
         textChild.append_attribute("letter-spacing") = StringFormat("%dpx", font->GetLetterSpacing()).c_str();
     }
+
+    if (m_mmOutput && !wtext.empty()) {
+        // Prepend or append a unicode U+2060 word joiner to avoid trimming with PDF converters
+        if (wtext.front() == U' ') {
+            svgText.insert(0, "\xE2\x81\xA0");
+        }
+        if (wtext.back() == U' ') {
+            svgText.append("\xE2\x81\xA0");
+        }
+    }
     textChild.text().set(svgText.c_str());
 
     const bool hasBoundingBox = (width != 0) && (height != 0) && (width != VRV_UNSET) && (height != VRV_UNSET);
