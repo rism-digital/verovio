@@ -51,80 +51,80 @@ namespace vrv {
 
 namespace {
 
-// Several elements can refer to one zone (two ncs, a neume and its nc). These helpers let a single element
-// stop using such a zone without deleting it from under the others.
+    // Several elements can refer to one zone (two ncs, a neume and its nc). These helpers let a single element
+    // stop using such a zone without deleting it from under the others.
 
-// Whether anything under root other than the excluded objects refers to the zone.
-bool IsZoneReferenced(Object *root, const Zone *zone, const std::set<const Object *> &excluded = {})
-{
-    ListOfObjects referrers;
-    InterfaceComparison ic(INTERFACE_FACSIMILE);
-    root->FindAllDescendantsByComparison(&referrers, &ic);
-    for (Object *object : referrers) {
-        if (excluded.count(object)) continue;
+    // Whether anything under root other than the excluded objects refers to the zone.
+    bool IsZoneReferenced(Object *root, const Zone *zone, const std::set<const Object *> &excluded = {})
+    {
+        ListOfObjects referrers;
+        InterfaceComparison ic(INTERFACE_FACSIMILE);
+        root->FindAllDescendantsByComparison(&referrers, &ic);
+        for (Object *object : referrers) {
+            if (excluded.count(object)) continue;
+            FacsimileInterface *fi = object->GetFacsimileInterface();
+            assert(fi);
+            if (fi->GetZone() == zone) return true;
+            if (fi->HasFacs() && ExtractIDFragment(fi->GetFacs()) == zone->GetID()) return true;
+        }
+        return false;
+    }
+
+    // Whether the nc is drawn as one glyph with a neighbouring nc on the same zone: a ligature, or an extended
+    // connection (@con="e" on the second nc). Such a pair keeps moving together.
+    bool IsJoinedOnZone(Nc *nc, const Zone *zone)
+    {
+        if (nc->GetLigated() == BOOLEAN_true) return true;
+        Object *parent = nc->GetParent();
+        Nc *previous = vrv_cast<Nc *>(parent->GetPrevious(nc, NC));
+        if (nc->GetCon() == ncForm_CON_e && previous && previous->GetZone() == zone) return true;
+        Nc *next = vrv_cast<Nc *>(parent->GetNext(nc, NC));
+        if (next && next->GetCon() == ncForm_CON_e && next->GetZone() == zone) return true;
+        return false;
+    }
+
+    // Give the object its own copy of the shared zone it refers to, next to the original on the same surface.
+    // FacsimileInterface::AttachZone() would delete the original, so the reference is re-resolved instead.
+    Zone *CopySharedZone(Object *object, Facsimile *facsimile)
+    {
         FacsimileInterface *fi = object->GetFacsimileInterface();
         assert(fi);
-        if (fi->GetZone() == zone) return true;
-        if (fi->HasFacs() && ExtractIDFragment(fi->GetFacs()) == zone->GetID()) return true;
+        Zone *zone = fi->GetZone();
+        assert(zone && zone->GetParent());
+        Zone *copy = vrv_cast<Zone *>(zone->Clone());
+        zone->GetParent()->InsertAfter(zone, copy);
+        fi->SetFacs("#" + copy->GetID());
+        PrepareFacsimileFunctor prepareFacsimile(facsimile);
+        object->Process(prepareFacsimile, 0);
+        assert(fi->GetZone() == copy);
+        return copy;
     }
-    return false;
-}
 
-// Whether the nc is drawn as one glyph with a neighbouring nc on the same zone: a ligature, or an extended
-// connection (@con="e" on the second nc). Such a pair keeps moving together.
-bool IsJoinedOnZone(Nc *nc, const Zone *zone)
-{
-    if (nc->GetLigated() == BOOLEAN_true) return true;
-    Object *parent = nc->GetParent();
-    Nc *previous = vrv_cast<Nc *>(parent->GetPrevious(nc, NC));
-    if (nc->GetCon() == ncForm_CON_e && previous && previous->GetZone() == zone) return true;
-    Nc *next = vrv_cast<Nc *>(parent->GetNext(nc, NC));
-    if (next && next->GetCon() == ncForm_CON_e && next->GetZone() == zone) return true;
-    return false;
-}
-
-// Give the object its own copy of the shared zone it refers to, next to the original on the same surface.
-// FacsimileInterface::AttachZone() would delete the original, so the reference is re-resolved instead.
-Zone *CopySharedZone(Object *object, Facsimile *facsimile)
-{
-    FacsimileInterface *fi = object->GetFacsimileInterface();
-    assert(fi);
-    Zone *zone = fi->GetZone();
-    assert(zone && zone->GetParent());
-    Zone *copy = vrv_cast<Zone *>(zone->Clone());
-    zone->GetParent()->InsertAfter(zone, copy);
-    fi->SetFacs("#" + copy->GetID());
-    PrepareFacsimileFunctor prepareFacsimile(facsimile);
-    object->Process(prepareFacsimile, 0);
-    assert(fi->GetZone() == copy);
-    return copy;
-}
-
-// Zones of the object and of its descendants.
-void CollectZones(Object *object, std::set<Zone *> &zones)
-{
-    ListOfObjects objects;
-    InterfaceComparison ic(INTERFACE_FACSIMILE);
-    object->FindAllDescendantsByComparison(&objects, &ic);
-    objects.push_front(object);
-    for (Object *current : objects) {
-        FacsimileInterface *fi = current->GetFacsimileInterface();
-        if (fi && fi->GetZone()) zones.insert(fi->GetZone());
-    }
-}
-
-// Delete the zones nothing under root refers to any more.
-void DeleteUnreferencedZones(Object *root, const std::set<Zone *> &zones)
-{
-    for (Zone *zone : zones) {
-        if (IsZoneReferenced(root, zone)) continue;
-        Object *parent = zone->GetParent();
-        assert(parent);
-        if (!parent->DeleteChild(zone)) {
-            LogWarning("Failed to delete zone '{}'", zone->GetID());
+    // Zones of the object and of its descendants.
+    void CollectZones(Object *object, std::set<Zone *> &zones)
+    {
+        ListOfObjects objects;
+        InterfaceComparison ic(INTERFACE_FACSIMILE);
+        object->FindAllDescendantsByComparison(&objects, &ic);
+        objects.push_front(object);
+        for (Object *current : objects) {
+            FacsimileInterface *fi = current->GetFacsimileInterface();
+            if (fi && fi->GetZone()) zones.insert(fi->GetZone());
         }
     }
-}
+
+    // Delete the zones nothing under root refers to any more.
+    void DeleteUnreferencedZones(Object *root, const std::set<Zone *> &zones)
+    {
+        for (Zone *zone : zones) {
+            if (IsZoneReferenced(root, zone)) continue;
+            Object *parent = zone->GetParent();
+            assert(parent);
+            if (!parent->DeleteChild(zone)) {
+                LogWarning("Failed to delete zone '{}'", zone->GetID());
+            }
+        }
+    }
 
 } // namespace
 
