@@ -94,7 +94,8 @@ bool Resources::InitFonts()
         const std::vector<unsigned char> font = FontStore::ReadFile(fontPath + family + ".woff2");
         const std::vector<unsigned char> metadata = FontStore::ReadFile(fontPath + family + "_metadata.json");
         if (font.empty() || metadata.empty()
-            || (m_fontStore.RegisterMusicFont(font.data(), (int)font.size(), std::string(metadata.begin(), metadata.end()))
+            || (m_fontStore.RegisterMusicFont(
+                    font.data(), (int)font.size(), std::string(metadata.begin(), metadata.end()))
                 != family)) {
             LogError("{} runtime font could not be loaded.", family);
             return false;
