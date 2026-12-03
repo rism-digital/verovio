@@ -78,6 +78,10 @@ jobs:
           - os: ubuntu-24.04
             compiler: g++
             version: "14"
+
+          - os: ubuntu-26.04
+            compiler: g++
+            version: "14"
             
           - os: ubuntu-26.04
             compiler: g++
@@ -94,10 +98,6 @@ jobs:
           - os: ubuntu-24.04
             compiler: clang
             version: "18"
-
-          - os: ubuntu-26.04
-            compiler: g++
-            version: "15"
 
           - os: ubuntu-26.04
             compiler: clang
