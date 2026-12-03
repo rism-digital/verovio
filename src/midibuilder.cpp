@@ -332,30 +332,14 @@ void MIDIBuilder::AddNoteOff(int track, int tick, int channel, int key)
     event.data1 = key & 0x7f;
 }
 
-void MIDIBuilder::AddSustainPedal(int track, int tick, int channel, bool on)
-{
-    this->AddSustainPedalValue(track, tick, channel, on ? 127 : 0);
-}
-
-void MIDIBuilder::AddSustainPedalValue(int track, int tick, int channel, int value)
+void MIDIBuilder::AddControlChange(int track, int tick, int channel, int controller, int value)
 {
     const int clampedValue = std::clamp(value, 0, 127);
-    if (m_midiFile) {
-        if (clampedValue == 127) {
-            m_midiFile->addSustainPedalOn(track, tick, channel);
-        }
-        else if (clampedValue == 0) {
-            m_midiFile->addSustainPedalOff(track, tick, channel);
-        }
-        else {
-            m_midiFile->addSustainPedal(track, tick, channel, clampedValue);
-        }
-    }
+    if (m_midiFile) m_midiFile->addController(track, tick, channel, controller, clampedValue);
     if (!m_jsonTracks) return;
-    // The sustain pedal is controller 64.
     Event &event = this->AddJsonEvent(track, EventType::Controller, tick);
     event.channel = channel & 0x0f;
-    event.data1 = 64;
+    event.data1 = controller & 0x7f;
     event.data2 = clampedValue;
 }
 

@@ -908,18 +908,29 @@ FunctorCode GenerateMIDIFunctor::VisitPedal(const Pedal *pedal)
     }
     if (!applies) return FUNCTOR_CONTINUE;
 
-    double pedalTime = pedal->GetStart()->GetAlignment()->GetTime().ToDouble() * SCORE_TIME_UNIT;
-    double startTime = m_totalTime + pedalTime;
-    int tpq = m_midiBuilder.GetTPQ();
+    const std::string func = pedal->GetFunc();
+    int controller = 64;
+    if (func == "sostenuto") {
+        controller = 66;
+    }
+    else if (func == "soft") {
+        controller = 67;
+    }
+    else if (!func.empty() && (func != "sustain")) {
+        // An explicitly unsupported pedal must not change the damper pedal.
+        return FUNCTOR_CONTINUE;
+    }
 
-    // todo: check pedal @func to switch between sustain/soften/damper pedals?
+    const double pedalTime = pedal->GetStart()->GetAlignment()->GetTime().ToDouble() * SCORE_TIME_UNIT;
+    const double startTick = (m_totalTime + pedalTime) * m_midiBuilder.GetTPQ();
+    const int tick = static_cast<int>(startTick);
     switch (pedal->GetDir()) {
-        case pedalLog_DIR_down: this->AddSustainPedal((startTime * tpq), true); break;
-        case pedalLog_DIR_half: this->AddSustainPedalValue((startTime * tpq), 64); break;
-        case pedalLog_DIR_up: this->AddSustainPedal((startTime * tpq), false); break;
+        case pedalLog_DIR_down: this->AddControlChange(tick, controller, 127); break;
+        case pedalLog_DIR_half: this->AddControlChange(tick, controller, 64); break;
+        case pedalLog_DIR_up: this->AddControlChange(tick, controller, 0); break;
         case pedalLog_DIR_bounce:
-            this->AddSustainPedal((startTime * tpq), false);
-            this->AddSustainPedal((startTime * tpq) + 0.1, true);
+            this->AddControlChange(tick, controller, 0);
+            this->AddControlChange(static_cast<int>(startTick + 0.1), controller, 127);
             break;
         default: return FUNCTOR_CONTINUE;
     }
@@ -1149,14 +1160,9 @@ void GenerateMIDIFunctor::AddNoteOff(int tick, int pitch)
     m_midiBuilder.AddNoteOff(m_midiTrack, tick, m_midiChannel, pitch);
 }
 
-void GenerateMIDIFunctor::AddSustainPedal(int tick, bool on)
+void GenerateMIDIFunctor::AddControlChange(int tick, int controller, int value)
 {
-    m_midiBuilder.AddSustainPedal(m_midiTrack, tick, m_midiChannel, on);
-}
-
-void GenerateMIDIFunctor::AddSustainPedalValue(int tick, int value)
-{
-    m_midiBuilder.AddSustainPedalValue(m_midiTrack, tick, m_midiChannel, value);
+    m_midiBuilder.AddControlChange(m_midiTrack, tick, m_midiChannel, controller, value);
 }
 
 int GenerateMIDIFunctor::GetMIDIPitch(const Note *note)
