@@ -1998,6 +1998,7 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
 
     // reset measure time
     m_durTotal = 0;
+    m_glissStops.clear();
 
     // reset clef changed flag
     m_clefChanged = 0;
@@ -3919,6 +3920,8 @@ void MusicXmlInput::ReadMusicXmlNote(
         // prevent from using chords or tabGrps
         if (element->Is(CHORD) || element->Is(TABGRP)) noteID = "#" + element->GetChild(0)->GetID();
         pugi::xml_node xmlGlissando = it->node();
+        const int extNumber = xmlGlissando.attribute("number").as_int();
+        const std::pair<int, std::string> key(extNumber, xmlGlissando.name());
         if (HasAttributeWithValue(xmlGlissando, "type", "start")) {
             Gliss *gliss = new Gliss();
             m_controlElements.push_back({ m_measureCounts.at(measure), gliss });
@@ -3929,10 +3932,15 @@ void MusicXmlInput::ReadMusicXmlNote(
             gliss->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
             gliss->SetType(xmlGlissando.name());
             if (xmlGlissando.attribute("id")) gliss->SetID(xmlGlissando.attribute("id").as_string());
-            m_glissStack.push_back(gliss);
+            // With voices written separately, a stop in this measure may precede its start in the file.
+            const decltype(m_glissStops)::node_type stop = m_glissStops.extract(key);
+            if (stop.empty())
+                m_glissStack.push_back(gliss);
+            else
+                gliss->SetEndid(stop.mapped());
         }
-        else if (!m_glissStack.empty()) {
-            short int extNumber = xmlGlissando.attribute("number").as_int();
+        else if (HasAttributeWithValue(xmlGlissando, "type", "stop")) {
+            const size_t openCount = m_glissStack.size();
             std::vector<Gliss *>::iterator iter = m_glissStack.begin();
             while (iter != m_glissStack.end()) {
                 if ((atoi(((*iter)->GetN()).c_str()) == extNumber) && ((*iter)->GetType() == xmlGlissando.name())) {
@@ -3943,6 +3951,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                     ++iter;
                 }
             }
+            if (m_glissStack.size() == openCount) m_glissStops.try_emplace(key, noteID);
         }
     }
 
