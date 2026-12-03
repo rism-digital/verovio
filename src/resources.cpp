@@ -94,7 +94,7 @@ bool Resources::InitFonts()
         const std::vector<unsigned char> font = FontStore::ReadFile(fontPath + family + ".woff2");
         const std::vector<unsigned char> metadata = FontStore::ReadFile(fontPath + family + "_metadata.json");
         if (font.empty() || metadata.empty()
-            || (m_fontStore.RegisterMusicFont(font.data(), font.size(), std::string(metadata.begin(), metadata.end()))
+            || (m_fontStore.RegisterMusicFont(font.data(), (int)font.size(), std::string(metadata.begin(), metadata.end()))
                 != family)) {
             LogError("{} runtime font could not be loaded.", family);
             return false;
@@ -103,7 +103,7 @@ bool Resources::InitFonts()
     }
     for (const std::string style : { "Regular", "Italic", "Bold", "BoldItalic" }) {
         const std::vector<unsigned char> font = FontStore::ReadFile(fontPath + TINOS + "-" + style + ".woff2");
-        if (font.empty() || (m_fontStore.RegisterTextFont(font.data(), font.size()) != TINOS)) {
+        if (font.empty() || (m_fontStore.RegisterTextFont(font.data(), (int)font.size()) != TINOS)) {
             LogError("{} {} runtime font could not be loaded.", TINOS, style);
             return false;
         }
