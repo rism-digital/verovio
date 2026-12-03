@@ -75,18 +75,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04
-            compiler: g++
-            version: "11"
-
-          - os: ubuntu-22.04
-            compiler: g++
-            version: "12"
-
-          - os: ubuntu-24.04
-            compiler: g++
-            version: "12"
-
           - os: ubuntu-24.04
             compiler: g++
             version: "13"
@@ -94,22 +82,6 @@ jobs:
           - os: ubuntu-24.04
             compiler: g++
             version: "14"
-
-          - os: ubuntu-22.04
-            compiler: clang
-            version: "12"
-
-          - os: ubuntu-22.04
-            compiler: clang
-            version: "13"
-
-          - os: ubuntu-22.04
-            compiler: clang
-            version: "14"
-
-          - os: ubuntu-22.04
-            compiler: clang
-            version: "15"
 
           - os: ubuntu-24.04
             compiler: clang
@@ -123,10 +95,26 @@ jobs:
             compiler: clang
             version: "18"
 
+          - os: ubuntu-26.04
+            compiler: g++
+            version: "15"
+
+          - os: ubuntu-26.04
+            compiler: clang
+            version: "20"
+
+          - os: ubuntu-26.04
+            compiler: clang
+            version: "21"
+
+          - os: ubuntu-26.04
+            compiler: clang
+            version: "22"
+
           - os: macos-15
             compiler: xcode
             version: "16.4"
-          
+
           - os: macos-26
             compiler: xcode
             version: "26.6"
