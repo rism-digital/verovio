@@ -23,6 +23,7 @@
 #include "comparison.h"
 #include "custos.h"
 #include "divline.h"
+#include "facsimile.h"
 #include "layer.h"
 #include "liquescent.h"
 #include "measure.h"
@@ -30,6 +31,7 @@
 #include "neume.h"
 #include "oriscus.h"
 #include "page.h"
+#include "preparedatafunctor.h"
 #include "quilisma.h"
 #include "rend.h"
 #include "sb.h"
@@ -42,9 +44,89 @@
 #include "system.h"
 #include "text.h"
 #include "vrv.h"
+#include "zone.h"
 //--------------------------------------------------------------------------------
 
 namespace vrv {
+
+namespace {
+
+    // Several elements can refer to one zone (two ncs, a neume and its nc). These helpers let a single element
+    // stop using such a zone without deleting it from under the others.
+
+    // Whether anything under root other than the excluded objects refers to the zone.
+    bool IsZoneReferenced(Object *root, const Zone *zone, const std::set<const Object *> &excluded = {})
+    {
+        ListOfObjects referrers;
+        InterfaceComparison ic(INTERFACE_FACSIMILE);
+        root->FindAllDescendantsByComparison(&referrers, &ic);
+        for (Object *object : referrers) {
+            if (excluded.count(object)) continue;
+            FacsimileInterface *fi = object->GetFacsimileInterface();
+            assert(fi);
+            if (fi->GetZone() == zone) return true;
+            if (fi->HasFacs() && ExtractIDFragment(fi->GetFacs()) == zone->GetID()) return true;
+        }
+        return false;
+    }
+
+    // Whether the nc is drawn as one glyph with a neighbouring nc on the same zone: a ligature, or an extended
+    // connection (@con="e" on the second nc). Such a pair keeps moving together.
+    bool IsJoinedOnZone(Nc *nc, const Zone *zone)
+    {
+        if (nc->GetLigated() == BOOLEAN_true) return true;
+        Object *parent = nc->GetParent();
+        Nc *previous = vrv_cast<Nc *>(parent->GetPrevious(nc, NC));
+        if (nc->GetCon() == ncForm_CON_e && previous && previous->GetZone() == zone) return true;
+        Nc *next = vrv_cast<Nc *>(parent->GetNext(nc, NC));
+        if (next && next->GetCon() == ncForm_CON_e && next->GetZone() == zone) return true;
+        return false;
+    }
+
+    // Give the object its own copy of the shared zone it refers to, next to the original on the same surface.
+    // FacsimileInterface::AttachZone() would delete the original, so the reference is re-resolved instead.
+    Zone *CopySharedZone(Object *object, Facsimile *facsimile)
+    {
+        FacsimileInterface *fi = object->GetFacsimileInterface();
+        assert(fi);
+        Zone *zone = fi->GetZone();
+        assert(zone && zone->GetParent());
+        Zone *copy = vrv_cast<Zone *>(zone->Clone());
+        zone->GetParent()->InsertAfter(zone, copy);
+        fi->SetFacs("#" + copy->GetID());
+        PrepareFacsimileFunctor prepareFacsimile(facsimile);
+        object->Process(prepareFacsimile, 0);
+        assert(fi->GetZone() == copy);
+        return copy;
+    }
+
+    // Zones of the object and of its descendants.
+    void CollectZones(Object *object, std::set<Zone *> &zones)
+    {
+        ListOfObjects objects;
+        InterfaceComparison ic(INTERFACE_FACSIMILE);
+        object->FindAllDescendantsByComparison(&objects, &ic);
+        objects.push_front(object);
+        for (Object *current : objects) {
+            FacsimileInterface *fi = current->GetFacsimileInterface();
+            if (fi && fi->GetZone()) zones.insert(fi->GetZone());
+        }
+    }
+
+    // Delete the zones nothing under root refers to any more.
+    void DeleteUnreferencedZones(Object *root, const std::set<Zone *> &zones)
+    {
+        for (Zone *zone : zones) {
+            if (IsZoneReferenced(root, zone)) continue;
+            Object *parent = zone->GetParent();
+            assert(parent);
+            if (!parent->DeleteChild(zone)) {
+                LogWarning("Failed to delete zone '{}'", zone->GetID());
+            }
+        }
+    }
+
+} // namespace
 
 bool EditorToolkitNeume::ParseEditorAction(const std::string &json_editorAction)
 {
@@ -638,6 +720,11 @@ bool EditorToolkitNeume::Drag(std::string elementId, int x, int y, bool topLevel
             assert(fi);
             Zone *zone = fi->GetZone();
             assert(zone);
+            // An nc dragged on its own moves alone: if other elements still use its zone (another nc, its neume),
+            // move a copy instead. Ligated or connected ncs on the same zone still move together.
+            if (topLevel && !IsJoinedOnZone(nc, zone) && IsZoneReferenced(m_doc, zone, { element })) {
+                zone = CopySharedZone(element, m_doc->GetFacsimile());
+            }
             zone->ShiftByXY(x, -y);
         }
         this->AdjustPitchAfterDrag(nc, y);
@@ -2389,20 +2476,10 @@ bool EditorToolkitNeume::Remove(std::string elementId)
     bool isNc = element->Is(NC);
     bool isNeumeOrNc = (element->Is(NEUME) || element->Is(NC));
 
-    // Remove Zone for element (if any)
-    InterfaceComparison ic(INTERFACE_FACSIMILE);
-    ListOfObjects fiChildren;
-    element->FindAllDescendantsByComparison(&fiChildren, &ic);
-    FacsimileInterface *fi = element->GetFacsimileInterface();
-    if (fi != NULL && fi->HasFacs()) {
-        fi->AttachZone(NULL);
-    }
-    for (auto it = fiChildren.begin(); it != fiChildren.end(); ++it) {
-        fi = (*it)->GetFacsimileInterface();
-        if (fi != NULL && fi->HasFacs()) {
-            fi->AttachZone(NULL);
-        }
-    }
+    // Zones of the removed elements. Each one is deleted once the elements are gone, and only if nothing left in
+    // the document still refers to it (zones can be shared, e.g. by two ncs or by a neume and its nc).
+    std::set<Zone *> zones;
+    CollectZones(element, zones);
 
     if (element->Is(CLEF)) {
         // y position of pitched elements (like neumes) is determined by their pitches
@@ -2442,6 +2519,7 @@ bool EditorToolkitNeume::Remove(std::string elementId)
             // removing the current clef, and so the new clef for all of these elements is previousClef
             pi->AdjustPitchForNewClef(clef, previousClef);
         }
+        DeleteUnreferencedZones(m_doc, zones);
 
         m_editStatus.import("uuid", elementId);
         m_editStatus.import("status", "OK");
@@ -2492,6 +2570,7 @@ bool EditorToolkitNeume::Remove(std::string elementId)
             m_editStatus.import("message", "Failed to delete the desired element (" + elementId + ").");
             return false;
         }
+        DeleteUnreferencedZones(m_doc, zones);
 
         m_editStatus.import("uuid", elementId);
         m_editStatus.import("status", "OK");
@@ -2527,6 +2606,7 @@ bool EditorToolkitNeume::Remove(std::string elementId)
         if (element->FindDescendantByType(NC) == NULL) {
             // Delete the empty neume
             std::string neumeId = element->GetID();
+            CollectZones(element, zones);
             result &= parent->DeleteChild(element);
             if (!result) {
                 LogError("Failed to delete empty neume ({})", neumeId);
@@ -2550,6 +2630,7 @@ bool EditorToolkitNeume::Remove(std::string elementId)
             }
             // Delete the syllable empty of neumes
             std::string syllableId = element->GetID();
+            CollectZones(element, zones);
             result &= parent->DeleteChild(element);
             if (!result) {
                 LogError("Failed to delete empty syllable ({})", syllableId);
@@ -2560,6 +2641,7 @@ bool EditorToolkitNeume::Remove(std::string elementId)
             }
         }
     }
+    DeleteUnreferencedZones(m_doc, zones);
 
     m_editStatus.import("uuid", elementId);
     m_editStatus.import("status", "OK");
@@ -3691,7 +3773,31 @@ bool EditorToolkitNeume::ToggleNeumeConnection(std::vector<std::string> elementI
         return false;
     }
 
-    currentNc->SetCon((currentNc->GetCon() == ncForm_CON_e) ? ncForm_CON_NONE : ncForm_CON_e);
+    const bool connect = (currentNc->GetCon() != ncForm_CON_e);
+    currentNc->SetCon(connect ? ncForm_CON_e : ncForm_CON_NONE);
+
+    // With a facsimile, the ncs of a connection are drawn from the same x (see SetChantLigatureGlyphs). Connecting
+    // moves the second nc onto the x of the first one. Disconnecting places it one note width to the right of the
+    // first one, as ToggleLigature does. The pitch and the vertical position of the zone are kept. If other elements
+    // still use the zone of the second nc (e.g., the first nc of a connected pair on one zone), the second nc is
+    // given its own copy first, so that it moves alone.
+    Nc *previousNc = (currentNc == firstNc) ? secondNc : firstNc;
+    Zone *previousZone = previousNc->GetZone();
+    Zone *zone = currentNc->GetZone();
+    if (previousZone && zone) {
+        int ulx = previousZone->GetUlx();
+        if (!connect) {
+            Staff *staff = vrv_cast<Staff *>(currentNc->GetFirstAncestor(STAFF));
+            assert(staff);
+            ulx += (int)(m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize) / NOTE_WIDTH_TO_STAFF_SIZE_RATIO);
+        }
+        if (zone->GetUlx() != ulx) {
+            if (IsZoneReferenced(m_doc, zone, { currentNc })) {
+                zone = CopySharedZone(currentNc, m_doc->GetFacsimile());
+            }
+            zone->ShiftByXY(ulx - zone->GetUlx(), 0);
+        }
+    }
 
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
     m_doc->GetDrawingPage()->LayOutTranscription(true);
