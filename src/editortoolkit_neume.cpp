@@ -3773,7 +3773,31 @@ bool EditorToolkitNeume::ToggleNeumeConnection(std::vector<std::string> elementI
         return false;
     }
 
-    currentNc->SetCon((currentNc->GetCon() == ncForm_CON_e) ? ncForm_CON_NONE : ncForm_CON_e);
+    const bool connect = (currentNc->GetCon() != ncForm_CON_e);
+    currentNc->SetCon(connect ? ncForm_CON_e : ncForm_CON_NONE);
+
+    // With a facsimile, the ncs of a connection are drawn from the same x (see SetChantLigatureGlyphs). Connecting
+    // moves the second nc onto the x of the first one. Disconnecting places it one note width to the right of the
+    // first one, as ToggleLigature does. The pitch and the vertical position of the zone are kept. If other elements
+    // still use the zone of the second nc (e.g., the first nc of a connected pair on one zone), the second nc is
+    // given its own copy first, so that it moves alone.
+    Nc *previousNc = (currentNc == firstNc) ? secondNc : firstNc;
+    Zone *previousZone = previousNc->GetZone();
+    Zone *zone = currentNc->GetZone();
+    if (previousZone && zone) {
+        int ulx = previousZone->GetUlx();
+        if (!connect) {
+            Staff *staff = vrv_cast<Staff *>(currentNc->GetFirstAncestor(STAFF));
+            assert(staff);
+            ulx += (int)(m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize) / NOTE_WIDTH_TO_STAFF_SIZE_RATIO);
+        }
+        if (zone->GetUlx() != ulx) {
+            if (IsZoneReferenced(m_doc, zone, { currentNc })) {
+                zone = CopySharedZone(currentNc, m_doc->GetFacsimile());
+            }
+            zone->ShiftByXY(ulx - zone->GetUlx(), 0);
+        }
+    }
 
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
     m_doc->GetDrawingPage()->LayOutTranscription(true);
