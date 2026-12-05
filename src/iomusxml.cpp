@@ -770,9 +770,36 @@ void MusicXmlInput::TextRendition(const pugi::xpath_node_set words, ControlEleme
             if (!firstLine) {
                 textParent->AddChild(new Lb());
             }
-            Text *text = new Text();
-            text->SetText(UTF8to32(line));
-            textParent->AddChild(text);
+            // SMuFL characters (private use area) are drawn from the music font, whatever the text font is called:
+            // MuseScore writes a symbol within a text in a SMuFL text font, e.g. a dynamic in "Leland Text"
+            const std::u32string line32 = UTF8to32(line);
+            std::u32string run;
+            bool smuflRun = false;
+            auto addRun = [&]() {
+                if (run.empty() && !line32.empty()) return;
+                Text *text = new Text();
+                text->SetText(run);
+                if (smuflRun) {
+                    Rend *glyphs = new Rend();
+                    glyphs->SetGlyphAuth("smufl");
+                    glyphs->SetFontstyle(FONTSTYLE_normal);
+                    glyphs->AddChild(text);
+                    textParent->AddChild(glyphs);
+                }
+                else {
+                    textParent->AddChild(text);
+                }
+                run.clear();
+            };
+            for (const char32_t c : line32) {
+                const bool smufl = (c >= 0xE000 && c <= 0xF8FF);
+                if (smufl != smuflRun) {
+                    addRun();
+                    smuflRun = smufl;
+                }
+                run.push_back(c);
+            }
+            addRun();
             firstLine = false;
         }
     }
