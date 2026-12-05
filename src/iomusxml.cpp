@@ -629,11 +629,16 @@ void MusicXmlInput::OpenTie(Note *note, Tie *tie, int layerNum)
 void MusicXmlInput::CloseTie(Note *note, int layerNum)
 {
     // Add notes matching an open tie to m_tieStopStack.
+    bool matched = false;
     for (const musicxml::OpenTie &tie : m_tieStack) {
         if (this->MatchTieNotes(tie.m_note, note)) {
             m_tieStopStack.push_back(musicxml::CloseTie(note, layerNum));
+            matched = true;
         }
     }
+    // Keep it anyway: its start may come later in the file (another voice written after this one), MatchTies pairs
+    // them by pitch and onset at the end of the measure
+    if (!matched) m_tieStopStack.push_back(musicxml::CloseTie(note, layerNum));
 }
 
 bool MusicXmlInput::MatchTieNotes(const Note *start, const Note *end) const
