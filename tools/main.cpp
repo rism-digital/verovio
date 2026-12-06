@@ -44,8 +44,10 @@ std::string Basename(const std::string &pathname)
 
 std::string RemoveExtension(const std::string &filename)
 {
-    std::string::const_reverse_iterator pivot = std::find(filename.rbegin(), filename.rend(), '.');
-    return (pivot == filename.rend()) ? filename : std::string(filename.begin(), pivot.base() - 1);
+    std::string::const_reverse_iterator separator
+        = std::find_if(filename.rbegin(), filename.rend(), MatchPathSeparator());
+    std::string::const_reverse_iterator pivot = std::find(filename.rbegin(), separator, '.');
+    return (pivot == separator) ? filename : std::string(filename.begin(), pivot.base() - 1);
 }
 
 bool DirExists(const std::string &dir)
