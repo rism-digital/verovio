@@ -785,6 +785,14 @@ public:
 
     static void SeedID(uint32_t seed = 0);
 
+    /**
+     * @name Get and set the counter the next ID is generated from
+     */
+    ///@{
+    static uint32_t GetIDCounter() { return s_xmlIDCounter; }
+    static void SetIDCounter(uint32_t counter) { s_xmlIDCounter = counter; }
+    ///@}
+
     static std::string GenerateHashID();
 
     static uint32_t Hash(uint32_t number, bool reverse = false);
