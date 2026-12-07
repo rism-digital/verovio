@@ -114,7 +114,19 @@ enum class MetronomeElements { BEAT_UNIT, BEAT_UNIT_DOT, PER_MINUTE, SEPARATOR }
 // MusicXmlInput
 //----------------------------------------------------------------------------
 
-MusicXmlInput::MusicXmlInput(Doc *doc) : Input(doc) {}
+MusicXmlInput::MusicXmlInput(Doc *doc)
+    : Input(doc)
+    , m_slurs([](const std::pair<Slur *, musicxml::OpenSlur> &start,
+                  const std::pair<LayerElement *, curvature_CURVEDIR> &stop) {
+        start.first->SetEndid("#" + stop.first->GetID());
+        start.first->SetCurvedir(CombineCurvedir(start.second.m_curvedir, stop.second));
+    })
+    , m_dashes([](const std::pair<ControlElement *, int> &start, const std::pair<int, double> &stop) {
+        start.first->GetTimeSpanningInterface()->SetTstamp2({ stop.first - start.second, stop.second });
+    })
+    , m_glisses([](Gliss *const &gliss, const std::string &endid) { gliss->SetEndid(endid); })
+{
+}
 
 MusicXmlInput::~MusicXmlInput()
 {
@@ -630,12 +642,9 @@ void MusicXmlInput::OpenTie(Note *note, Tie *tie, int layerNum)
 
 void MusicXmlInput::CloseTie(Note *note, int layerNum)
 {
-    // Add notes matching an open tie to m_tieStopStack.
-    for (const musicxml::OpenTie &tie : m_tieStack) {
-        if (this->MatchTieNotes(tie.m_note, note)) {
-            m_tieStopStack.push_back(musicxml::CloseTie(note, layerNum));
-        }
-    }
+    const int matchingTies = (int)std::count_if(m_tieStack.begin(), m_tieStack.end(),
+        [this, note](const musicxml::OpenTie &tie) { return this->MatchTieNotes(tie.m_note, note); });
+    m_tieStopStack.insert(m_tieStopStack.end(), std::max(matchingTies, 1), musicxml::CloseTie(note, layerNum));
 }
 
 bool MusicXmlInput::MatchTieNotes(const Note *start, const Note *end) const
@@ -646,39 +655,6 @@ bool MusicXmlInput::MatchTieNotes(const Note *start, const Note *end) const
             && (start->GetTabCourse() == end->GetTabCourse()) && (start->GetTabFret() == end->GetTabFret());
     }
     return start->IsEnharmonicWith(end);
-}
-
-void MusicXmlInput::OpenSlur(Measure *measure, short int number, Slur *slur, curvature_CURVEDIR dir)
-{
-    // try to match open slur with slur stops within that measure
-    for (auto iter = m_slurStopStack.begin(); iter != m_slurStopStack.end(); ++iter) {
-        if ((iter->second.m_number == number) && (iter->second.m_measureCount == m_measureCounts.at(measure))) {
-            slur->SetEndid("#" + iter->first->GetID());
-            slur->SetCurvedir(CombineCurvedir(dir, iter->second.m_curvedir));
-            m_slurStopStack.erase(iter);
-            return;
-        }
-    }
-    // create new slur otherwise
-    musicxml::OpenSlur openSlur(m_measureCounts.at(measure), number, dir);
-    m_slurStack.push_back({ slur, openSlur });
-}
-
-void MusicXmlInput::CloseSlur(Measure *measure, short int number, LayerElement *element, curvature_CURVEDIR dir)
-{
-    // try to match slur stop to open slurs by slur number
-    std::vector<std::pair<Slur *, musicxml::OpenSlur>>::reverse_iterator riter;
-    for (riter = m_slurStack.rbegin(); riter != m_slurStack.rend(); ++riter) {
-        if (riter->second.m_number == number) {
-            riter->first->SetEndid("#" + element->GetID());
-            riter->first->SetCurvedir(CombineCurvedir(riter->second.m_curvedir, dir));
-            m_slurStack.erase(std::next(riter).base());
-            return;
-        }
-    }
-    // add to m_slurStopStack, if not able to be closed
-    musicxml::CloseSlur closeSlur(m_measureCounts.at(measure), number, dir);
-    m_slurStopStack.push_back({ element, closeSlur });
 }
 
 void MusicXmlInput::CloseBeamSpan(Staff *staff, Layer *layer, LayerElement *element)
@@ -1293,26 +1269,12 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
         LogWarning("MusicXML import: There are {} ties left open", m_tieStack.size());
         m_tieStack.clear();
     }
-    if (!m_slurStack.empty()) { // There are slurs left open
-        for (auto iter : m_slurStack) {
-            LogWarning("MusicXML import: slur {} from measure {} could not be ended", iter.second.m_number,
-                iter.second.m_measureCount + 1);
-        }
-        m_slurStack.clear();
+    for (const auto &[number, slur] : m_slurs.DropStarts()) {
+        LogWarning(
+            "MusicXML import: slur {} from measure {} could not be ended", number, slur.second.m_measureCount + 1);
     }
-    if (!m_slurStopStack.empty()) { // There are slurs ends without opening
-        for (auto iter : m_slurStopStack) {
-            LogWarning("MusicXML import: slur ending for element '{}' could not be "
-                       "matched to a start element",
-                iter.first->GetID());
-        }
-        m_slurStopStack.clear();
-    }
-    if (!m_glissStack.empty()) {
-        for (Gliss *gliss : m_glissStack) {
-            LogWarning("MusicXML import: gliss for '{}' could not be closed", gliss->GetID());
-        }
-        m_glissStack.clear();
+    for (const auto &open : m_glisses.DropStarts()) {
+        LogWarning("MusicXML import: gliss for '{}' could not be closed", open.second->GetID());
     }
     if (!m_trillStack.empty()) { // open trills without ending
         for (auto iter : m_trillStack) {
@@ -1960,11 +1922,8 @@ bool MusicXmlInput::ReadMusicXmlPart(pugi::xml_node node, Section *section, shor
     }
 
     // clean up part specific stacks
-    if (!m_openDashesStack.empty()) { // open dashes without ending
-        for (auto iter : m_openDashesStack) {
-            LogWarning("MusicXML import: dashes/extender lines for '{}' could not be closed", iter.first->GetID());
-        }
-        m_openDashesStack.clear();
+    for (const auto &open : m_dashes.DropStarts()) {
+        LogWarning("MusicXML import: dashes/extender lines for '{}' could not be closed", open.second.first->GetID());
     }
     if (!m_bracketStack.empty()) { // open brackets without ending
         for (auto iter : m_bracketStack) {
@@ -2121,6 +2080,12 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
     // clear stop stacks after each measure
     m_hairpinStopStack.clear();
     m_tieStopStack.clear();
+    m_glisses.DropStops();
+    m_dashes.DropStops();
+    for (const auto &waiting : m_slurs.DropStops()) {
+        LogWarning("MusicXML import: slur ending for element '{}' could not be matched to a start element",
+            waiting.second.first->GetID());
+    }
 
     for (Object *staff : measure->GetChildren()) {
         if (!staff->Is(STAFF)) {
@@ -2454,24 +2419,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
         short int staffNum = 1;
         if (staffNode) staffNum = staffNode.text().as_int() + staffOffset;
         if (HasAttributeWithValue(dashes.node(), "type", "stop")) {
-            std::vector<std::pair<ControlElement *, musicxml::OpenDashes>>::iterator iter = m_openDashesStack.begin();
-            while (iter != m_openDashesStack.end()) {
-                if (iter->second.m_dirN == dashesNumber && iter->second.m_staffNum == staffNum) {
-                    const int measureDifference = m_measureCounts.at(measure) - iter->second.m_measureCount;
-                    if (measureDifference >= 0) {
-                        if (iter->first->Is(DYNAM))
-                            dynamic_cast<Dynam *>(iter->first)
-                                ->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
-                        if (iter->first->Is(DIR))
-                            dynamic_cast<Dir *>(iter->first)
-                                ->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
-                    }
-                    iter = m_openDashesStack.erase(iter);
-                }
-                else {
-                    ++iter;
-                }
-            }
+            m_dashes.CloseAll({ dashesNumber, staffNum }, { m_measureCounts.at(measure), timeStamp });
         }
         else if (std::strncmp(dashes.node().name(), "dashes", 6) == 0) {
             ControlElement *controlElement = NULL;
@@ -2504,8 +2452,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 }
             }
             if (controlElement) {
-                musicxml::OpenDashes openDashes(dashesNumber, staffNum, m_measureCounts.at(measure));
-                m_openDashesStack.push_back({ controlElement, openDashes });
+                m_dashes.Open({ dashesNumber, staffNum }, { controlElement, m_measureCounts.at(measure) });
             }
             else {
                 LogInfo("MusicXmlImport: dashes could not be matched to <dir> or <dynam> in measure {}.", measureNum);
@@ -2572,8 +2519,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 else {
                     dir->SetLform(LINEFORM_dashed);
                 }
-                musicxml::OpenDashes openDashes(extNumber, staffNum, m_measureCounts.at(measure));
-                m_openDashesStack.push_back({ dir, openDashes });
+                m_dashes.Open({ extNumber, staffNum }, { dir, m_measureCounts.at(measure) });
             }
         }
     }
@@ -2649,8 +2595,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 else {
                     dynam->SetLform(LINEFORM_dashed);
                 }
-                musicxml::OpenDashes openDashes(extNumber, staffNum, m_measureCounts.at(measure));
-                m_openDashesStack.push_back({ dynam, openDashes });
+                m_dashes.Open({ extNumber, staffNum }, { dynam, m_measureCounts.at(measure) });
             }
         }
     }
@@ -3709,7 +3654,7 @@ void MusicXmlInput::ReadMusicXmlNote(
             slurNumber = (slurNumber < 1) ? 1 : slurNumber;
             const curvature_CURVEDIR dir = InferCurvedir(slur);
             if (HasAttributeWithValue(slur, "type", "stop")) {
-                this->CloseSlur(measure, slurNumber, note, dir);
+                m_slurs.Close(slurNumber, { note, dir });
             }
             else if (HasAttributeWithValue(slur, "type", "start")) {
                 Slur *meiSlur = new Slur();
@@ -3721,7 +3666,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                 meiSlur->SetStartid("#" + note->GetID());
                 // add it to the stack
                 m_controlElements.push_back({ m_measureCounts.at(measure), meiSlur });
-                this->OpenSlur(measure, slurNumber, meiSlur, dir);
+                m_slurs.Open(slurNumber, { meiSlur, musicxml::OpenSlur(m_measureCounts.at(measure), dir) });
             }
         }
 
@@ -3938,6 +3883,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         // prevent from using chords or tabGrps
         if (element->Is(CHORD) || element->Is(TABGRP)) noteID = "#" + element->GetChild(0)->GetID();
         pugi::xml_node xmlGlissando = it->node();
+        const std::pair<int, std::string> key(xmlGlissando.attribute("number").as_int(), xmlGlissando.name());
         if (HasAttributeWithValue(xmlGlissando, "type", "start")) {
             Gliss *gliss = new Gliss();
             m_controlElements.push_back({ m_measureCounts.at(measure), gliss });
@@ -3948,20 +3894,10 @@ void MusicXmlInput::ReadMusicXmlNote(
             gliss->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
             gliss->SetType(xmlGlissando.name());
             if (xmlGlissando.attribute("id")) gliss->SetID(xmlGlissando.attribute("id").as_string());
-            m_glissStack.push_back(gliss);
+            m_glisses.Open(key, gliss);
         }
-        else if (!m_glissStack.empty()) {
-            short int extNumber = xmlGlissando.attribute("number").as_int();
-            std::vector<Gliss *>::iterator iter = m_glissStack.begin();
-            while (iter != m_glissStack.end()) {
-                if ((atoi(((*iter)->GetN()).c_str()) == extNumber) && ((*iter)->GetType() == xmlGlissando.name())) {
-                    (*iter)->SetEndid(noteID);
-                    iter = m_glissStack.erase(iter);
-                }
-                else {
-                    ++iter;
-                }
-            }
+        else {
+            m_glisses.CloseAll(key, noteID);
         }
     }
 
