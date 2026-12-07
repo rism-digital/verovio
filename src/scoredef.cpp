@@ -584,7 +584,12 @@ void ScoreDef::SetRedrawFlags(int redrawFlags)
     this->Process(setStaffDefRedrawFlags);
 }
 
-void ScoreDef::SetDrawingWidth(const Doc *doc)
+void ScoreDef::SetDrawingWidth(int drawingWidth)
+{
+    m_drawingWidth = drawingWidth;
+}
+
+void ScoreDef::SetDrawingWidthFromDoc(const Doc *doc)
 {
     assert(doc);
 
@@ -618,7 +623,7 @@ void ScoreDef::SetDrawingWidth(const Doc *doc)
             + (doc->GetLeftMargin(KEYSIG) + doc->GetRightMargin(KEYSIG)) * unit;
     }
 
-    m_drawingWidth = width;
+    this->SetDrawingWidth(width);
 }
 
 void ScoreDef::SetDrawingLabelsWidth(int width)
