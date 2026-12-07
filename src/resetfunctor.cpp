@@ -858,6 +858,17 @@ FunctorCode ResetHorizontalAlignmentFunctor::VisitSystem(System *system)
     return FUNCTOR_CONTINUE;
 }
 
+FunctorCode ResetHorizontalAlignmentFunctor::VisitTempo(Tempo *tempo)
+{
+    // Call parent one too
+    this->VisitFloatingObject(tempo);
+
+    // The shift is set again by AdjustTempoFunctor once the measure is aligned
+    tempo->ResetDrawingXRelative();
+
+    return FUNCTOR_CONTINUE;
+}
+
 FunctorCode ResetHorizontalAlignmentFunctor::VisitTuplet(Tuplet *tuplet)
 {
     // Call parent one too

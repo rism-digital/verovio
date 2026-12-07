@@ -145,6 +145,7 @@ public:
     FunctorCode VisitRest(Rest *rest) override;
     FunctorCode VisitScoreDef(ScoreDef *scoreDef) override;
     FunctorCode VisitSystem(System *system) override;
+    FunctorCode VisitTempo(Tempo *tempo) override;
     FunctorCode VisitTuplet(Tuplet *tuplet) override;
     FunctorCode VisitTupletBracket(TupletBracket *tupletBracket) override;
     FunctorCode VisitTupletNum(TupletNum *tupletNum) override;
