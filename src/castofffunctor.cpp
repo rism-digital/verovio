@@ -116,6 +116,7 @@ FunctorCode CastOffSystemsFunctor::VisitMeasure(Measure *measure)
         // Break it if necessary
         else if (drawingXRel + width + m_currentScoreDefWidth - m_shift > m_systemWidth) {
             m_currentSystem = new System();
+            m_currentSystem->m_castOffScoreDefWidth = m_currentScoreDefWidth;
             m_page->AddChild(m_currentSystem);
             m_shift = drawingXRel;
             // If last measure requires separate system - mark that system as leftover for the future CastOffPages call
@@ -217,7 +218,12 @@ FunctorCode CastOffSystemsFunctor::VisitSystem(System *system)
     m_currentSystem = targetSystem;
 
     m_shift = -system->GetDrawingLabelsWidth();
-    m_currentScoreDefWidth = m_page->m_drawingScoreDef.GetDrawingWidth() + system->GetDrawingAbbrLabelsWidth();
+    // The initial scoreDef's width is measured on the page being cast off (the target page's is never drawn)
+    const Page *contentPage = vrv_cast<const Page *>(system->GetFirstAncestor(PAGE));
+    const int scoreDefWidth = (contentPage) ? contentPage->m_drawingScoreDef.GetDrawingWidth() : 0;
+    m_currentScoreDefWidth = scoreDefWidth + system->GetDrawingAbbrLabelsWidth();
+    // The first system has the labels (counted in its widths) and not their abbreviations
+    targetSystem->m_castOffScoreDefWidth = scoreDefWidth;
 
     return FUNCTOR_CONTINUE;
 }

@@ -179,6 +179,13 @@ public:
     void SetSlurHandling(SlurHandling slurHandling) { m_slurHandling = slurHandling; }
     ///@}
 
+    /**
+     * Calculate the ScoreDef width by taking into account its widest key signature.
+     * This is used in justifiation for anticipating the width of initial scoreDefs that are not drawn in the un-casted
+     * system.
+     */
+    void SetScoreDefDrawingWidth(DeviceContext *dc, ScoreDef *scoreDef);
+
 protected:
     /**
      * @name Methods for drawing System, ScoreDef, StaffDef, Staff, and Layer.
@@ -593,13 +600,6 @@ protected:
     void DrawSymbolDef(DeviceContext *dc, Object *parent, SymbolDef *symbolDef, int x, int y, int staffSize, bool dimin,
         data_HORIZONTALALIGNMENT alignement = HORIZONTALALIGNMENT_left);
     ///@}
-
-    /**
-     * Calculate the ScoreDef width by taking into account its widest key signature.
-     * This is used in justifiation for anticipating the width of initial scoreDefs that are not drawn in the un-casted
-     * system.
-     */
-    void SetScoreDefDrawingWidth(DeviceContext *dc, ScoreDef *scoreDef);
 
 private:
     /**
