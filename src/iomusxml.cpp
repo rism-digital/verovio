@@ -431,6 +431,8 @@ void MusicXmlInput::AddMeasure(Section *section, Measure *measure, int i)
         if (m_sectionStop && !m_sections.empty()) {
             if (m_sectionStop->m_classId == ENDING) {
                 m_sections.back().first.m_endingInfo = m_sectionStop->m_endingInfo;
+                // keep only @after-jump of a repeat closing an ending, to keep its endings after a jump back
+                m_sections.back().first.m_repeatInfo.m_afterJump = m_sectionStop->m_repeatInfo.m_afterJump;
             }
             else {
                 m_sections.back().first.m_repeatInfo = m_sectionStop->m_repeatInfo;
@@ -1347,6 +1349,12 @@ void MusicXmlInput::CreateExpansion(Section *section)
     Expansion *expansion = new Expansion();
     section->InsertChild(expansion, 0);
 
+    // add a section to the expansion, counting each time it is played
+    auto addRef = [expansion](musicxml::SectionInfo &sectionInfo) {
+        expansion->GetPlistInterface()->AddRefAllowDuplicate("#" + sectionInfo.m_target->GetID());
+        sectionInfo.m_played++;
+    };
+
     // iterate on sections to create expansion
     // prepopulate the labels map because there are forward jumps (tocoda)
     bool jumpBack = false;
@@ -1370,15 +1378,13 @@ void MusicXmlInput::CreateExpansion(Section *section)
         // handle section
         if (iter->first.m_classId == SECTION) {
             // add the section
-            std::string ref = "#" + iter->first.m_target->GetID();
-            expansion->GetPlistInterface()->AddRefAllowDuplicate(ref);
+            addRef(iter->first);
 
             // repeat the sections, beginning with the repeat start
             int times = (jumpBack && !iter->first.m_repeatInfo.m_afterJump) ? 1 : iter->first.m_repeatInfo.m_times;
             for (int t = 2; t <= times; ++t) {
                 for (auto it = rptIter; it != std::next(iter); ++it) {
-                    std::string ref = "#" + it->first.m_target->GetID();
-                    expansion->GetPlistInterface()->AddRefAllowDuplicate(ref);
+                    addRef(it->first);
                 }
             }
 
@@ -1404,8 +1410,10 @@ void MusicXmlInput::CreateExpansion(Section *section)
                 if (endIter != begIter) endIter->first.m_visited++;
             }
 
-            // when jumping back, keep only last ending
-            if (jumpBack && endings.size() > 0) {
+            // when jumping back, keep only last ending, unless the repeat is also taken after the jump
+            bool afterJump = std::ranges::any_of(
+                endings, [](const auto &ending) { return ending.second->first.m_repeatInfo.m_afterJump; });
+            if (jumpBack && !afterJump && endings.size() > 0) {
                 endings.erase(endings.begin(), std::prev(endings.end()));
                 endIter = endings.begin()->second;
             }
@@ -1415,20 +1423,20 @@ void MusicXmlInput::CreateExpansion(Section *section)
             for (auto ending = endings.begin(); ending != endings.end(); ++ending) {
                 if (ending != endings.begin()) {
                     for (auto it = rptIter; it != std::next(secIter); ++it) {
-                        std::string ref = "#" + it->first.m_target->GetID();
-                        expansion->GetPlistInterface()->AddRefAllowDuplicate(ref);
+                        addRef(it->first);
                     }
                 }
-                std::string endref = "#" + ending->second->first.m_target->GetID();
-                expansion->GetPlistInterface()->AddRefAllowDuplicate(endref);
+                addRef(ending->second->first);
             }
 
             // set the repetition to the (latest) nested one
             if (rptNestedIter) rptIter = *rptNestedIter;
         }
 
-        // fine
-        if (jumpBack && endIter->first.m_fineInfo.m_fine) {
+        // fine, only on the passes given by its @time-only, if any, counting each time through a repeat
+        const std::list<int> &fineTimes = endIter->first.m_fineInfo.m_times;
+        if (jumpBack && endIter->first.m_fineInfo.m_fine
+            && (fineTimes.empty() || std::ranges::find(fineTimes, endIter->first.m_played) != fineTimes.end())) {
             break;
         }
 
@@ -1442,11 +1450,22 @@ void MusicXmlInput::CreateExpansion(Section *section)
         }
 
         // dalsegno / tocoda
-        if ((endIter->first.m_jumpInfo.m_jump == musicxml::JumpInfo::DALSEGNO
-                || endIter->first.m_jumpInfo.m_jump == musicxml::JumpInfo::TOCODA)
-            && endIter->first.m_jumpInfo.m_times.end()
-                != std::find(endIter->first.m_jumpInfo.m_times.begin(), endIter->first.m_jumpInfo.m_times.end(),
-                    endIter->first.m_visited)) {
+        bool jump = false;
+        const std::list<int> &jumpTimes = endIter->first.m_jumpInfo.m_times;
+        if (endIter->first.m_jumpInfo.m_jump == musicxml::JumpInfo::DALSEGNO) {
+            jump = (std::ranges::find(jumpTimes, endIter->first.m_visited) != jumpTimes.end());
+        }
+        else if (endIter->first.m_jumpInfo.m_jump == musicxml::JumpInfo::TOCODA) {
+            // without @time-only, the second time through, after a jump back (MusicXML's default); with it, on
+            // those times through, counting each time through a repeat as for a Fine
+            if (jumpTimes.empty()) {
+                jump = (endIter->first.m_visited == 2);
+            }
+            else {
+                jump = (std::ranges::find(jumpTimes, endIter->first.m_played) != jumpTimes.end());
+            }
+        }
+        if (jump) {
             if (!labels.contains(endIter->first.m_jumpInfo.m_label)) {
                 LogWarning("MusicXML import: Segno/Coda label '{}' not found", endIter->first.m_jumpInfo.m_label);
             }
@@ -4391,14 +4410,14 @@ void MusicXmlInput::ReadMusicXmlSound(pugi::xml_node node, Measure *measure, Sec
         if (!m_sectionStop) m_sectionStop = musicxml::SectionInfo();
         std::string label = node.attribute("tocoda").as_string();
         if (label.empty()) label = "coda";
-        m_jumpInfo = musicxml::JumpInfo(
-            musicxml::JumpInfo::TOCODA, label, parseInts(node.attribute("time-only").as_string("2")));
+        m_jumpInfo
+            = musicxml::JumpInfo(musicxml::JumpInfo::TOCODA, label, parseInts(node.attribute("time-only").as_string()));
     }
 
     // fine
     if (node.attribute("fine")) {
         if (!m_sectionStop) m_sectionStop = musicxml::SectionInfo();
-        m_fineInfo = musicxml::FineInfo(true);
+        m_fineInfo = musicxml::FineInfo(true, parseInts(node.attribute("time-only").as_string()));
     }
 
     // A tempo within a direction is already handled by ReadMusicXmlDirection

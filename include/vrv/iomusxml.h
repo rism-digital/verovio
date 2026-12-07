@@ -172,15 +172,21 @@ namespace musicxml {
 
     struct FineInfo {
         FineInfo() { m_fine = false; }
-        FineInfo(bool fine) { m_fine = fine; }
+        FineInfo(bool fine, const std::list<int> &times)
+        {
+            m_fine = fine;
+            m_times = times;
+        }
 
         bool m_fine;
+        std::list<int> m_times;
     };
 
     struct SectionInfo {
         SectionInfo(bool repeatStart = false)
         {
             m_visited = 0;
+            m_played = 0;
             m_classId = SECTION;
             m_target = NULL;
             m_repeatStart = repeatStart;
@@ -188,6 +194,7 @@ namespace musicxml {
         SectionInfo(const EndingInfo &endingInfo)
         {
             m_visited = 0;
+            m_played = 0;
             m_classId = ENDING;
             m_target = NULL;
             m_endingInfo = endingInfo;
@@ -196,6 +203,7 @@ namespace musicxml {
         SectionInfo(const RepeatInfo &repeatInfo)
         {
             m_visited = 0;
+            m_played = 0;
             m_classId = SECTION;
             m_target = NULL;
             m_repeatInfo = repeatInfo;
@@ -216,7 +224,8 @@ namespace musicxml {
         bool m_repeatStart;
         JumpInfo m_jumpInfo;
         FineInfo m_fineInfo;
-        int m_visited;
+        int m_visited; // times visited (a repeat counts once)
+        int m_played; // times played (each pass counted separately)
     };
 
     struct ClefChange {
