@@ -231,7 +231,11 @@ public:
      */
     ///@{
     int GetDrawingWidth() const { return m_drawingWidth; }
-    void SetDrawingWidth(int drawingWidth);
+    /**
+     * Set the drawing width from the widest key signature, with a G clef as the default clef width.
+     * The cast-off and the justification reserve it at the start of each system.
+     */
+    void SetDrawingWidth(const Doc *doc);
     ///@}
 
     /**
