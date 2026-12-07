@@ -160,8 +160,8 @@ public:
     data_BOOLEAN GetSlash() const { return m_slash; }
     bool HasSlash() const;
     //
-    void SetSlope(double slope_) { m_slope = slope_; }
-    double GetSlope() const { return m_slope; }
+    void SetSlope(data_MEASUREMENTSIGNED slope_) { m_slope = slope_; }
+    data_MEASUREMENTSIGNED GetSlope() const { return m_slope; }
     bool HasSlope() const;
     ///@}
 
@@ -172,8 +172,12 @@ private:
     data_BEAMPLACE m_place;
     /** Indicates presence of slash through the beam. **/
     data_BOOLEAN m_slash;
-    /** Records the slope of the beam. **/
-    double m_slope;
+    /**
+     * Records the slope of a beam; e.g., in MEI virtual units.
+     * Positive values indicate upward slope, negative values indicate slope downward,
+     * and a zero value indicates the beam is horizontal.
+     **/
+    data_MEASUREMENTSIGNED m_slope;
 };
 
 //----------------------------------------------------------------------------

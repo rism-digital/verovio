@@ -116,7 +116,7 @@ void AttBeamRend::ResetBeamRend()
     m_form = beamRend_FORM_NONE;
     m_place = BEAMPLACE_NONE;
     m_slash = BOOLEAN_NONE;
-    m_slope = 0.0;
+    m_slope = data_MEASUREMENTSIGNED();
 }
 
 bool AttBeamRend::ReadBeamRend(pugi::xml_node element, bool removeAttr)
@@ -138,7 +138,7 @@ bool AttBeamRend::ReadBeamRend(pugi::xml_node element, bool removeAttr)
         hasAttribute = true;
     }
     if (element.attribute("slope")) {
-        this->SetSlope(StrToDbl(element.attribute("slope").value()));
+        this->SetSlope(StrToMeasurementsigned(element.attribute("slope").value()));
         if (removeAttr) element.remove_attribute("slope");
         hasAttribute = true;
     }
@@ -161,7 +161,7 @@ bool AttBeamRend::WriteBeamRend(pugi::xml_node element)
         wroteAttribute = true;
     }
     if (this->HasSlope()) {
-        element.append_attribute("slope") = DblToStr(this->GetSlope()).c_str();
+        element.append_attribute("slope") = MeasurementsignedToStr(this->GetSlope()).c_str();
         wroteAttribute = true;
     }
     return wroteAttribute;
@@ -184,7 +184,7 @@ bool AttBeamRend::HasSlash() const
 
 bool AttBeamRend::HasSlope() const
 {
-    return (m_slope != 0.0);
+    return (m_slope != data_MEASUREMENTSIGNED());
 }
 
 //----------------------------------------------------------------------------

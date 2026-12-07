@@ -197,16 +197,17 @@ public:
 private:
     /**
      * Captures the General MIDI instrument number.
-     * Use an integer for a 0-based value.
+     * Use an integer for a 0-based value. Use an integer followed by an "o" (oh) for a
+     * 1-based value.
      **/
     data_MIDIVALUE m_midiInstrnum;
     /** Provides a General MIDI label for the MIDI instrument. **/
     data_MIDINAMES m_midiInstrname;
     /**
      * Sets the instrument’s position in a stereo field.
-     * MIDI values of 0 and 1 both pan left, 127 or 128 pans right, and 63 or 64 pans
-     * to the center. Positve percentage values pan to the right, negative ones to the
-     * left. 0% is centered.
+     * Values of 0 and 1 both pan left, 127 and 128o both pan right, and 63 and 64o
+     * both pan to the center. Positive percentage values pan to the right, negative
+     * ones to the left, and 0% pans to the center.
      **/
     data_MIDIVALUE_PAN m_midiPan;
     /** Records a non-General MIDI patch/instrument name. **/

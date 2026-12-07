@@ -151,14 +151,14 @@ public:
      * to the default value)
      **/
     ///@{
-    void SetFunc(std::string func_) { m_func = func_; }
-    std::string GetFunc() const { return m_func; }
+    void SetFunc(annotLog_FUNC func_) { m_func = func_; }
+    annotLog_FUNC GetFunc() const { return m_func; }
     bool HasFunc() const;
     ///@}
 
 private:
     /** Describes the function of the bracketed event sequence. **/
-    std::string m_func;
+    annotLog_FUNC m_func;
 };
 
 //----------------------------------------------------------------------------
@@ -4182,10 +4182,10 @@ public:
 private:
     /**
      * Used to describe tempo in terms of beats (often the meter signature denominator)
-     * per minute, ala M.M.
-     * (Maelzel’s Metronome). Do not confuse this attribute with midi.bpm or midi.mspb.
-     * In MIDI, a beat is always defined as a quarter note, *not the numerator of the
-     * time signature or the metronomic indication*.
+     * per minute; e.g., M.M.
+     * (Maelzel’s Metronome) markings. Do not confuse this attribute with midi.bpm or
+     * midi.mspb. In MIDI, a beat is always defined as a quarter note, not the
+     * numerator of the time signature or the metronomic indication.
      **/
     double m_mm;
     /** Captures the metronomic unit. **/
@@ -5211,12 +5211,13 @@ public:
 private:
     /**
      * Indicates the part in which the current feature should appear.
-     * Use '%all' when the feature should occur in every part.
+     * Use 'all' when the feature should occur in every part or 'none' when the feature
+     * should not appear in any part.
      **/
     std::string m_part;
     /**
      * Signifies the part staff on which a notated feature occurs.
-     * Use '%all' when the feature should occur on every staff.
+     * Use 'all' when the feature should occur on every staff.
      **/
     std::string m_partstaff;
 };
@@ -6338,6 +6339,58 @@ public:
 };
 
 //----------------------------------------------------------------------------
+// AttStaffGrpIdent
+//----------------------------------------------------------------------------
+
+class AttStaffGrpIdent : public Att {
+protected:
+    AttStaffGrpIdent();
+    ~AttStaffGrpIdent() = default;
+
+public:
+    /** Reset the default values for the attribute class **/
+    void ResetStaffGrpIdent();
+
+    /** Read the values for the attribute class **/
+    bool ReadStaffGrpIdent(pugi::xml_node element, bool removeAttr = true);
+
+    /** Write the values for the attribute class **/
+    bool WriteStaffGrpIdent(pugi::xml_node element);
+
+    /**
+     * @name Setters, getters and presence checker for class members.
+     * The checker returns true if the attribute class is set (e.g., not equal
+     * to the default value)
+     **/
+    ///@{
+    void SetStaffgrp(int staffgrp_) { m_staffgrp = staffgrp_; }
+    int GetStaffgrp() const { return m_staffgrp; }
+    bool HasStaffgrp() const;
+    ///@}
+
+private:
+    /**
+     * Signifies the staff group to which a control event applies.
+     * Mandatory when applicable.
+     **/
+    int m_staffgrp;
+};
+
+//----------------------------------------------------------------------------
+// InstStaffGrpIdent
+//----------------------------------------------------------------------------
+
+/**
+ * Instantiable version of AttStaffGrpIdent
+ */
+
+class InstStaffGrpIdent : public AttStaffGrpIdent {
+public:
+    InstStaffGrpIdent() = default;
+    virtual ~InstStaffGrpIdent() = default;
+};
+
+//----------------------------------------------------------------------------
 // AttStaffIdent
 //----------------------------------------------------------------------------
 
@@ -6710,6 +6763,10 @@ public:
     std::string GetStemSameas() const { return m_stemSameas; }
     bool HasStemSameas() const;
     //
+    void SetStemSplit(stems_STEMSPLIT stemSplit_) { m_stemSplit = stemSplit_; }
+    stems_STEMSPLIT GetStemSplit() const { return m_stemSplit; }
+    bool HasStemSplit() const;
+    //
     void SetStemVisible(data_BOOLEAN stemVisible_) { m_stemVisible = stemVisible_; }
     data_BOOLEAN GetStemVisible() const { return m_stemVisible; }
     bool HasStemVisible() const;
@@ -6741,6 +6798,8 @@ private:
      * different layers.
      **/
     std::string m_stemSameas;
+    /** Determines if and how a stem should be split within a chord. **/
+    stems_STEMSPLIT m_stemSplit;
     /** Determines whether a stem should be displayed. **/
     data_BOOLEAN m_stemVisible;
     /** Records the output x coordinate of the stem’s attachment point. **/

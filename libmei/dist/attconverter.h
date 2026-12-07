@@ -150,6 +150,9 @@ public:
     std::string GraceToStr(data_GRACE data) const;
     data_GRACE StrToGrace(const std::string &value, bool logWarning = true) const;
 
+    std::string HandroleToStr(data_HANDROLE data) const;
+    data_HANDROLE StrToHandrole(const std::string &value, bool logWarning = true) const;
+
     std::string HarppedalpositionToStr(data_HARPPEDALPOSITION data) const;
     data_HARPPEDALPOSITION StrToHarppedalposition(const std::string &value, bool logWarning = true) const;
 
@@ -360,6 +363,9 @@ public:
     std::string FermataVisShapeToStr(fermataVis_SHAPE data) const;
     fermataVis_SHAPE StrToFermataVisShape(const std::string &value, bool logWarning = true) const;
 
+    std::string FingFingerFingerToStr(fingFinger_FINGER data) const;
+    fingFinger_FINGER StrToFingFingerFinger(const std::string &value, bool logWarning = true) const;
+
     std::string FingGrpLogFormToStr(fingGrpLog_FORM data) const;
     fingGrpLog_FORM StrToFingGrpLogForm(const std::string &value, bool logWarning = true) const;
 
@@ -452,6 +458,9 @@ public:
 
     std::string StaffGroupingSymSymbolToStr(staffGroupingSym_SYMBOL data) const;
     staffGroupingSym_SYMBOL StrToStaffGroupingSymSymbol(const std::string &value, bool logWarning = true) const;
+
+    std::string StemsStemsplitToStr(stems_STEMSPLIT data) const;
+    stems_STEMSPLIT StrToStemsStemsplit(const std::string &value, bool logWarning = true) const;
 
     std::string SylLogConToStr(sylLog_CON data) const;
     sylLog_CON StrToSylLogCon(const std::string &value, bool logWarning = true) const;
