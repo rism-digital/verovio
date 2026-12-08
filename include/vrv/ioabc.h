@@ -111,6 +111,9 @@ private:
     Mdiv *m_mdiv = NULL;
     Clef *m_clef = NULL;
     KeySig *m_key = NULL;
+    // Letters altered by the current key signature (e.g. "FC" for D major, "EB" for B-flat major) and the direction
+    std::string m_keyPitchAlter;
+    int m_keyPitchAlterAmount = 0;
     MeterSig *m_meter = NULL;
     Layer *m_layer = NULL;
 

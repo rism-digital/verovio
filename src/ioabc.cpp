@@ -75,8 +75,6 @@ char dataValue[MAX_DATA_LEN]; // ditto as above
 
 const std::string pitch = "FCGDAEB";
 const std::string shorthandDecoration = ".~HLMOPSTuv";
-std::string keyPitchAlter = "";
-int keyPitchAlterAmount = 0;
 
 //----------------------------------------------------------------------------
 // ABCInput
@@ -692,6 +690,11 @@ void ABCInput::ParseKey(std::string &keyString)
     }
     m_key->SetMode(mode);
 
+    // Every K: field replaces the alterations of the previous key, including a key without
+    // accidentals (otherwise C major after F major keeps B-flat)
+    m_keyPitchAlter.clear();
+    m_keyPitchAlterAmount = 0;
+
     // we need set @key.sig for correct rendering
     if (accidNum != 0) {
 
@@ -702,16 +705,16 @@ void ABCInput::ParseKey(std::string &keyString)
         if (accidNum < 0) {
             keySig = StringFormat("{}f", abs(accidNum));
             posStart = pitch.size() - posEnd;
-            keyPitchAlterAmount = -1;
+            m_keyPitchAlterAmount = -1;
         }
         else {
             keySig = StringFormat("{}s", accidNum);
-            keyPitchAlterAmount = 1;
+            m_keyPitchAlterAmount = 1;
         }
 
         // m_doc->m_scoreDef.SetSig(keySig);
         m_key->SetSig(m_key->AttKeySigLog::StrToKeysignature(keySig));
-        keyPitchAlter = pitch.substr(posStart, posEnd);
+        m_keyPitchAlter = pitch.substr(posStart, posEnd);
     }
 
     // set clef
@@ -1413,13 +1416,13 @@ void ABCInput::ReadMusicCode(const std::string &musicCode, Section *section)
                 }
             }
 
-            if (keyPitchAlter.find(static_cast<char>(toupper(musicCode.at(i)))) != std::string::npos) {
+            if (m_keyPitchAlter.find(static_cast<char>(toupper(musicCode.at(i)))) != std::string::npos) {
                 auto accid = vrv_cast<Accid *>(note->GetFirst(ACCID));
                 if (!accid) {
                     accid = new Accid();
                     note->AddChild(accid);
                     accid->IsAttribute(true);
-                    accid->SetAccidGes((keyPitchAlterAmount < 0) ? ACCIDENTAL_GESTURAL_f : ACCIDENTAL_GESTURAL_s);
+                    accid->SetAccidGes((m_keyPitchAlterAmount < 0) ? ACCIDENTAL_GESTURAL_f : ACCIDENTAL_GESTURAL_s);
                 }
             }
 
