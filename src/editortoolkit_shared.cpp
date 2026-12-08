@@ -9,6 +9,7 @@
 
 //--------------------------------------------------------------------------------
 
+#include <algorithm>
 #include <locale>
 #include <set>
 
@@ -55,28 +56,32 @@
 
 #define UNDO_MEMORY_LIMIT (256 * 1024 * 1024) // 256 MB
 
+#ifndef NO_EDIT_SUPPORT
+
 namespace vrv {
 
 EditorToolkitShared::EditorToolkitShared(Doc *doc, View *view) : EditorToolkit(doc, view)
 {
+
     m_undoPrepared = false;
     m_scoreContext = NULL;
     m_sectionContext = NULL;
     m_currentContext = NULL;
+    m_dragXOrigin = VRV_UNSET;
+    m_dragYOrigin = VRV_UNSET;
+    m_dragElementXOrigin = VRV_UNSET;
+    m_dragElementYOrigin = VRV_UNSET;
 
     this->SetEditStatus();
 }
 
 EditorToolkitShared::~EditorToolkitShared()
 {
-#ifndef NO_EDIT_SUPPORT
     this->ClearContext();
-#endif
 }
 
 bool EditorToolkitShared::ParseEditorAction(const std::string &json_editorAction, bool commitOnly)
 {
-#ifndef NO_EDIT_SUPPORT
     jsonxx::Object json;
 
     // Read JSON actions
@@ -91,7 +96,9 @@ bool EditorToolkitShared::ParseEditorAction(const std::string &json_editorAction
 
     std::string action = json.get<jsonxx::String>("action");
 
-    if (action != "context" && action != "properties") {
+    static const std::array<const char *, 8> noSetFocus = { "context", "getScoreDef", "getScoreDefMeterSig",
+        "getScoreDefKeySig", "getScoreDefStaffDef", "getScoreDefStaffGrp", "properties", "select" };
+    if (std::find(noSetFocus.begin(), noSetFocus.end(), action) == noSetFocus.end()) {
         m_doc->SetFocus();
     }
 
@@ -150,6 +157,18 @@ bool EditorToolkitShared::ParseEditorAction(const std::string &json_editorAction
         }
         LogWarning("Could not parse the context action");
     }
+    // Clipboard actions
+    if (action == "copy") {
+        std::string elementId;
+        if (this->ParseCopyAction(json.get<jsonxx::Object>("param"), elementId)) return this->Copy(elementId);
+    }
+    else if (action == "cut") {
+        std::string elementId;
+        if (this->ParseCutAction(json.get<jsonxx::Object>("param"), elementId)) {
+            this->PrepareUndo();
+            return this->Cut(elementId);
+        }
+    }
     else if (action == "delete") {
         std::string elementId;
         DeleteNavigation navigation;
@@ -160,13 +179,43 @@ bool EditorToolkitShared::ParseEditorAction(const std::string &json_editorAction
         LogWarning("Could not parse the delete action");
     }
     else if (action == "drag") {
-        std::string elementId;
-        int x, y;
-        if (this->ParseDragAction(json.get<jsonxx::Object>("param"), elementId, x, y)) {
-            this->PrepareUndo();
-            return (this->Drag(elementId, x, y));
+        DragPhase phase;
+        int startX, startY, dx, dy;
+        if (this->ParseDragAction(json.get<jsonxx::Object>("param"), phase, startX, startY, dx, dy)) {
+            if (phase != DRAG_START) this->PrepareUndo();
+            return (this->Drag(phase, startX, startY, dx, dy));
         }
         LogWarning("Could not parse the drag action");
+    }
+    else if (action == "getScoreDef") {
+        std::string scoreDefId;
+        if (this->ParseGetScoreDefAction(json.get<jsonxx::Object>("param"), scoreDefId))
+            return this->GetScoreDef(scoreDefId);
+    }
+    else if (action == "getScoreDefKeySig") {
+        std::string scoreDefId;
+        if (this->ParseGetScoreDefKeySigAction(json.get<jsonxx::Object>("param"), scoreDefId)) {
+            return this->GetScoreDefKeySig(scoreDefId);
+        }
+    }
+    else if (action == "getScoreDefMeterSig") {
+        std::string scoreDefId;
+        if (this->ParseGetScoreDefMeterSigAction(json.get<jsonxx::Object>("param"), scoreDefId)) {
+            return this->GetScoreDefMeterSig(scoreDefId);
+        }
+    }
+    else if (action == "getScoreDefStaffDef") {
+        std::string scoreDefId;
+        int staffN;
+        if (this->ParseGetScoreDefStaffDefAction(json.get<jsonxx::Object>("param"), scoreDefId, staffN)) {
+            return this->GetScoreDefStaffDef(scoreDefId, staffN);
+        }
+    }
+    else if (action == "getScoreDefStaffGrp") {
+        std::string scoreDefId;
+        if (this->ParseGetScoreDefStaffGrpAction(json.get<jsonxx::Object>("param"), scoreDefId)) {
+            return this->GetScoreDefStaffGrp(scoreDefId);
+        }
     }
     else if (action == "insert") {
         std::string elementName, elementId, insertMode;
@@ -271,68 +320,52 @@ bool EditorToolkitShared::ParseEditorAction(const std::string &json_editorAction
         }
         LogWarning("Could not parse the navigate action");
     }
-    else if (action == "getScoreDef") {
-        if (this->ParseGetScoreDefAction(json.get<jsonxx::Object>("param"))) return this->GetScoreDef();
-    }
-    else if (action == "getScoreDefKeySig") {
-        bool selected;
-        if (this->ParseGetScoreDefKeySigAction(json.get<jsonxx::Object>("param"), selected)) {
-            return this->GetScoreDefKeySig(selected);
-        }
-    }
-    else if (action == "getScoreDefMeterSig") {
-        bool selected;
-        if (this->ParseGetScoreDefMeterSigAction(json.get<jsonxx::Object>("param"), selected)) {
-            return this->GetScoreDefMeterSig(selected);
-        }
-    }
-    else if (action == "getScoreDefStaffDef") {
-        if (this->ParseGetScoreDefStaffDefAction(json.get<jsonxx::Object>("param"))) {
-            return this->GetScoreDefStaffDef();
-        }
-    }
-    else if (action == "getScoreDefStaffGrp") {
-        bool selected;
-        if (this->ParseGetScoreDefStaffGrpAction(json.get<jsonxx::Object>("param"), selected)) {
-            return this->GetScoreDefStaffGrp(selected);
+    else if (action == "paste") {
+        std::string elementId;
+        if (this->ParsePasteAction(json.get<jsonxx::Object>("param"), elementId)) {
+            this->PrepareUndo();
+            return this->Paste(elementId);
         }
     }
     else if (action == "setScoreDef") {
+        std::string scoreDefId;
         jsonxx::Object subTree;
-        if (this->ParseSetScoreDefAction(json.get<jsonxx::Object>("param"), subTree)) {
+        if (this->ParseSetScoreDefAction(json.get<jsonxx::Object>("param"), scoreDefId, subTree)) {
             this->PrepareUndo();
-            return this->SetScoreDef(subTree);
+            return this->SetScoreDef(scoreDefId, subTree);
         }
     }
     else if (action == "setScoreDefKeySig") {
-        bool selected;
+        std::string scoreDefId;
         jsonxx::Object subTree;
-        if (this->ParseSetScoreDefKeySigAction(json.get<jsonxx::Object>("param"), selected, subTree)) {
+        if (this->ParseSetScoreDefKeySigAction(json.get<jsonxx::Object>("param"), scoreDefId, subTree)) {
             this->PrepareUndo();
-            return this->SetScoreDefKeySig(selected, subTree);
+            return this->SetScoreDefKeySig(scoreDefId, subTree);
         }
     }
     else if (action == "setScoreDefMeterSig") {
-        bool selected;
+        std::string scoreDefId;
         jsonxx::Object subTree;
-        if (this->ParseSetScoreDefMeterSigAction(json.get<jsonxx::Object>("param"), selected, subTree)) {
+        if (this->ParseSetScoreDefMeterSigAction(json.get<jsonxx::Object>("param"), scoreDefId, subTree)) {
             this->PrepareUndo();
-            return this->SetScoreDefMeterSig(selected, subTree);
+            return this->SetScoreDefMeterSig(scoreDefId, subTree);
         }
     }
     else if (action == "setScoreDefStaffDef") {
+        std::string scoreDefId;
+        int staffN;
         jsonxx::Object subTree;
-        if (this->ParseSetScoreDefStaffDefAction(json.get<jsonxx::Object>("param"), subTree)) {
+        if (this->ParseSetScoreDefStaffDefAction(json.get<jsonxx::Object>("param"), scoreDefId, staffN, subTree)) {
             this->PrepareUndo();
-            return this->SetScoreDefStaffDef(subTree);
+            return this->SetScoreDefStaffDef(scoreDefId, staffN, subTree);
         }
     }
     else if (action == "setScoreDefStaffGrp") {
-        bool selected;
+        std::string scoreDefId;
         jsonxx::Object subTree;
-        if (this->ParseSetScoreDefStaffGrpAction(json.get<jsonxx::Object>("param"), selected, subTree)) {
+        if (this->ParseSetScoreDefStaffGrpAction(json.get<jsonxx::Object>("param"), scoreDefId, subTree)) {
             this->PrepareUndo();
-            return this->SetScoreDefStaffGrp(selected, subTree);
+            return this->SetScoreDefStaffGrp(scoreDefId, subTree);
         }
     }
     else if (action == "updateScoreDef") {
@@ -408,13 +441,16 @@ bool EditorToolkitShared::ParseEditorAction(const std::string &json_editorAction
         LogWarning("Unknown action type '{}'.", action);
     }
     return false;
-#else /* NO_EDIT_SUPPORT */
-    LogError("Editor functions are not supported in this build.");
-    return false;
-#endif /* NO_EDIT_SUPPORT */
 }
 
-#ifndef NO_EDIT_SUPPORT
+bool EditorToolkitShared::ParseCopyAction(const jsonxx::Object &param, std::string &elementId)
+{
+    if (!param.has<jsonxx::String>("elementId")) return false;
+    elementId = param.get<jsonxx::String>("elementId");
+
+    return true;
+}
+
 bool EditorToolkitShared::ParseContextAction(
     const jsonxx::Object &param, std::string &elementId, bool &scores, bool &sections)
 {
@@ -432,6 +468,14 @@ bool EditorToolkitShared::ParseContextAction(
     return false;
 }
 
+bool EditorToolkitShared::ParseCutAction(const jsonxx::Object &param, std::string &elementId)
+{
+    if (!param.has<jsonxx::String>("elementId")) return false;
+    elementId = param.get<jsonxx::String>("elementId");
+
+    return true;
+}
+
 bool EditorToolkitShared::ParseDeleteAction(
     const jsonxx::Object &param, std::string &elementId, DeleteNavigation &navigation)
 {
@@ -443,14 +487,41 @@ bool EditorToolkitShared::ParseDeleteAction(
     return true;
 }
 
-bool EditorToolkitShared::ParseDragAction(const jsonxx::Object &param, std::string &elementId, int &x, int &y)
+bool EditorToolkitShared::ParseDragAction(
+    const jsonxx::Object &param, DragPhase &phase, int &startX, int &startY, int &dx, int &dy)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    elementId = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::Number>("x")) return false;
-    x = param.get<jsonxx::Number>("x");
-    if (!param.has<jsonxx::Number>("y")) return false;
-    y = param.get<jsonxx::Number>("y");
+    startX = 0;
+    startY = 0;
+    dx = 0;
+    dy = 0;
+
+    if (!param.has<jsonxx::String>("phase")) return false;
+    const std::string phaseStr = param.get<jsonxx::String>("phase");
+    if (phaseStr == "start") {
+        phase = DRAG_START;
+        if (!param.has<jsonxx::Number>("startX")) return false;
+        startX = param.get<jsonxx::Number>("startX");
+        if (!param.has<jsonxx::Number>("startY")) return false;
+        startY = param.get<jsonxx::Number>("startY");
+    }
+    else if (phaseStr == "move") {
+        phase = DRAG_MOVE;
+        if (!param.has<jsonxx::Number>("dx")) return false;
+        dx = param.get<jsonxx::Number>("dx");
+        if (!param.has<jsonxx::Number>("dy")) return false;
+        dy = param.get<jsonxx::Number>("dy");
+    }
+    else if (phaseStr == "end") {
+        phase = DRAG_END;
+        if (!param.has<jsonxx::Number>("dx")) return false;
+        dx = param.get<jsonxx::Number>("dx");
+        if (!param.has<jsonxx::Number>("dy")) return false;
+        dy = param.get<jsonxx::Number>("dy");
+    }
+    else {
+        return false;
+    }
+
     return true;
 }
 
@@ -508,6 +579,14 @@ bool EditorToolkitShared::ParseNavigate(const jsonxx::Object &param, std::string
     return true;
 }
 
+bool EditorToolkitShared::ParsePasteAction(const jsonxx::Object &param, std::string &elementId)
+{
+    if (!param.has<jsonxx::String>("elementId")) return false;
+    elementId = param.get<jsonxx::String>("elementId");
+
+    return true;
+}
+
 bool EditorToolkitShared::ParseResetCursorAction(const jsonxx::Object &param, bool &maintainChordMode)
 {
     maintainChordMode = false;
@@ -518,34 +597,41 @@ bool EditorToolkitShared::ParseResetCursorAction(const jsonxx::Object &param, bo
     return true;
 }
 
-bool EditorToolkitShared::ParseGetScoreDefAction(const jsonxx::Object &)
+bool EditorToolkitShared::ParseGetScoreDefAction(const jsonxx::Object &param, std::string &scoreDefId)
 {
+    if (!param.has<jsonxx::String>("scoreDefId")) return false;
+    scoreDefId = param.get<jsonxx::String>("scoreDefId");
     return true;
 }
 
-bool EditorToolkitShared::ParseGetScoreDefKeySigAction(const jsonxx::Object &param, bool &selected)
+bool EditorToolkitShared::ParseGetScoreDefKeySigAction(const jsonxx::Object &param, std::string &scoreDefId)
 {
-    if (!param.has<jsonxx::Boolean>("selected")) return false;
-    selected = param.get<jsonxx::Boolean>("selected");
+    if (!param.has<jsonxx::String>("scoreDefId")) return false;
+    scoreDefId = param.get<jsonxx::String>("scoreDefId");
     return true;
 }
 
-bool EditorToolkitShared::ParseGetScoreDefMeterSigAction(const jsonxx::Object &param, bool &selected)
+bool EditorToolkitShared::ParseGetScoreDefMeterSigAction(const jsonxx::Object &param, std::string &scoreDefId)
 {
-    if (!param.has<jsonxx::Boolean>("selected")) return false;
-    selected = param.get<jsonxx::Boolean>("selected");
+    if (!param.has<jsonxx::String>("scoreDefId")) return false;
+    scoreDefId = param.get<jsonxx::String>("scoreDefId");
     return true;
 }
 
-bool EditorToolkitShared::ParseGetScoreDefStaffDefAction(const jsonxx::Object &)
+bool EditorToolkitShared::ParseGetScoreDefStaffDefAction(
+    const jsonxx::Object &param, std::string &scoreDefId, int &staffN)
 {
+    if (!param.has<jsonxx::String>("scoreDefId")) return false;
+    scoreDefId = param.get<jsonxx::String>("scoreDefId");
+    if (!param.has<jsonxx::Number>("staffN")) return false;
+    staffN = param.get<jsonxx::Number>("staffN");
     return true;
 }
 
-bool EditorToolkitShared::ParseGetScoreDefStaffGrpAction(const jsonxx::Object &param, bool &selected)
+bool EditorToolkitShared::ParseGetScoreDefStaffGrpAction(const jsonxx::Object &param, std::string &scoreDefId)
 {
-    if (!param.has<jsonxx::Boolean>("selected")) return false;
-    selected = param.get<jsonxx::Boolean>("selected");
+    if (!param.has<jsonxx::String>("scoreDefId")) return false;
+    scoreDefId = param.get<jsonxx::String>("scoreDefId");
     return true;
 }
 
@@ -564,6 +650,9 @@ bool EditorToolkitShared::ParseSelectAction(
         const auto customStr = param.get<jsonxx::String>("custom");
         if (customStr == "note") {
             custom = SELECT_NOTE;
+        }
+        else if (customStr == "staff") {
+            custom = SELECT_STAFF;
         }
         else if (customStr == "textParent") {
             custom = SELECT_TEXT_PARENT;
@@ -594,7 +683,8 @@ bool EditorToolkitShared::ParseSetCursorAction(
 
     if (param.has<jsonxx::String>("elementId")) elementId = param.get<jsonxx::String>("elementId");
     if (!param.has<jsonxx::String>("inputMode")) return false;
-    inputMode = (param.get<jsonxx::String>("inputMode") == "pitchFirst") ? Cursor::PITCH_FIRST : Cursor::DURATION_FIRST;
+    const std::string inputModeStr = (param.get<jsonxx::String>("inputMode"));
+    inputMode = Cursor::GetInputModeFromStr(inputModeStr);
     if (!param.has<jsonxx::Boolean>("chordMode")) return false;
     chordMode = param.get<jsonxx::Boolean>("chordMode");
     if (!param.has<jsonxx::Boolean>("autoBeam")) return false;
@@ -650,46 +740,54 @@ bool EditorToolkitShared::ParseUpdatePitchAction(const jsonxx::Object &param, st
     return true;
 }
 
-bool EditorToolkitShared::ParseSetScoreDefAction(const jsonxx::Object &param, jsonxx::Object &subTree)
+bool EditorToolkitShared::ParseSetScoreDefAction(
+    const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree)
 {
+    if (!param.has<jsonxx::String>("scoreDefId")) return false;
+    scoreDefId = param.get<jsonxx::String>("scoreDefId");
     if (!param.has<jsonxx::Object>("subTree")) return false;
     subTree = param.get<jsonxx::Object>("subTree");
     return true;
 }
 
 bool EditorToolkitShared::ParseSetScoreDefKeySigAction(
-    const jsonxx::Object &param, bool &selected, jsonxx::Object &subTree)
+    const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree)
 {
-    if (!param.has<jsonxx::Boolean>("selected")) return false;
+    if (!param.has<jsonxx::String>("scoreDefId")) return false;
+    scoreDefId = param.get<jsonxx::String>("scoreDefId");
     if (!param.has<jsonxx::Object>("subTree")) return false;
-    selected = param.get<jsonxx::Boolean>("selected");
     subTree = param.get<jsonxx::Object>("subTree");
     return true;
 }
 
 bool EditorToolkitShared::ParseSetScoreDefMeterSigAction(
-    const jsonxx::Object &param, bool &selected, jsonxx::Object &subTree)
+    const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree)
 {
-    if (!param.has<jsonxx::Boolean>("selected")) return false;
+    if (!param.has<jsonxx::String>("scoreDefId")) return false;
+    scoreDefId = param.get<jsonxx::String>("scoreDefId");
     if (!param.has<jsonxx::Object>("subTree")) return false;
-    selected = param.get<jsonxx::Boolean>("selected");
     subTree = param.get<jsonxx::Object>("subTree");
     return true;
 }
 
-bool EditorToolkitShared::ParseSetScoreDefStaffDefAction(const jsonxx::Object &param, jsonxx::Object &subTree)
+bool EditorToolkitShared::ParseSetScoreDefStaffDefAction(
+    const jsonxx::Object &param, std::string &scoreDefId, int &staffN, jsonxx::Object &subTree)
 {
+    if (!param.has<jsonxx::String>("scoreDefId")) return false;
+    scoreDefId = param.get<jsonxx::String>("scoreDefId");
+    if (!param.has<jsonxx::Number>("staffN")) return false;
+    staffN = param.get<jsonxx::Number>("staffN");
     if (!param.has<jsonxx::Object>("subTree")) return false;
     subTree = param.get<jsonxx::Object>("subTree");
     return true;
 }
 
 bool EditorToolkitShared::ParseSetScoreDefStaffGrpAction(
-    const jsonxx::Object &param, bool &selected, jsonxx::Object &subTree)
+    const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree)
 {
-    if (!param.has<jsonxx::Boolean>("selected")) return false;
+    if (!param.has<jsonxx::String>("scoreDefId")) return false;
+    scoreDefId = param.get<jsonxx::String>("scoreDefId");
     if (!param.has<jsonxx::Object>("subTree")) return false;
-    selected = param.get<jsonxx::Boolean>("selected");
     subTree = param.get<jsonxx::Object>("subTree");
     return true;
 }
@@ -705,6 +803,9 @@ bool EditorToolkitShared::ParseUpdateScoreDefAction(const jsonxx::Object &param,
     else if (updateStr == "insertBelow") {
         update = INSERT_BELOW;
     }
+    else if (updateStr == "insertLayer") {
+        update = INSERT_LAYER;
+    }
     else if (updateStr == "moveUp") {
         update = MOVE_UP;
     }
@@ -713,6 +814,9 @@ bool EditorToolkitShared::ParseUpdateScoreDefAction(const jsonxx::Object &param,
     }
     else if (updateStr == "deleteStaff") {
         update = DELETE_STAFF;
+    }
+    else if (updateStr == "deleteLayer") {
+        update = DELETE_LAYER;
     }
     else {
         return false;
@@ -750,6 +854,8 @@ void EditorToolkitShared::SetEditStatus()
     m_editStatus.import("chainedId", m_chainedId);
     m_editStatus.import("canUndo", this->CanUndo());
     m_editStatus.import("canRedo", this->CanRedo());
+    m_editStatus.import("canCopyOrCut", this->CanCopyOrCut());
+    m_editStatus.import("canPaste", this->CanPaste());
     m_editStatus.import("isMensuralMusicOnly", m_doc->IsMensuralMusicOnly());
     m_editStatus.import("insertMode", this->InsertMode());
     if (!m_selectionId.empty()) {
@@ -767,8 +873,7 @@ void EditorToolkitShared::SetEditStatus()
         insertion.import(
             "dur", (m_cursor->HasDur() ? m_cursor->AttDurationLog::DurationToStr(m_cursor->GetDur()) : "4"));
         insertion.import("dots", (m_cursor->HasDots()) ? m_cursor->GetDots() : 0);
-        insertion.import(
-            "inputMode", (m_cursor->GetInputMode() == Cursor::PITCH_FIRST ? "pitchFirst" : "durationFirst"));
+        insertion.import("inputMode", (Cursor::GetInputModeFromValue(m_cursor->GetInputMode())));
         insertion.import("chordMode", (m_cursor->IsChordMode()));
         insertion.import("restMode", (m_cursor->IsRestMode()));
         insertion.import("accid",
@@ -779,6 +884,20 @@ void EditorToolkitShared::SetEditStatus()
         insertion.import("accidImplicit", m_cursor->IsAccidImplicit());
         m_editStatus << "insertion" << insertion;
     }
+}
+
+void EditorToolkitShared::ResetSelect()
+{
+    EditorToolkit::ResetSelect();
+    this->ResetDragOrigin();
+}
+
+void EditorToolkitShared::ResetDragOrigin()
+{
+    m_dragXOrigin = VRV_UNSET;
+    m_dragYOrigin = VRV_UNSET;
+    m_dragElementXOrigin = VRV_UNSET;
+    m_dragElementYOrigin = VRV_UNSET;
 }
 
 void EditorToolkitShared::ReloadEditStatus(const std::string &statusStr, bool insertMode)
@@ -818,7 +937,7 @@ void EditorToolkitShared::ReloadEditStatus(const std::string &statusStr, bool in
         Cursor::InputMode inputMode = Cursor::PITCH_FIRST;
         if (insertion.has<jsonxx::String>("inputMode")) {
             std::string inputModeStr = insertion.get<jsonxx::String>("inputMode");
-            inputMode = (inputModeStr == "pitchFirst") ? Cursor::PITCH_FIRST : Cursor::DURATION_FIRST;
+            inputMode = Cursor::GetInputModeFromStr(inputModeStr);
         }
 
         bool chordMode = false;
@@ -905,6 +1024,20 @@ bool EditorToolkitShared::CanUndo() const
 bool EditorToolkitShared::CanRedo() const
 {
     return (!m_redoStack.empty());
+}
+
+bool EditorToolkitShared::CanCopyOrCut() const
+{
+    if (m_selectionId.empty()) return false;
+
+    return true;
+}
+
+bool EditorToolkitShared::CanPaste() const
+{
+    if (m_selectionId.empty() || m_clipboard.GetClipboardType() == Clipboard::CLIPBOARD_NONE) return false;
+
+    return true;
 }
 
 bool EditorToolkitShared::Undo()
@@ -1061,6 +1194,43 @@ bool EditorToolkitShared::ResetCursor(bool maintainChordMode)
     return true;
 }
 
+bool EditorToolkitShared::Copy(std::string &elementId)
+{
+    if (!this->CanCopyOrCut()) return false;
+
+    Object *object = this->ResolveElement(elementId);
+    if (!object) return false;
+
+    return m_clipboard.Copy(object);
+}
+
+bool EditorToolkitShared::Cut(std::string &elementId)
+{
+    if (!this->Copy(elementId)) return false;
+
+    return this->Delete(elementId, DELETE_NO_NAVIGATON);
+}
+
+bool EditorToolkitShared::Paste(std::string &elementId)
+{
+    if (!this->CanPaste()) return false;
+
+    Object *object = this->ResolveElement(elementId);
+    if (!object) return false;
+
+    if (m_clipboard.Paste(object)) {
+        this->ResetSelect();
+        m_chainedId = object->GetID();
+        this->Select(m_chainedId, false, SelectCustom::SELECT_NONE);
+        this->ClearContext();
+        this->SetEditStatus();
+        return true;
+    }
+    else {
+        return false;
+    }
+}
+
 bool EditorToolkitShared::Delete(std::string &elementId, DeleteNavigation navigation)
 {
     if (this->InsertMode()) return true;
@@ -1200,26 +1370,86 @@ void EditorToolkitShared::PostEditRestriction(Object *element)
     }
 }
 
-bool EditorToolkitShared::Drag(std::string &elementId, int x, int y)
+bool EditorToolkitShared::Drag(DragPhase phase, int startX, int startY, int dx, int dy)
 {
+    const int dragXOrigin = m_dragXOrigin;
+    const int dragYOrigin = m_dragYOrigin;
+    const int dragElementXOrigin = m_dragElementXOrigin;
+    const int dragElementYOrigin = m_dragElementYOrigin;
+    if (phase == DRAG_START || phase == DRAG_END) this->ResetDragOrigin();
+
     if (this->InsertMode()) return true;
+    if (m_selectionId.empty()) return false;
 
-    Object *element = this->ResolveElement(elementId);
-    if (!element) return false;
+    Object *element = this->GetElement(m_selectionId);
+    if (!element || !element->IsAnyOf(std::array{ NOTE, REST })) return false;
 
-    // For elements whose y-position corresponds to a certain pitch
-    if (element->HasInterface(INTERFACE_PITCH)) {
-        Layer *layer = vrv_cast<Layer *>(element->GetFirstAncestor(LAYER));
-        if (!layer) return false;
-        int oct;
-        data_PITCHNAME pname
-            = (data_PITCHNAME)m_view->CalculatePitchCode(layer, m_view->ToLogicalY(y), element->GetDrawingX(), &oct);
-        element->GetPitchInterface()->SetPname(pname);
-        element->GetPitchInterface()->SetOct(oct);
-
+    if (phase == DRAG_START) {
+        m_dragXOrigin = m_view->ToLogicalX(startX * DEFINITION_FACTOR);
+        m_dragYOrigin = m_view->ToLogicalY(startY * DEFINITION_FACTOR);
+        // Keep the element origin stable because its drawing position can change after a partial layout.
+        m_dragElementXOrigin = element->GetDrawingX();
+        m_dragElementYOrigin = element->GetDrawingY();
         return true;
     }
-    return false;
+
+    if ((dragXOrigin == VRV_UNSET) || (dragYOrigin == VRV_UNSET) || (dragElementXOrigin == VRV_UNSET)
+        || (dragElementYOrigin == VRV_UNSET)) {
+        return false;
+    }
+
+    LayerElement *layerElement = vrv_cast<LayerElement *>(element);
+    assert(layerElement);
+
+    Layer *layer = vrv_cast<Layer *>(element->GetFirstAncestor(LAYER));
+    Staff *staff = vrv_cast<Staff *>(element->GetFirstAncestor(STAFF));
+
+    Layer *crossLayer = NULL;
+    Staff *crossStaff = layerElement->GetCrossStaff(crossLayer);
+    if (crossStaff) {
+        assert(crossLayer);
+        layer = crossLayer;
+        staff = crossStaff;
+    }
+
+    if (!layer || !staff) return false;
+
+    const int unit = m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
+    const int draggingThreshold = unit * 2 / 3;
+
+    const int drawingDeltaY = -(dy * DEFINITION_FACTOR);
+    int quantizedY = dragElementYOrigin;
+    if (std::abs(drawingDeltaY) > draggingThreshold) {
+        quantizedY += (drawingDeltaY / unit) * unit;
+    }
+
+    int oct;
+    const data_PITCHNAME pname
+        = (data_PITCHNAME)m_view->CalculatePitchCode(layer, quantizedY, dragElementXOrigin, &oct);
+    if (element->Is(NOTE)) {
+        element->GetPitchInterface()->SetPname(pname);
+        element->GetPitchInterface()->SetOct(oct);
+    }
+    else {
+        PositionInterface *positionInterface = element->GetPositionInterface();
+        assert(positionInterface);
+        if ((quantizedY != dragElementYOrigin) || positionInterface->HasPloc() || positionInterface->HasOloc()) {
+            positionInterface->ResetStaffLoc();
+            positionInterface->SetPloc(pname);
+            positionInterface->SetOloc(oct);
+        }
+    }
+
+    if (phase == DRAG_END) {
+        if (element->Is(NOTE)) {
+            // Remove or set accidental
+            Note *note = vrv_cast<Note *>(element);
+            assert(note);
+            this->UpdatePitch(m_selectionId, note->GetPname(), note->GetOct(), ACCIDENTAL_WRITTEN_NONE, VRV_UNSET);
+        }
+    }
+
+    return true;
 }
 
 bool EditorToolkitShared::InsertControl(std::string &elementName, std::string &startId, std::string &endId)
@@ -1362,6 +1592,46 @@ bool EditorToolkitShared::Navigate(std::string &elementId, const int &direction)
     return true;
 }
 
+const Object *EditorToolkitShared::GetElementInScoreDef(std::string &elementId) const
+{
+    FindElementInLayerStaffDefFunctor findElementInLayerStaffDef(elementId);
+    if (m_doc->GetDrawingPage()) {
+        m_doc->GetDrawingPage()->Process(findElementInLayerStaffDef);
+    }
+    if (!findElementInLayerStaffDef.GetElement()) {
+        m_doc->Process(findElementInLayerStaffDef);
+    }
+
+    const Object *scoreDefElement = findElementInLayerStaffDef.GetElement();
+    if (!scoreDefElement) return NULL;
+
+    ScoreOrPartElement *scoreOfPart = m_doc->GetFirstVisibleScoreOrPart();
+    const ScoreDef *mainScoreDef = scoreOfPart ? scoreOfPart->GetScoreDef() : NULL;
+    if (findElementInLayerStaffDef.IsInMainScoreDef()) {
+        elementId = MAIN_SCOREDEF;
+        return mainScoreDef;
+    }
+
+    const Object *start = scoreDefElement->GetFirstAncestor(LAYER);
+    if (!start) {
+        if (mainScoreDef) elementId = MAIN_SCOREDEF;
+        return mainScoreDef;
+    }
+
+    ClassIdComparison scoreDefComparison(SCOREDEF);
+    FindPreviousChildByComparisonFunctor findPreviousScoreDef(&scoreDefComparison, start);
+    m_doc->Process(findPreviousScoreDef);
+    const Object *scoreDef = findPreviousScoreDef.GetElement();
+
+    if (scoreDef) {
+        elementId = scoreDef->GetID();
+        return scoreDef;
+    }
+
+    if (mainScoreDef) elementId = MAIN_SCOREDEF;
+    return mainScoreDef;
+}
+
 bool EditorToolkitShared::Select(std::string &elementId, bool secondary, SelectCustom custom)
 {
     if (this->InsertMode()) return true;
@@ -1387,6 +1657,18 @@ bool EditorToolkitShared::Select(std::string &elementId, bool secondary, SelectC
             }
         }
     }
+    else if (custom == SELECT_STAFF) {
+        m_selectionSecondaryId = "";
+        if (!m_selectionId.empty()) {
+            Object *element = this->GetElement(elementId);
+            if (!element || !element->Is(STAFF)) return false;
+            Object *measure = element->GetFirstAncestor(MEASURE);
+            if (measure) {
+                m_selectionId = measure->GetID();
+                m_selectionClassId = measure->GetClassId();
+            }
+        }
+    }
     else if (custom == SELECT_TEXT_PARENT) {
         m_selectionSecondaryId = "";
         if (!m_selectionId.empty()) {
@@ -1402,7 +1684,11 @@ bool EditorToolkitShared::Select(std::string &elementId, bool secondary, SelectC
     else {
         this->ResetSelect();
 
-        Object *element = this->GetElement(elementId);
+        // No log error because we would still look in staffDef
+        const Object *element = this->GetElement(elementId, false);
+        if (!element) {
+            element = this->GetElementInScoreDef(elementId);
+        }
         if (!element) return false;
 
         m_selectionId = elementId;
@@ -1711,6 +1997,11 @@ bool EditorToolkitShared::ContextForElement(std::string &elementId)
     this->ContextForSections(false);
     assert(m_sectionContext);
 
+    if (elementId == MAIN_SCOREDEF) {
+        Object *scoreDef = this->ResolveElement(elementId);
+        return this->ContextForMainScoreDef(scoreDef);
+    }
+
     bool hasTargetID = (elementId != "");
     const Object *object = NULL;
     if (hasTargetID) {
@@ -1868,6 +2159,39 @@ bool EditorToolkitShared::ContextForElement(std::string &elementId)
     return true;
 }
 
+bool EditorToolkitShared::ContextForMainScoreDef(Object *scoreDef)
+{
+    if (!scoreDef || !scoreDef->Is(SCOREDEF)) return false;
+
+    const Object *target = scoreDef;
+
+    m_editResponse << "ancestors" << jsonxx::Array();
+
+    // The target object as it appears in the context, including its direct children.
+    jsonxx::Object jsonObject;
+    this->ContextForObject(target, jsonObject);
+    // Force the id in the context
+    jsonObject << "id" << MAIN_SCOREDEF;
+
+    // The main scoreDef is the context root and therefore has no siblings.
+    m_editResponse << "context" << jsonObject;
+
+    // Include all attributes in the detailed target object.
+    ArrayOfStrAttr attributes;
+    target->GetAttributes(&attributes);
+    jsonxx::Object jsonAttributes;
+    for (const auto &attribute : attributes) {
+        jsonAttributes << attribute.first << attribute.second;
+    }
+    jsonObject << "attributes" << jsonAttributes;
+    m_editResponse << "object" << jsonObject;
+
+    m_editResponse << "referringElements" << jsonxx::Array();
+    m_editResponse << "referencedElements" << jsonxx::Array();
+
+    return true;
+}
+
 void EditorToolkitShared::ContextForObject(const Object *object, jsonxx::Object &element, bool recursive)
 {
     element << "element" << object->GetClassName();
@@ -1964,31 +2288,27 @@ ArrayOfConstObjects EditorToolkitShared::GetScoreBasedChildrenFor(const Object *
     return editorTreeObject->GetChildObjects();
 }
 
-ScoreDef *EditorToolkitShared::ResolveScoreDef(bool selected)
+ScoreDef *EditorToolkitShared::ResolveScoreDef(std::string scoreDefId)
 {
-    if (!selected) {
-        ScoreOrPartElement *scoreOrPart = m_doc->GetFirstVisibleScoreOrPart();
-        return scoreOrPart ? scoreOrPart->GetScoreDef() : NULL;
-    }
-
-    std::string selectionId = m_selectionId;
-    Object *selection = selectionId.empty() ? NULL : this->ResolveElement(selectionId);
-    if (!selection || !selection->Is(SCOREDEF)) {
+    Object *scoreDef = this->ResolveElement(scoreDefId);
+    if (!scoreDef || !scoreDef->Is(SCOREDEF)) {
         LogError("A scoreDef must be selected");
         return NULL;
     }
-    return vrv_cast<ScoreDef *>(selection);
+    return vrv_cast<ScoreDef *>(scoreDef);
 }
 
 Staff *EditorToolkitShared::ResolveScoreDefStaff()
 {
     std::string selectionId = m_selectionId;
     Object *selection = selectionId.empty() ? NULL : this->ResolveElement(selectionId);
-    if (!selection || !selection->Is(STAFF)) {
-        LogError("A staff must be selected");
+    if (!selection || (!selection->Is(STAFF) && !selection->Is(LAYER))) {
+        LogError("A staff or layer must be selected");
         return NULL;
     }
-    return vrv_cast<Staff *>(selection);
+    if (selection->Is(STAFF)) return vrv_cast<Staff *>(selection);
+
+    return vrv_cast<Staff *>(selection->GetFirstAncestor(STAFF));
 }
 
 void EditorToolkitShared::FinalizeScoreDefUpdate()
@@ -1997,18 +2317,22 @@ void EditorToolkitShared::FinalizeScoreDefUpdate()
     this->SetEditStatus();
 }
 
-bool EditorToolkitShared::GetScoreDef()
+bool EditorToolkitShared::GetScoreDef(std::string &scoreDefId)
 {
+    if (scoreDefId != MAIN_SCOREDEF) {
+        LogWarning("Setting spcecific scoreDef not implemented");
+    }
+
     m_editResponse.reset();
     MEIOutputExtended output(m_doc);
     m_editResponse = output.ExportScoreDef();
     return true;
 }
 
-bool EditorToolkitShared::GetScoreDefKeySig(bool selected)
+bool EditorToolkitShared::GetScoreDefKeySig(std::string &scoreDefId)
 {
     m_editResponse.reset();
-    ScoreDef *scoreDef = this->ResolveScoreDef(selected);
+    ScoreDef *scoreDef = this->ResolveScoreDef(scoreDefId);
     if (!scoreDef) return false;
 
     MEIOutputExtended output(m_doc);
@@ -2016,10 +2340,10 @@ bool EditorToolkitShared::GetScoreDefKeySig(bool selected)
     return true;
 }
 
-bool EditorToolkitShared::GetScoreDefMeterSig(bool selected)
+bool EditorToolkitShared::GetScoreDefMeterSig(std::string &scoreDefId)
 {
     m_editResponse.reset();
-    ScoreDef *scoreDef = this->ResolveScoreDef(selected);
+    ScoreDef *scoreDef = this->ResolveScoreDef(scoreDefId);
     if (!scoreDef) return false;
 
     MEIOutputExtended output(m_doc);
@@ -2027,23 +2351,21 @@ bool EditorToolkitShared::GetScoreDefMeterSig(bool selected)
     return true;
 }
 
-bool EditorToolkitShared::GetScoreDefStaffDef()
+bool EditorToolkitShared::GetScoreDefStaffDef(std::string &scoreDefId, int staffN)
 {
     m_editResponse.reset();
-    Staff *staff = this->ResolveScoreDefStaff();
-    if (!staff) return false;
-    ScoreDef *scoreDef = this->ResolveScoreDef(false);
+    ScoreDef *scoreDef = this->ResolveScoreDef(scoreDefId);
     if (!scoreDef) return false;
 
     MEIOutputExtended output(m_doc);
-    m_editResponse = output.ExportStaffDef(scoreDef, staff->GetN());
+    m_editResponse = output.ExportStaffDef(scoreDef, staffN);
     return true;
 }
 
-bool EditorToolkitShared::GetScoreDefStaffGrp(bool selected)
+bool EditorToolkitShared::GetScoreDefStaffGrp(std::string &scoreDefId)
 {
     m_editResponse.reset();
-    ScoreDef *scoreDef = this->ResolveScoreDef(selected);
+    ScoreDef *scoreDef = this->ResolveScoreDef(scoreDefId);
     if (!scoreDef) return false;
 
     MEIOutputExtended output(m_doc);
@@ -2051,17 +2373,21 @@ bool EditorToolkitShared::GetScoreDefStaffGrp(bool selected)
     return true;
 }
 
-bool EditorToolkitShared::SetScoreDef(const jsonxx::Object &subTree)
+bool EditorToolkitShared::SetScoreDef(std::string &scoreDefId, const jsonxx::Object &subTree)
 {
+    if (scoreDefId != MAIN_SCOREDEF) {
+        LogWarning("Setting spcecific scoreDef not implemented");
+    }
+
     MEIInputExtended input(m_doc);
     input.ImportScoreDef(subTree);
     this->FinalizeScoreDefUpdate();
     return true;
 }
 
-bool EditorToolkitShared::SetScoreDefKeySig(bool selected, const jsonxx::Object &subTree)
+bool EditorToolkitShared::SetScoreDefKeySig(std::string &scoreDefId, const jsonxx::Object &subTree)
 {
-    ScoreDef *scoreDef = this->ResolveScoreDef(selected);
+    ScoreDef *scoreDef = this->ResolveScoreDef(scoreDefId);
     if (!scoreDef) return false;
 
     MEIInputExtended input(m_doc);
@@ -2075,9 +2401,9 @@ bool EditorToolkitShared::SetScoreDefKeySig(bool selected, const jsonxx::Object 
     return true;
 }
 
-bool EditorToolkitShared::SetScoreDefMeterSig(bool selected, const jsonxx::Object &subTree)
+bool EditorToolkitShared::SetScoreDefMeterSig(std::string &scoreDefId, const jsonxx::Object &subTree)
 {
-    ScoreDef *scoreDef = this->ResolveScoreDef(selected);
+    ScoreDef *scoreDef = this->ResolveScoreDef(scoreDefId);
     if (!scoreDef) return false;
 
     MEIInputExtended input(m_doc);
@@ -2091,26 +2417,40 @@ bool EditorToolkitShared::SetScoreDefMeterSig(bool selected, const jsonxx::Objec
     return true;
 }
 
-bool EditorToolkitShared::SetScoreDefStaffDef(const jsonxx::Object &subTree)
+bool EditorToolkitShared::SetScoreDefStaffDef(std::string &scoreDefId, int staffN, const jsonxx::Object &subTree)
 {
-    Staff *staff = this->ResolveScoreDefStaff();
-    if (!staff) return false;
-    ScoreDef *scoreDef = this->ResolveScoreDef(false);
+    ScoreDef *scoreDef = this->ResolveScoreDef(scoreDefId);
     if (!scoreDef) return false;
 
     MEIInputExtended input(m_doc);
-    input.ImportStaffDef(subTree, scoreDef, staff->GetN());
+    input.ImportStaffDef(subTree, scoreDef, staffN);
     this->FinalizeScoreDefUpdate();
     return true;
 }
 
-bool EditorToolkitShared::SetScoreDefStaffGrp(bool selected, const jsonxx::Object &subTree)
+bool EditorToolkitShared::SetScoreDefStaffGrp(std::string &scoreDefId, const jsonxx::Object &subTree)
 {
-    ScoreDef *scoreDef = this->ResolveScoreDef(selected);
+    if (scoreDefId != MAIN_SCOREDEF) {
+        LogError("Updating a staffGrp is supported only for the main scoreDef");
+        return false;
+    }
+
+    ScoreOrPartElement *scoreOrPart = m_doc->GetFirstVisibleScoreOrPart();
+    ScoreDef *scoreDef = scoreOrPart ? scoreOrPart->GetScoreDef() : NULL;
     if (!scoreDef) return false;
 
     MEIInputExtended input(m_doc);
     input.ImportStaffGrp(subTree, scoreDef);
+    StaffGrp *staffGrp = vrv_cast<StaffGrp *>(scoreDef->FindDescendantByType(STAFFGRP, 1));
+    if (!staffGrp) return false;
+
+    UpdateStaffGrpFunctor updateStaffGrpFunctor(m_doc, scoreDef, staffGrp);
+    m_doc->Process(updateStaffGrpFunctor);
+    if (!updateStaffGrpFunctor.IsSuccess()) return false;
+
+    ReorderStaffNFunctor reorderStaffNFunctor;
+    m_doc->Process(reorderStaffNFunctor);
+
     this->FinalizeScoreDefUpdate();
     return true;
 }
@@ -2126,6 +2466,10 @@ bool EditorToolkitShared::UpdateScoreDef(ScoreDefUpdate update)
         m_doc->Process(addStaffFunctor);
         ReorderStaffNFunctor reorderStaffNFunctor;
         m_doc->Process(reorderStaffNFunctor);
+    }
+    else if (update == INSERT_LAYER) {
+        AddLayerFunctor addLayerFunctor(staff->GetN());
+        m_doc->Process(addLayerFunctor);
     }
     else if (update == MOVE_UP || update == MOVE_DOWN) {
         StaffMove staffMove = (update == MOVE_UP) ? StaffMove::MOVE_UP : StaffMove::MOVE_DOWN;
@@ -2143,6 +2487,17 @@ bool EditorToolkitShared::UpdateScoreDef(ScoreDefUpdate update)
         }
         ReorderStaffNFunctor reorderStaffNFunctor;
         m_doc->Process(reorderStaffNFunctor);
+        this->ResetSelect();
+    }
+    else if (update == DELETE_LAYER) {
+        Object *selection = m_selectionId.empty() ? NULL : this->ResolveElement(m_selectionId);
+        if (!selection || !selection->Is(LAYER)) {
+            LogError("A layer must be selected");
+            return false;
+        }
+        Layer *layer = vrv_cast<Layer *>(selection);
+        DeleteLayerFunctor deleteLayerFunctor(staff->GetN(), layer->GetN());
+        m_doc->Process(deleteLayerFunctor);
         this->ResetSelect();
     }
 
@@ -2447,6 +2802,6 @@ ArrayOfConstObjects EditorTreeObject::GetChildObjects() const
     return childObjects;
 }
 
-#endif /* NO_EDIT_SUPPORT */
-
 } // namespace vrv
+
+#endif /* NO_EDIT_SUPPORT */

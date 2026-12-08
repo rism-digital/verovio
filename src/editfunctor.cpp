@@ -15,6 +15,9 @@
 #include "editorial.h"
 #include "editortoolkit_cmn.h"
 #include "layer.h"
+#include "measure.h"
+#include "score.h"
+#include "scoredef.h"
 #include "scoreorpartelement.h"
 #include "staff.h"
 #include "staffdef.h"
@@ -22,7 +25,104 @@
 
 //----------------------------------------------------------------------------
 
+#ifndef NO_EDIT_SUPPORT
+
 namespace vrv {
+
+//----------------------------------------------------------------------------
+// AddLayerFunctor
+//----------------------------------------------------------------------------
+
+AddLayerFunctor::AddLayerFunctor(int n) : Functor()
+{
+    m_n = n;
+    m_layerN = 1;
+}
+
+AddLayerFunctor::~AddLayerFunctor() {}
+
+FunctorCode AddLayerFunctor::VisitDoc(Doc *doc)
+{
+    for (const Object *object : doc->FindAllDescendantsByType(STAFF, false)) {
+        const Staff *staff = vrv_cast<const Staff *>(object);
+        if (staff->GetN() != m_n) continue;
+
+        for (const Object *layerObject : staff->FindAllDescendantsByType(LAYER, false)) {
+            const Layer *layer = vrv_cast<const Layer *>(layerObject);
+            if (layer->HasN()) m_layerN = std::max(m_layerN, layer->GetN() + 1);
+        }
+    }
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode AddLayerFunctor::VisitStaff(Staff *staff)
+{
+    if (staff->GetN() != m_n) return FUNCTOR_SIBLINGS;
+
+    Layer *layer = new Layer();
+    layer->SetN(m_layerN);
+    staff->AddChild(layer);
+
+    return FUNCTOR_SIBLINGS;
+}
+
+//----------------------------------------------------------------------------
+// DeleteLayerFunctor
+//----------------------------------------------------------------------------
+
+DeleteLayerFunctor::DeleteLayerFunctor(int staffN, int layerN) : Functor()
+{
+    m_staffN = staffN;
+    m_layerN = layerN;
+    m_canDelete = true;
+}
+
+DeleteLayerFunctor::~DeleteLayerFunctor() {}
+
+FunctorCode DeleteLayerFunctor::VisitDoc(Doc *doc)
+{
+    for (Object *object : doc->FindAllDescendantsByType(STAFF, false)) {
+        Staff *staff = vrv_cast<Staff *>(object);
+        if (staff->GetN() != m_staffN) continue;
+
+        const ListOfObjects layers = staff->FindAllDescendantsByType(LAYER, false);
+        const auto layer = std::find_if(layers.begin(), layers.end(), [this](const Object *object) {
+            const Layer *layer = vrv_cast<const Layer *>(object);
+            return layer->GetN() == m_layerN;
+        });
+        if ((layer != layers.end()) && (layers.size() < 2)) {
+            m_canDelete = false;
+            break;
+        }
+    }
+
+    return m_canDelete ? FUNCTOR_CONTINUE : FUNCTOR_STOP;
+}
+
+FunctorCode DeleteLayerFunctor::VisitStaff(Staff *staff)
+{
+    if (staff->GetN() != m_staffN) return FUNCTOR_SIBLINGS;
+
+    Layer *layerToDelete = NULL;
+    for (Object *object : staff->FindAllDescendantsByType(LAYER, false)) {
+        Layer *layer = vrv_cast<Layer *>(object);
+        if (layer->GetN() == m_layerN) {
+            layerToDelete = layer;
+        }
+        else if (layer->GetN() > m_layerN) {
+            layer->SetN(layer->GetN() - 1);
+        }
+    }
+
+    if (layerToDelete) {
+        Object *parent = layerToDelete->GetParent();
+        assert(parent);
+        parent->DeleteChild(layerToDelete);
+    }
+
+    return FUNCTOR_SIBLINGS;
+}
 
 //----------------------------------------------------------------------------
 // AddStaffFunctor
@@ -252,6 +352,159 @@ FunctorCode MoveStaffFunctor::VisitScoreDef(ScoreDef *scoreDef)
 }
 
 //----------------------------------------------------------------------------
+// UpdateStaffGrpFunctor
+//----------------------------------------------------------------------------
+
+UpdateStaffGrpFunctor::UpdateStaffGrpFunctor(Doc *doc, ScoreDef *mainScoreDef, StaffGrp *staffGrp) : DocFunctor(doc)
+{
+    assert(mainScoreDef);
+    assert(staffGrp);
+
+    m_mainScoreDef = mainScoreDef;
+    // The new staffGrp now set in the main scoreDef - make a copy as a template
+    m_staffGrpTemplate = vrv_cast<StaffGrp *>(staffGrp->Clone());
+    m_staffGrpTemplate->CloneReset();
+    m_success = true;
+    this->SetVisibleOnly(false);
+
+    // Check it actually is in the main scoreDef
+    if (staffGrp != m_mainScoreDef->FindDescendantByType(STAFFGRP)) {
+        LogError("The updated staffGrp must be the first staffGrp of the main scoreDef");
+        m_success = false;
+        return;
+    }
+
+    // Build a mapping
+    const ListOfObjects staffDefs = staffGrp->FindAllDescendantsByType(STAFFDEF);
+    int position = 0;
+    for (const Object *object : staffDefs) {
+        const StaffDef *staffDef = vrv_cast<const StaffDef *>(object);
+        assert(staffDef);
+        if (!staffDef->HasN() || !m_staffPositions.emplace(staffDef->GetN(), position).second) {
+            LogError("The updated staffGrp must contain one staffDef for each unique @n");
+            m_success = false;
+            break;
+        }
+        ++position;
+    }
+    if (m_staffPositions.empty()) {
+        LogError("The updated staffGrp must contain at least one staffDef");
+        m_success = false;
+    }
+}
+
+UpdateStaffGrpFunctor::~UpdateStaffGrpFunctor()
+{
+    delete m_staffGrpTemplate;
+}
+
+FunctorCode UpdateStaffGrpFunctor::VisitMeasure(Measure *measure)
+{
+    if (!m_success || m_staffPositions.empty()) return FUNCTOR_STOP;
+
+    int firstStaffIdx = VRV_UNSET;
+    if (!this->GetStaffRange(measure, firstStaffIdx)) {
+        m_success = false;
+        return FUNCTOR_STOP;
+    }
+
+    std::vector<Staff *> orderedStaves(m_staffPositions.size(), NULL);
+    for (int i = 0; i < (int)m_staffPositions.size(); ++i) {
+        Staff *staff = vrv_cast<Staff *>(measure->GetChild(firstStaffIdx + i));
+        assert(staff);
+        orderedStaves.at(m_staffPositions.at(staff->GetN())) = staff;
+    }
+
+    ArrayOfObjects &children = measure->GetChildrenForModification();
+    std::copy(orderedStaves.begin(), orderedStaves.end(), children.begin() + firstStaffIdx);
+    measure->Modify();
+
+    return FUNCTOR_SIBLINGS;
+}
+
+FunctorCode UpdateStaffGrpFunctor::VisitScoreDef(ScoreDef *scoreDef)
+{
+    if (!m_success || m_staffPositions.empty()) return FUNCTOR_STOP;
+
+    StaffGrp *staffGrp = vrv_cast<StaffGrp *>(m_staffGrpTemplate->Clone());
+    staffGrp->CloneReset();
+    if (!this->UpdateScoreDef(scoreDef, staffGrp)) {
+        if (!staffGrp->GetParent()) delete staffGrp;
+        m_success = false;
+        return FUNCTOR_STOP;
+    }
+
+    return FUNCTOR_SIBLINGS;
+}
+
+bool UpdateStaffGrpFunctor::GetStaffRange(const Measure *measure, int &firstStaffIdx) const
+{
+    firstStaffIdx = VRV_UNSET;
+    int staffCount = 0;
+    bool staffRangeEnded = false;
+    std::set<int> staffNs;
+
+    for (int i = 0; i < measure->GetChildCount(); ++i) {
+        const Object *child = measure->GetChild(i);
+        if (child->Is(STAFF)) {
+            if (staffRangeEnded) {
+                LogError("The staves in a measure must form one contiguous child range");
+                return false;
+            }
+            if (firstStaffIdx == VRV_UNSET) firstStaffIdx = i;
+            const Staff *staff = vrv_cast<const Staff *>(child);
+            assert(staff);
+            if (!m_staffPositions.count(staff->GetN()) || !staffNs.insert(staff->GetN()).second) {
+                LogError("The staves in a measure do not match the updated staffGrp");
+                return false;
+            }
+            ++staffCount;
+        }
+        else if (firstStaffIdx != VRV_UNSET) {
+            staffRangeEnded = true;
+        }
+    }
+
+    if ((staffCount != (int)m_staffPositions.size()) || (staffNs.size() != m_staffPositions.size())) {
+        LogError("The number of staves in a measure does not match the updated staffGrp");
+        return false;
+    }
+
+    return true;
+}
+
+bool UpdateStaffGrpFunctor::UpdateScoreDef(ScoreDef *scoreDef, StaffGrp *staffGrp)
+{
+    StaffGrp *oldStaffGrp = vrv_cast<StaffGrp *>(scoreDef->FindDescendantByType(STAFFGRP));
+    if (!oldStaffGrp) return false;
+
+    const ListOfObjects newStaffDefList = staffGrp->FindAllDescendantsByType(STAFFDEF);
+    if (newStaffDefList.size() != m_staffPositions.size()) return false;
+
+    std::vector<StaffDef *> newStaffDefs;
+    for (Object *object : newStaffDefList) newStaffDefs.push_back(vrv_cast<StaffDef *>(object));
+
+    std::vector<std::pair<StaffDef *, StaffDef *>> staffDefs;
+    staffDefs.reserve(m_staffPositions.size());
+
+    for (const auto &[staffN, position] : m_staffPositions) {
+        StaffDef *oldStaffDef = scoreDef->GetStaffDef(staffN);
+        StaffDef *newStaffDef = vrv_cast<StaffDef *>(newStaffDefs.at(position));
+        if (!oldStaffDef || !newStaffDef || (newStaffDef->GetN() != staffN)) return false;
+        staffDefs.emplace_back(oldStaffDef, newStaffDef);
+    }
+
+    for (const auto &[oldStaffDef, newStaffDef] : staffDefs) oldStaffDef->SwapWith(newStaffDef);
+
+    Object *parent = oldStaffGrp->GetParent();
+    assert(parent);
+    parent->ReplaceChild(oldStaffGrp, staffGrp);
+    delete oldStaffGrp;
+
+    return true;
+}
+
+//----------------------------------------------------------------------------
 // ReorderStaffNFunctor
 //----------------------------------------------------------------------------
 
@@ -322,7 +575,9 @@ void ReorderStaffNFunctor::MapStaffIdent(AttStaffIdent *att)
     if (!att) return;
 
     xsdPositiveInteger_List mappedValues;
-    for (auto staffN : att->GetStaff()) mappedValues.push_back(m_mapping.at(staffN));
+    for (auto staffN : att->GetStaff()) {
+        if (m_mapping.contains(staffN)) mappedValues.push_back(m_mapping.at(staffN));
+    }
     att->SetStaff(mappedValues);
 }
 
@@ -513,3 +768,5 @@ FunctorCode ScoreContextFunctor::VisitObjectEnd(Object *object)
 }
 
 } // namespace vrv
+
+#endif

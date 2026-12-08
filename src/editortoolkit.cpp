@@ -10,8 +10,10 @@
 //--------------------------------------------------------------------------------
 
 #include "cursor.h"
+#include "findfunctor.h"
 #include "object.h"
 #include "page.h"
+#include "score.h"
 #include "vrv.h"
 
 //--------------------------------------------------------------------------------
@@ -19,10 +21,6 @@
 namespace vrv {
 
 #ifndef NO_EDIT_SUPPORT
-
-#define CHAINED_ID "[chained-id]"
-#define SELECTION_ID "[selection-id]"
-#define SELECTION_SECONDARY_ID "[selection-secondary-id]"
 
 void EditorToolkit::ResetSelect()
 {
@@ -89,9 +87,14 @@ bool EditorToolkit::InsertAfter(std::string &elementId, const std::string &eleme
     return true;
 }
 
-Object *EditorToolkit::GetElement(const std::string &elementId)
+Object *EditorToolkit::GetElement(const std::string &elementId, bool logError)
 {
     Object *element = NULL;
+
+    if (elementId == MAIN_SCOREDEF) {
+        ScoreOrPartElement *scoreOrPart = m_doc->GetFirstVisibleScoreOrPart();
+        return scoreOrPart ? scoreOrPart->GetScoreDef() : NULL;
+    }
 
     // Try to get the element on the current drawing page
     if (m_doc->GetDrawingPage()) {
@@ -101,8 +104,7 @@ Object *EditorToolkit::GetElement(const std::string &elementId)
     if (!element) {
         element = m_doc->FindDescendantByID(elementId);
     }
-
-    if (!element) {
+    if (!element && logError) {
         LogError("Element '{}' could not be found", elementId);
     }
 

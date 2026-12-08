@@ -21,6 +21,8 @@
 
 #include "jsonxx.h"
 
+#ifndef NO_EDIT_SUPPORT
+
 namespace vrv {
 
 class EditorTreeObject;
@@ -35,12 +37,12 @@ public:
     virtual ~EditorToolkitCMN();
 
 public:
-#ifndef NO_EDIT_SUPPORT
     bool ParseEditorCMNAction(const jsonxx::Object &json_editorAction);
 
 protected:
     enum CursorInsertType : int8_t {
         CURSOR_INSERT_NONE = 0,
+        CURSOR_INSERT_NOTE,
         CURSOR_INSERT_REST,
         CURSOR_INSERT_TIE,
         CURSOR_INSERT_COPY
@@ -88,9 +90,10 @@ public:
     //
 protected:
     //
-#endif /* NO_EDIT_SUPPORT */
 };
 
 } // namespace vrv
+
+#endif /* NO_EDIT_SUPPORT */
 
 #endif

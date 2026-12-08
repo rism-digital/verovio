@@ -22,6 +22,8 @@
 
 #include "jsonxx.h"
 
+#ifndef NO_EDIT_SUPPORT
+
 namespace vrv {
 
 class EditorTreeObject;
@@ -43,9 +45,7 @@ public:
     bool ParseEditorAction(const std::string &json_editorAction, bool commitOnly = false);
 
 protected:
-#ifndef NO_EDIT_SUPPORT
-
-    enum SelectCustom : int8_t { SELECT_NONE = 0, SELECT_NOTE, SELECT_TEXT_PARENT };
+    enum SelectCustom : int8_t { SELECT_NONE = 0, SELECT_NOTE, SELECT_STAFF, SELECT_TEXT_PARENT };
 
     struct State {
         std::string data;
@@ -55,16 +55,28 @@ protected:
 
     enum DeleteNavigation : int8_t { DELETE_NO_NAVIGATON = 0, DELETE_BACKSPACE, DELETE_FORWARD };
 
-    enum ScoreDefUpdate : int8_t { INSERT_ABOVE = 0, INSERT_BELOW, MOVE_UP, MOVE_DOWN, DELETE_STAFF };
+    enum DragPhase : int8_t { DRAG_START = 0, DRAG_MOVE, DRAG_END };
+
+    enum ScoreDefUpdate : int8_t {
+        INSERT_ABOVE = 0,
+        INSERT_BELOW,
+        INSERT_LAYER,
+        MOVE_UP,
+        MOVE_DOWN,
+        DELETE_STAFF,
+        DELETE_LAYER
+    };
 
     /**
      * Parse JSON instructions for experimental editor functions.
      */
     ///@{
     bool Chain(const jsonxx::Array &actions);
+    bool ParseCopyAction(const jsonxx::Object &param, std::string &elementId);
     bool ParseContextAction(const jsonxx::Object &param, std::string &elementId, bool &scores, bool &sections);
+    bool ParseCutAction(const jsonxx::Object &param, std::string &elementId);
     bool ParseDeleteAction(const jsonxx::Object &param, std::string &elementId, DeleteNavigation &navigation);
-    bool ParseDragAction(const jsonxx::Object &param, std::string &elementId, int &x, int &y);
+    bool ParseDragAction(const jsonxx::Object &param, DragPhase &phase, int &startX, int &startY, int &dx, int &dy);
     bool ParseKeyDownAction(
         const jsonxx::Object &param, std::string &elementid, int &key, bool &shiftKey, bool &ctrlKey);
     bool ParseInsertAction(
@@ -72,11 +84,12 @@ protected:
     bool ParseInsertControlAction(
         const jsonxx::Object &param, std::string &elementName, std::string &startId, std::string &endId);
     bool ParseNavigate(const jsonxx::Object &param, std::string &elementId, int &direction);
-    bool ParseGetScoreDefAction(const jsonxx::Object &param);
-    bool ParseGetScoreDefKeySigAction(const jsonxx::Object &param, bool &selected);
-    bool ParseGetScoreDefMeterSigAction(const jsonxx::Object &param, bool &selected);
-    bool ParseGetScoreDefStaffDefAction(const jsonxx::Object &param);
-    bool ParseGetScoreDefStaffGrpAction(const jsonxx::Object &param, bool &selected);
+    bool ParsePasteAction(const jsonxx::Object &param, std::string &elementId);
+    bool ParseGetScoreDefAction(const jsonxx::Object &param, std::string &scoreDefId);
+    bool ParseGetScoreDefKeySigAction(const jsonxx::Object &param, std::string &scoreDefId);
+    bool ParseGetScoreDefMeterSigAction(const jsonxx::Object &param, std::string &scoreDefId);
+    bool ParseGetScoreDefStaffDefAction(const jsonxx::Object &param, std::string &scoreDefId, int &staffN);
+    bool ParseGetScoreDefStaffGrpAction(const jsonxx::Object &param, std::string &scoreDefId);
     bool ParseResetCursorAction(const jsonxx::Object &param, bool &maintainChordMode);
     bool ParseSelectAction(const jsonxx::Object &param, std::string &elementId, bool &secondary, SelectCustom &custom);
     bool ParseSetAction(
@@ -87,23 +100,28 @@ protected:
         const jsonxx::Object &param, bool &restMode, bool &chordMode, Cursor::TieMode &tieMode, bool &autoBeam);
     bool ParseUpdatePitchAction(const jsonxx::Object &param, std::string &elementId, data_PITCHNAME &pname, int &oct,
         data_ACCIDENTAL_WRITTEN &accid, int &midi);
-    bool ParseSetScoreDefAction(const jsonxx::Object &param, jsonxx::Object &subTree);
-    bool ParseSetScoreDefKeySigAction(const jsonxx::Object &param, bool &selected, jsonxx::Object &subTree);
-    bool ParseSetScoreDefMeterSigAction(const jsonxx::Object &param, bool &selected, jsonxx::Object &subTree);
-    bool ParseSetScoreDefStaffDefAction(const jsonxx::Object &param, jsonxx::Object &subTree);
-    bool ParseSetScoreDefStaffGrpAction(const jsonxx::Object &param, bool &selected, jsonxx::Object &subTree);
+    bool ParseSetScoreDefAction(const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree);
+    bool ParseSetScoreDefKeySigAction(const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree);
+    bool ParseSetScoreDefMeterSigAction(const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree);
+    bool ParseSetScoreDefStaffDefAction(
+        const jsonxx::Object &param, std::string &scoreDefId, int &staffN, jsonxx::Object &subTree);
+    bool ParseSetScoreDefStaffGrpAction(const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree);
     bool ParseUpdateScoreDefAction(const jsonxx::Object &param, ScoreDefUpdate &update);
 
     ///@}
 
     void SetEditStatus();
     void ReloadEditStatus(const std::string &statusStr, bool insertMode);
+    void ResetSelect();
+    void ResetDragOrigin();
     void PrepareUndo(bool ignoreInsertMode = false);
     std::string GetCurrentState();
     bool ReloadState(const State &state);
     void TrimUndoMemory();
     bool CanUndo() const;
     bool CanRedo() const;
+    bool CanCopyOrCut() const;
+    bool CanPaste() const;
     bool Undo();
     bool Redo();
 
@@ -114,11 +132,14 @@ protected:
     bool SetCursor(std::string &elementId, Cursor::InputMode inputMode, bool chordMode, bool autoBeam);
     bool UpdateCursor(bool restMode, bool chordMode, Cursor::TieMode tieMode, bool autoBeam);
     bool ResetCursor(bool maintainChordMode);
+    bool Copy(std::string &elementId);
+    bool Cut(std::string &elementId);
     bool Delete(std::string &elementId, DeleteNavigation navigation);
-    bool Drag(std::string &elementId, int x, int y);
+    bool Drag(DragPhase phase, int startX, int startY, int dx, int dy);
     bool InsertControl(std::string &elementName, std::string &startId, std::string &endId);
     bool KeyDown(std::string &elementId, int key, bool shiftKey, bool ctrlKey);
     bool Navigate(std::string &elementId, const int &direction);
+    bool Paste(std::string &elementId);
     bool Select(std::string &elementId, bool secondary, SelectCustom custom);
     bool Set(std::string &elementId, const std::string &attribute, const std::string &value);
     bool UpdatePitch(std::string &elementId, data_PITCHNAME pname, int oct, data_ACCIDENTAL_WRITTEN accid, int midi);
@@ -130,25 +151,26 @@ protected:
     bool ContextForScores(bool updateResponse);
     bool ContextForSections(bool updateResponse);
 
-    bool GetScoreDef();
-    bool GetScoreDefKeySig(bool selected);
-    bool GetScoreDefMeterSig(bool selected);
-    bool GetScoreDefStaffDef();
-    bool GetScoreDefStaffGrp(bool selected);
-    bool SetScoreDef(const jsonxx::Object &subTree);
-    bool SetScoreDefKeySig(bool selected, const jsonxx::Object &subTree);
-    bool SetScoreDefMeterSig(bool selected, const jsonxx::Object &subTree);
-    bool SetScoreDefStaffDef(const jsonxx::Object &subTree);
-    bool SetScoreDefStaffGrp(bool selected, const jsonxx::Object &subTree);
+    bool GetScoreDef(std::string &scoreDefId);
+    bool GetScoreDefKeySig(std::string &scoreDefId);
+    bool GetScoreDefMeterSig(std::string &scoreDefId);
+    bool GetScoreDefStaffDef(std::string &scoreDefId, int staffN);
+    bool GetScoreDefStaffGrp(std::string &scoreDefId);
+    bool SetScoreDef(std::string &scoreDefId, const jsonxx::Object &subTree);
+    bool SetScoreDefKeySig(std::string &scoreDefId, const jsonxx::Object &subTree);
+    bool SetScoreDefMeterSig(std::string &scoreDefId, const jsonxx::Object &subTree);
+    bool SetScoreDefStaffDef(std::string &scoreDefId, int staffN, const jsonxx::Object &subTree);
+    bool SetScoreDefStaffGrp(std::string &scoreDefId, const jsonxx::Object &subTree);
     bool UpdateScoreDef(ScoreDefUpdate update);
 
-    ScoreDef *ResolveScoreDef(bool selected);
+    ScoreDef *ResolveScoreDef(std::string elementId);
     Staff *ResolveScoreDefStaff();
     void FinalizeScoreDefUpdate();
 
     void ContextForObject(const Object *object, jsonxx::Object &element, bool recursive = false);
     void ContextForObjects(const ArrayOfConstObjects &objects, jsonxx::Array &siblings);
     void ContextForReferences(const ListOfObjectAttNamePairs &objects, jsonxx::Array &links);
+    bool ContextForMainScoreDef(Object *scoreDef);
 
     ArrayOfConstObjects GetScoreBasedChildrenFor(const Object *object);
 
@@ -182,12 +204,18 @@ protected:
     EditorTreeObject *m_sectionContext;
     EditorTreeObject *m_currentContext;
 
+    int m_dragXOrigin;
+    int m_dragYOrigin;
+    int m_dragElementXOrigin;
+    int m_dragElementYOrigin;
+
 private:
     struct MidiSpelling {
         data_PITCHNAME pname;
         data_ACCIDENTAL_WRITTEN accid;
     };
 
+    const Object *GetElementInScoreDef(std::string &elementId) const;
     MidiSpelling SpellMidi(int midi, const data_KEYSIGNATURE &keySig);
 };
 
@@ -243,9 +271,10 @@ public:
 
 private:
     //
-#endif /* NO_EDIT_SUPPORT */
 };
 
 } // namespace vrv
+
+#endif /* NO_EDIT_SUPPORT */
 
 #endif

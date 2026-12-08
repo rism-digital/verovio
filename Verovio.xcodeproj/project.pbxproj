@@ -317,6 +317,12 @@
 		4D308104203DB6B500BC44F6 /* ref.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D308103203DB6B500BC44F6 /* ref.cpp */; };
 		4D308105203DB6B500BC44F6 /* ref.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D308103203DB6B500BC44F6 /* ref.cpp */; };
 		4D308106203DB6B500BC44F6 /* ref.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D308103203DB6B500BC44F6 /* ref.cpp */; };
+		4D3505F430C83E9000849B89 /* clipboard.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D3505F330C83E9000849B89 /* clipboard.h */; };
+		4D3505F530C83E9000849B89 /* clipboard.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D3505F330C83E9000849B89 /* clipboard.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D3505F730C83EA000849B89 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3505F630C83EA000849B89 /* clipboard.cpp */; };
+		4D3505F830C83EA000849B89 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3505F630C83EA000849B89 /* clipboard.cpp */; };
+		4D3505F930C83EA000849B89 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3505F630C83EA000849B89 /* clipboard.cpp */; };
+		4D3505FA30C83EA000849B89 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3505F630C83EA000849B89 /* clipboard.cpp */; };
 		4D3C3F0C294B89AF009993E6 /* ornam.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3C3F0B294B89AF009993E6 /* ornam.cpp */; };
 		4D3C3F0D294B89AF009993E6 /* ornam.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3C3F0B294B89AF009993E6 /* ornam.cpp */; };
 		4D3C3F0E294B89AF009993E6 /* ornam.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3C3F0B294B89AF009993E6 /* ornam.cpp */; };
@@ -2028,6 +2034,8 @@
 		4D2BB85430B3060D006260A8 /* midibuilder.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = midibuilder.cpp; path = src/midibuilder.cpp; sourceTree = "<group>"; };
 		4D308100203DB69C00BC44F6 /* ref.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = ref.h; path = include/vrv/ref.h; sourceTree = "<group>"; };
 		4D308103203DB6B500BC44F6 /* ref.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = ref.cpp; path = src/ref.cpp; sourceTree = "<group>"; };
+		4D3505F330C83E9000849B89 /* clipboard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = clipboard.h; path = include/vrv/clipboard.h; sourceTree = "<group>"; };
+		4D3505F630C83EA000849B89 /* clipboard.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = clipboard.cpp; path = src/clipboard.cpp; sourceTree = "<group>"; };
 		4D36C21C1EBCE14300A6DD1B /* fb.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = fb.h; path = include/vrv/fb.h; sourceTree = "<group>"; };
 		4D3C3F0B294B89AF009993E6 /* ornam.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = ornam.cpp; path = src/ornam.cpp; sourceTree = "<group>"; };
 		4D3C3F10294B89C9009993E6 /* ornam.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = ornam.h; path = include/vrv/ornam.h; sourceTree = "<group>"; };
@@ -2776,6 +2784,8 @@
 		4DA0EAFC22BB797000A7EBEB /* editor */ = {
 			isa = PBXGroup;
 			children = (
+				4D3505F630C83EA000849B89 /* clipboard.cpp */,
+				4D3505F330C83E9000849B89 /* clipboard.h */,
 				4D1A0BBD2FD1518E004AE805 /* cursor.cpp */,
 				4D1A0BBA2FD1517B004AE805 /* cursor.h */,
 				4DA0EAE822BB77C300A7EBEB /* editortoolkit_cmn.cpp */,
@@ -3807,6 +3817,7 @@
 				A7C500000000000000000010 /* volta.h in Headers */,
 				B8C600000000000000000010 /* refrain.h in Headers */,
 				B8C600000000000000000020 /* lyricelement.h in Headers */,
+				4D3505F430C83E9000849B89 /* clipboard.h in Headers */,
 				4DEC4DDD21C8295700D1D273 /* corr.h in Headers */,
 				4D9A9C1C199F576100028D93 /* syl.h in Headers */,
 				4DC34BA219BC4A71006175CD /* accid.h in Headers */,
@@ -3845,6 +3856,7 @@
 				BB4C4BC422A9330D001F6AF0 /* pugixml.hpp in Headers */,
 				4DACC9F52990F29A00B55913 /* atts_visual.h in Headers */,
 				BBC19FC322B38C1400100F42 /* VerovioFramework.h in Headers */,
+				4D3505F530C83E9000849B89 /* clipboard.h in Headers */,
 				4D1EB6AF2A2A7C6400AF2F98 /* div.h in Headers */,
 				BB4C4BC222A9330D001F6AF0 /* pugiconfig.hpp in Headers */,
 				4DACC9F12990F29A00B55913 /* atts_critapp.h in Headers */,
@@ -4410,6 +4422,7 @@
 				4D1694111E3A44F300569BF4 /* layerelement.cpp in Sources */,
 				4D1694121E3A44F300569BF4 /* systemmilestone.cpp in Sources */,
 				4D1694131E3A44F300569BF4 /* measure.cpp in Sources */,
+				4D3505F730C83EA000849B89 /* clipboard.cpp in Sources */,
 				4DACC97B2990F29A00B55913 /* atts_visual.cpp in Sources */,
 				4D1694141E3A44F300569BF4 /* systemelement.cpp in Sources */,
 				4D1694151E3A44F300569BF4 /* dynam.cpp in Sources */,
@@ -4853,6 +4866,7 @@
 				4D4C26ED1EF7E75400681770 /* label.cpp in Sources */,
 				40D45EC1204EEAE1009C1EC9 /* instrdef.cpp in Sources */,
 				40910FEC1E42734C00DB1FA5 /* mordent.cpp in Sources */,
+				4D3505FA30C83EA000849B89 /* clipboard.cpp in Sources */,
 				2D2A799A1A69812C000A441B /* chord.cpp in Sources */,
 				8F086F0C188539540037FD8E /* view.cpp in Sources */,
 				4DA0EAF222BB77C300A7EBEB /* facsimileinterface.cpp in Sources */,
@@ -5045,6 +5059,7 @@
 				8F7DD0571EAF3682001B072A /* fb.cpp in Sources */,
 				BD2E4D972875880500B04350 /* stem.cpp in Sources */,
 				8F3DD34418854B2E0051330C /* keysig.cpp in Sources */,
+				4D3505F830C83EA000849B89 /* clipboard.cpp in Sources */,
 				4D1BE7741C688F5A0086DC0E /* MidiMessage.cpp in Sources */,
 				4DB3D8C01F83D0DF00B5FC2B /* systemelement.cpp in Sources */,
 				4DACC97C2990F29A00B55913 /* atts_visual.cpp in Sources */,
@@ -5363,6 +5378,7 @@
 				BB4C4B4522A932D7001F6AF0 /* btrem.cpp in Sources */,
 				BB4C4B6B22A932D7001F6AF0 /* neume.cpp in Sources */,
 				BB4C4AE122A932BC001F6AF0 /* app.cpp in Sources */,
+				4D3505F930C83EA000849B89 /* clipboard.cpp in Sources */,
 				BB4C4B3522A932CF001F6AF0 /* tie.cpp in Sources */,
 				4DACC97D2990F29A00B55913 /* atts_visual.cpp in Sources */,
 				BB4C4ACD22A932B6001F6AF0 /* sb.cpp in Sources */,

@@ -28,13 +28,14 @@
 #include "tie.h"
 #include "tuplet.h"
 
+#ifndef NO_EDIT_SUPPORT
+
 namespace vrv {
 
 EditorToolkitCMN::EditorToolkitCMN(Doc *doc, View *view) : EditorToolkitShared(doc, view) {}
 
 EditorToolkitCMN::~EditorToolkitCMN() {}
 
-#ifndef NO_EDIT_SUPPORT
 bool EditorToolkitCMN::ParseEditorCMNAction(const jsonxx::Object &json)
 {
     std::string action = json.get<jsonxx::String>("action");
@@ -179,7 +180,10 @@ bool EditorToolkitCMN::ParseInsertCursorByTypeAction(const jsonxx::Object &param
 
     if (!param.has<jsonxx::String>("type")) return false;
 
-    if (param.get<jsonxx::String>("type") == "rest") {
+    if (param.get<jsonxx::String>("type") == "note") {
+        insertType = CURSOR_INSERT_NOTE;
+    }
+    else if (param.get<jsonxx::String>("type") == "rest") {
         insertType = CURSOR_INSERT_REST;
     }
     else if (param.get<jsonxx::String>("type") == "tie") {
@@ -385,19 +389,25 @@ bool EditorToolkitCMN::InsertCursorByType(CursorInsertType insertType)
 {
     if (!this->InsertMode()) return false;
 
-    if (m_cursor->GetInputMode() != Cursor::InputMode::DURATION_FIRST) return false;
+    if (m_cursor->GetInputMode() == Cursor::InputMode::PITCH_FIRST) return false;
 
     data_DURATION dur = (m_cursor->HasDur()) ? m_cursor->GetDur() : DURATION_4;
     int dots = (m_cursor->HasDots()) ? m_cursor->GetDots() : VRV_UNSET;
 
     std::string id = m_cursor->GetID();
 
-    m_cursor->SetChordMode(Cursor::ChordMode::CHORD_NONE);
-
-    if (insertType == CURSOR_INSERT_REST) {
+    if (insertType == CURSOR_INSERT_NOTE) {
+        data_PITCHNAME pname = (m_cursor->HasPname()) ? m_cursor->GetPname() : PITCHNAME_c;
+        int oct = (m_cursor->HasOct()) ? m_cursor->GetOct() : 3;
+        auto [accid, accidGes] = m_cursor->GetAccidValue();
+        return this->InsertNote(id, pname, oct, accid, accidGes, dur, dots, m_cursor->IsChordMode());
+    }
+    else if (insertType == CURSOR_INSERT_REST) {
+        m_cursor->SetChordMode(Cursor::ChordMode::CHORD_NONE);
         return this->InsertRest(id, dur, dots);
     }
     else {
+        m_cursor->SetChordMode(Cursor::ChordMode::CHORD_NONE);
         return (this->CopyCursorPosition(m_cursor->GetDur(), m_cursor->GetDots(), (insertType == CURSOR_INSERT_TIE)));
     }
 }
@@ -542,6 +552,15 @@ bool EditorToolkitCMN::InsertScoreDef(std::string &elementId, bool insertBefore)
 
     ScoreDef *newScoreDef = vrv_cast<ScoreDef *>(scoreDef->Clone());
     newScoreDef->CloneReset();
+
+    ClassIdsComparison comparison({ CLEF, LABEL, LABELABBR });
+    ListOfObjects toDelete;
+    newScoreDef->FindAllDescendantsByComparison(&toDelete, &comparison);
+    for (Object *object : toDelete) {
+        Object *parent = object->GetParent();
+        assert(parent);
+        parent->DeleteChild(object);
+    }
 
     if (insertBefore) {
         measure->GetParent()->InsertBefore(measure, newScoreDef);
@@ -1027,6 +1046,6 @@ void EditorToolkitCMN::TieElements(const Object *start, const Object *end)
     }
 }
 
-#endif
-
 } // namespace vrv
+
+#endif

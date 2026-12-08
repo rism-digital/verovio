@@ -14,6 +14,7 @@
 
 //--------------------------------------------------------------------------------
 
+#include "clipboard.h"
 #include "doc.h"
 #include "view.h"
 
@@ -41,6 +42,9 @@ public:
         m_cursor = NULL;
 
         m_options = 0;
+#ifndef NO_EDIT_SUPPORT
+        m_clipboard.SetDoc(doc);
+#endif
     }
     virtual ~EditorToolkit() {}
 
@@ -68,7 +72,7 @@ protected:
     bool AppendChild(std::string &elementId, const std::string &elementName, bool unique);
     bool InsertBefore(std::string &elementId, const std::string &elementName);
     bool InsertAfter(std::string &elementId, const std::string &elementName);
-    Object *GetElement(const std::string &elementId);
+    Object *GetElement(const std::string &elementId, bool logError = true);
     Object *PrepareInsertion(Object *parent, const std::string &elementName);
     Object *ResolveElement(std::string &elementId, bool chain = true);
     bool InsertMode() const { return (m_cursor); }
@@ -88,6 +92,10 @@ protected:
 
     /** Record option changes  */
     int m_options;
+
+#ifndef NO_EDIT_SUPPORT
+    Clipboard m_clipboard;
+#endif
 };
 } // namespace vrv
 

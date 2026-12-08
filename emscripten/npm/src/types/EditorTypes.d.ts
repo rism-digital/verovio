@@ -4,6 +4,12 @@
 export interface CommitAction {
     action: "commit";
 }
+export interface CopyAction {
+    action: "copy";
+    param: {
+        elementId: string;
+    };
+}
 export interface ChainAction {
     action: "chain";
     param: EditorAction[];
@@ -22,14 +28,19 @@ export interface DeleteAction {
         backspace?: boolean;
     };
 }
-export interface DragAction {
-    action: "drag";
+export interface CutAction {
+    action: "cut";
     param: {
         elementId: string;
-        x: number;
-        y: number;
     };
 }
+export type EditActionDrag = {
+    action: "drag";
+    param:
+        | { phase: "start"; startX: number; startY: number }
+        | { phase: "move"; dx: number; dy: number }
+        | { phase: "end"; dx: number; dy: number };
+};
 export interface GetScoreDefAction {
     action: "getScoreDef";
     param: Record<string, never>;
@@ -48,7 +59,10 @@ export interface GetScoreDefMeterSigAction {
 }
 export interface GetScoreDefStaffDefAction {
     action: "getScoreDefStaffDef";
-    param: Record<string, never>;
+    param: {
+        scoreDefId: string;
+        staffN: number;
+    };
 }
 export interface GetScoreDefStaffGrpAction {
     action: "getScoreDefStaffGrp";
@@ -154,6 +168,12 @@ export interface NavigateAction {
         direction: number;
     };
 }
+export interface PasteAction {
+    action: "paste";
+    param: {
+        elementId: string;
+    };
+}
 export interface PropertiesAction {
     action: "properties";
     param: {
@@ -211,6 +231,8 @@ export interface SetScoreDefMeterSigAction {
 export interface SetScoreDefStaffDefAction {
     action: "setScoreDefStaffDef";
     param: {
+        scoreDefId: string;
+        staffN: number;
         subTree: EditorResponseScoreDef;
     };
 }
@@ -253,15 +275,24 @@ export interface UpdatePitchAction {
 export interface UpdateScoreDefAction {
     action: "updateScoreDef";
     param: {
-        update: "insertAbove" | "insertBelow" | "moveUp" | "moveDown" | "deleteStaff";
+        update:
+            | "insertAbove"
+            | "insertBelow"
+            | "insertLayer"
+            | "moveUp"
+            | "moveDown"
+            | "deleteStaff"
+            | "deleteLayer";
     };
 }
 export type EditorAction =
     | CommitAction
+    | CopyAction
     | ChainAction
     | ContextAction
+    | CutAction
     | DeleteAction
-    | DragAction
+    | EditActionDrag
     | GetScoreDefAction
     | GetScoreDefKeySigAction
     | GetScoreDefMeterSigAction
@@ -279,6 +310,7 @@ export type EditorAction =
     | InsertRestAction
     | KeyDownAction
     | NavigateAction
+    | PasteAction
     | PropertiesAction
     | RedoAction
     | ResetCursorAction
@@ -322,6 +354,8 @@ type EditorStatusInfo = {
     chainedId: string;
     canUndo: boolean;
     canRedo: boolean;
+    canCopyOrCut: boolean;
+    canPaste: boolean;
     isMensuralMusicOnly: boolean;
     invalidLayout?: boolean;
     selection?: {
