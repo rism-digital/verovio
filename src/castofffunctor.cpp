@@ -57,6 +57,7 @@ CastOffSystemsFunctor::CastOffSystemsFunctor(Page *page, Doc *doc, bool smart) :
     m_shift = 0;
     m_systemWidth = 0;
     m_currentScoreDefWidth = 0;
+    m_nextScoreDefWidth = 0;
     m_smart = smart;
 }
 
@@ -116,6 +117,7 @@ FunctorCode CastOffSystemsFunctor::VisitMeasure(Measure *measure)
         // Break it if necessary
         else if (drawingXRel + width + m_currentScoreDefWidth - m_shift > m_systemWidth) {
             m_currentSystem = new System();
+            m_currentScoreDefWidth = m_nextScoreDefWidth;
             m_currentSystem->m_castOffScoreDefWidth = m_currentScoreDefWidth;
             m_page->AddChild(m_currentSystem);
             m_shift = drawingXRel;
@@ -203,7 +205,8 @@ FunctorCode CastOffSystemsFunctor::VisitScoreDef(ScoreDef *scoreDef)
     // the initial one - for this to be corrected, we would need two parameters, one for the current initial
     // scoreDef and one for the current that will be the initial one at the next system
     // Also, the abbr label (width) changes would not be taken into account
-    m_currentScoreDefWidth = scoreDef->CalcDrawingWidth(m_doc) + m_contentSystem->GetDrawingAbbrLabelsWidth();
+    m_nextScoreDefWidth = scoreDef->CalcDrawingWidth(m_doc) + m_contentSystem->GetDrawingAbbrLabelsWidth();
+    m_currentScoreDefWidth = m_nextScoreDefWidth;
 
     return FUNCTOR_SIBLINGS;
 }
@@ -218,12 +221,14 @@ FunctorCode CastOffSystemsFunctor::VisitSystem(System *system)
     m_currentSystem = targetSystem;
 
     m_shift = -system->GetDrawingLabelsWidth();
-    // The initial scoreDef is the one of the page being cast off (the target page has none yet)
+    // The first system starts with the first measure of the content system, which already includes the initial
+    // scoreDef in its width
+    m_currentScoreDefWidth = system->GetDrawingAbbrLabelsWidth();
+    // The following systems need room for it at their start (the initial scoreDef is the one of the page being cast
+    // off, since the target page has none yet)
     const Page *contentPage = vrv_cast<const Page *>(system->GetFirstAncestor(PAGE));
     const int scoreDefWidth = (contentPage) ? contentPage->m_drawingScoreDef.CalcDrawingWidth(m_doc) : 0;
-    m_currentScoreDefWidth = scoreDefWidth + system->GetDrawingAbbrLabelsWidth();
-    // The first system has the labels (counted in its widths) and not their abbreviations
-    targetSystem->m_castOffScoreDefWidth = scoreDefWidth;
+    m_nextScoreDefWidth = scoreDefWidth + system->GetDrawingAbbrLabelsWidth();
 
     return FUNCTOR_CONTINUE;
 }
