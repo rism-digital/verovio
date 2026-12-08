@@ -560,11 +560,7 @@ FunctorCode UnCastOffFunctor::VisitFloatingObject(FloatingObject *floatingObject
 
 FunctorCode UnCastOffFunctor::VisitMeasure(Measure *measure)
 {
-    if (m_resetCache) {
-        measure->ResetCachedXRel();
-        measure->ResetCachedWidth();
-        measure->ResetCachedOverflow();
-    }
+    if (m_resetCache) measure->ResetCachedLayout();
 
     return FUNCTOR_CONTINUE;
 }

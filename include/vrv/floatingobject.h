@@ -341,6 +341,9 @@ public:
      */
     void ResetCurveParams();
 
+    /** Clear the cached curve endpoints and the X position of the vertical extremum. */
+    void ResetCachedLayout() override;
+
     /**
      * Update the curve parameters.
      * Stored points are made relative to the curve drawingY.
