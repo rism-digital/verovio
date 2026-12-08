@@ -82,6 +82,7 @@ void System::Reset()
     m_drawingJustifiableWidth = 0;
     m_castOffTotalWidth = 0;
     m_castOffJustifiableWidth = 0;
+    m_castOffScoreDefWidth = 0;
     m_drawingAbbrLabelsWidth = 0;
     m_drawingIsOptimized = false;
 }
@@ -432,7 +433,7 @@ double System::EstimateJustificationRatio(const Doc *doc) const
     }
 
     const double nonJustifiableWidth
-        = m_systemLeftMar + m_systemRightMar + m_castOffTotalWidth - m_castOffJustifiableWidth;
+        = m_systemLeftMar + m_systemRightMar + m_castOffTotalWidth - m_castOffJustifiableWidth + m_castOffScoreDefWidth;
     double estimatedRatio
         = (double)(doc->m_drawingPageContentWidth - nonJustifiableWidth) / ((double)m_castOffJustifiableWidth);
 

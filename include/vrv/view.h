@@ -594,13 +594,6 @@ protected:
         data_HORIZONTALALIGNMENT alignement = HORIZONTALALIGNMENT_left);
     ///@}
 
-    /**
-     * Calculate the ScoreDef width by taking into account its widest key signature.
-     * This is used in justifiation for anticipating the width of initial scoreDefs that are not drawn in the un-casted
-     * system.
-     */
-    void SetScoreDefDrawingWidth(DeviceContext *dc, ScoreDef *scoreDef);
-
 private:
     /**
      * @name Internal methods
