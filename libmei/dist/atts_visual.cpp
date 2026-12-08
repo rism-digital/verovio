@@ -245,7 +245,7 @@ void AttBeamingVis::ResetBeamingVis()
 {
     m_beamColor = "";
     m_beamRend = beamingVis_BEAMREND_NONE;
-    m_beamSlope = 0.0;
+    m_beamSlope = data_MEASUREMENTSIGNED();
 }
 
 bool AttBeamingVis::ReadBeamingVis(pugi::xml_node element, bool removeAttr)
@@ -262,7 +262,7 @@ bool AttBeamingVis::ReadBeamingVis(pugi::xml_node element, bool removeAttr)
         hasAttribute = true;
     }
     if (element.attribute("beam.slope")) {
-        this->SetBeamSlope(StrToDbl(element.attribute("beam.slope").value()));
+        this->SetBeamSlope(StrToMeasurementsigned(element.attribute("beam.slope").value()));
         if (removeAttr) element.remove_attribute("beam.slope");
         hasAttribute = true;
     }
@@ -281,7 +281,7 @@ bool AttBeamingVis::WriteBeamingVis(pugi::xml_node element)
         wroteAttribute = true;
     }
     if (this->HasBeamSlope()) {
-        element.append_attribute("beam.slope") = DblToStr(this->GetBeamSlope()).c_str();
+        element.append_attribute("beam.slope") = MeasurementsignedToStr(this->GetBeamSlope()).c_str();
         wroteAttribute = true;
     }
     return wroteAttribute;
@@ -299,7 +299,7 @@ bool AttBeamingVis::HasBeamRend() const
 
 bool AttBeamingVis::HasBeamSlope() const
 {
-    return (m_beamSlope != 0.0);
+    return (m_beamSlope != data_MEASUREMENTSIGNED());
 }
 
 //----------------------------------------------------------------------------
@@ -2214,6 +2214,7 @@ AttTupletVis::AttTupletVis() : Att()
 void AttTupletVis::ResetTupletVis()
 {
     m_bracketPlace = STAFFREL_basic_NONE;
+    m_bracketSlope = data_MEASUREMENTSIGNED();
     m_bracketVisible = BOOLEAN_NONE;
     m_numFormat = tupletVis_NUMFORMAT_NONE;
 }
@@ -2224,6 +2225,11 @@ bool AttTupletVis::ReadTupletVis(pugi::xml_node element, bool removeAttr)
     if (element.attribute("bracket.place")) {
         this->SetBracketPlace(StrToStaffrelBasic(element.attribute("bracket.place").value()));
         if (removeAttr) element.remove_attribute("bracket.place");
+        hasAttribute = true;
+    }
+    if (element.attribute("bracket.slope")) {
+        this->SetBracketSlope(StrToMeasurementsigned(element.attribute("bracket.slope").value()));
+        if (removeAttr) element.remove_attribute("bracket.slope");
         hasAttribute = true;
     }
     if (element.attribute("bracket.visible")) {
@@ -2246,6 +2252,10 @@ bool AttTupletVis::WriteTupletVis(pugi::xml_node element)
         element.append_attribute("bracket.place") = StaffrelBasicToStr(this->GetBracketPlace()).c_str();
         wroteAttribute = true;
     }
+    if (this->HasBracketSlope()) {
+        element.append_attribute("bracket.slope") = MeasurementsignedToStr(this->GetBracketSlope()).c_str();
+        wroteAttribute = true;
+    }
     if (this->HasBracketVisible()) {
         element.append_attribute("bracket.visible") = BooleanToStr(this->GetBracketVisible()).c_str();
         wroteAttribute = true;
@@ -2260,6 +2270,11 @@ bool AttTupletVis::WriteTupletVis(pugi::xml_node element)
 bool AttTupletVis::HasBracketPlace() const
 {
     return (m_bracketPlace != STAFFREL_basic_NONE);
+}
+
+bool AttTupletVis::HasBracketSlope() const
+{
+    return (m_bracketSlope != data_MEASUREMENTSIGNED());
 }
 
 bool AttTupletVis::HasBracketVisible() const

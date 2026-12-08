@@ -364,7 +364,7 @@ bool AttModule::SetCmn(Object *element, const std::string &attrType, const std::
             return true;
         }
         if (attrType == "slope") {
-            att->SetSlope(att->StrToDbl(attrValue));
+            att->SetSlope(att->StrToMeasurementsigned(attrValue));
             return true;
         }
     }
@@ -665,7 +665,7 @@ void AttModule::GetCmn(const Object *element, ArrayOfStrAttr *attributes)
             attributes->push_back({ "slash", att->BooleanToStr(att->GetSlash()) });
         }
         if (att->HasSlope()) {
-            attributes->push_back({ "slope", att->DblToStr(att->GetSlope()) });
+            attributes->push_back({ "slope", att->MeasurementsignedToStr(att->GetSlope()) });
         }
     }
     if (element->HasAttClass(ATT_BEAMSECONDARY)) {
@@ -1564,6 +1564,22 @@ namespace vrv {
 
 bool AttModule::SetFingering(Object *element, const std::string &attrType, const std::string &attrValue)
 {
+    if (element->HasAttClass(ATT_FINGFINGER)) {
+        AttFingFinger *att = dynamic_cast<AttFingFinger *>(element);
+        assert(att);
+        if (attrType == "finger") {
+            att->SetFinger(att->StrToFingFingerFinger(attrValue));
+            return true;
+        }
+    }
+    if (element->HasAttClass(ATT_FINGHAND)) {
+        AttFingHand *att = dynamic_cast<AttFingHand *>(element);
+        assert(att);
+        if (attrType == "handRole") {
+            att->SetHandRole(att->StrToHandrole(attrValue));
+            return true;
+        }
+    }
     if (element->HasAttClass(ATT_FINGGRPLOG)) {
         AttFingGrpLog *att = dynamic_cast<AttFingGrpLog *>(element);
         assert(att);
@@ -1578,6 +1594,20 @@ bool AttModule::SetFingering(Object *element, const std::string &attrType, const
 
 void AttModule::GetFingering(const Object *element, ArrayOfStrAttr *attributes)
 {
+    if (element->HasAttClass(ATT_FINGFINGER)) {
+        const AttFingFinger *att = dynamic_cast<const AttFingFinger *>(element);
+        assert(att);
+        if (att->HasFinger()) {
+            attributes->push_back({ "finger", att->FingFingerFingerToStr(att->GetFinger()) });
+        }
+    }
+    if (element->HasAttClass(ATT_FINGHAND)) {
+        const AttFingHand *att = dynamic_cast<const AttFingHand *>(element);
+        assert(att);
+        if (att->HasHandRole()) {
+            attributes->push_back({ "handRole", att->HandroleToStr(att->GetHandRole()) });
+        }
+    }
     if (element->HasAttClass(ATT_FINGGRPLOG)) {
         const AttFingGrpLog *att = dynamic_cast<const AttFingGrpLog *>(element);
         assert(att);
@@ -1589,6 +1619,20 @@ void AttModule::GetFingering(const Object *element, ArrayOfStrAttr *attributes)
 
 void AttModule::CopyFingering(const Object *element, Object *target)
 {
+    if (element->HasAttClass(ATT_FINGFINGER)) {
+        const AttFingFinger *att = dynamic_cast<const AttFingFinger *>(element);
+        assert(att);
+        AttFingFinger *attTarget = dynamic_cast<AttFingFinger *>(target);
+        assert(attTarget);
+        attTarget->SetFinger(att->GetFinger());
+    }
+    if (element->HasAttClass(ATT_FINGHAND)) {
+        const AttFingHand *att = dynamic_cast<const AttFingHand *>(element);
+        assert(att);
+        AttFingHand *attTarget = dynamic_cast<AttFingHand *>(target);
+        assert(attTarget);
+        attTarget->SetHandRole(att->GetHandRole());
+    }
     if (element->HasAttClass(ATT_FINGGRPLOG)) {
         const AttFingGrpLog *att = dynamic_cast<const AttFingGrpLog *>(element);
         assert(att);
@@ -3014,7 +3058,7 @@ bool AttModule::SetShared(Object *element, const std::string &attrType, const st
         AttAnnotLog *att = dynamic_cast<AttAnnotLog *>(element);
         assert(att);
         if (attrType == "func") {
-            att->SetFunc(att->StrToStr(attrValue));
+            att->SetFunc(att->StrToAnnotLogFunc(attrValue));
             return true;
         }
     }
@@ -4218,6 +4262,14 @@ bool AttModule::SetShared(Object *element, const std::string &attrType, const st
             return true;
         }
     }
+    if (element->HasAttClass(ATT_STAFFGRPIDENT)) {
+        AttStaffGrpIdent *att = dynamic_cast<AttStaffGrpIdent *>(element);
+        assert(att);
+        if (attrType == "staffgrp") {
+            att->SetStaffgrp(att->StrToInt(attrValue));
+            return true;
+        }
+    }
     if (element->HasAttClass(ATT_STAFFIDENT)) {
         AttStaffIdent *att = dynamic_cast<AttStaffIdent *>(element);
         assert(att);
@@ -4299,6 +4351,10 @@ bool AttModule::SetShared(Object *element, const std::string &attrType, const st
         }
         if (attrType == "stem.sameas") {
             att->SetStemSameas(att->StrToStr(attrValue));
+            return true;
+        }
+        if (attrType == "stem.split") {
+            att->SetStemSplit(att->StrToStemsStemsplit(attrValue));
             return true;
         }
         if (attrType == "stem.visible") {
@@ -4670,7 +4726,7 @@ void AttModule::GetShared(const Object *element, ArrayOfStrAttr *attributes)
         const AttAnnotLog *att = dynamic_cast<const AttAnnotLog *>(element);
         assert(att);
         if (att->HasFunc()) {
-            attributes->push_back({ "func", att->StrToStr(att->GetFunc()) });
+            attributes->push_back({ "func", att->AnnotLogFuncToStr(att->GetFunc()) });
         }
     }
     if (element->HasAttClass(ATT_ARTICULATION)) {
@@ -5682,6 +5738,13 @@ void AttModule::GetShared(const Object *element, ArrayOfStrAttr *attributes)
             attributes->push_back({ "symbol", att->StaffGroupingSymSymbolToStr(att->GetSymbol()) });
         }
     }
+    if (element->HasAttClass(ATT_STAFFGRPIDENT)) {
+        const AttStaffGrpIdent *att = dynamic_cast<const AttStaffGrpIdent *>(element);
+        assert(att);
+        if (att->HasStaffgrp()) {
+            attributes->push_back({ "staffgrp", att->IntToStr(att->GetStaffgrp()) });
+        }
+    }
     if (element->HasAttClass(ATT_STAFFIDENT)) {
         const AttStaffIdent *att = dynamic_cast<const AttStaffIdent *>(element);
         assert(att);
@@ -5750,6 +5813,9 @@ void AttModule::GetShared(const Object *element, ArrayOfStrAttr *attributes)
         }
         if (att->HasStemSameas()) {
             attributes->push_back({ "stem.sameas", att->StrToStr(att->GetStemSameas()) });
+        }
+        if (att->HasStemSplit()) {
+            attributes->push_back({ "stem.split", att->StemsStemsplitToStr(att->GetStemSplit()) });
         }
         if (att->HasStemVisible()) {
             attributes->push_back({ "stem.visible", att->BooleanToStr(att->GetStemVisible()) });
@@ -6910,6 +6976,13 @@ void AttModule::CopyShared(const Object *element, Object *target)
         assert(attTarget);
         attTarget->SetSymbol(att->GetSymbol());
     }
+    if (element->HasAttClass(ATT_STAFFGRPIDENT)) {
+        const AttStaffGrpIdent *att = dynamic_cast<const AttStaffGrpIdent *>(element);
+        assert(att);
+        AttStaffGrpIdent *attTarget = dynamic_cast<AttStaffGrpIdent *>(target);
+        assert(attTarget);
+        attTarget->SetStaffgrp(att->GetStaffgrp());
+    }
     if (element->HasAttClass(ATT_STAFFIDENT)) {
         const AttStaffIdent *att = dynamic_cast<const AttStaffIdent *>(element);
         assert(att);
@@ -6965,6 +7038,7 @@ void AttModule::CopyShared(const Object *element, Object *target)
         attTarget->SetStemMod(att->GetStemMod());
         attTarget->SetStemPos(att->GetStemPos());
         attTarget->SetStemSameas(att->GetStemSameas());
+        attTarget->SetStemSplit(att->GetStemSplit());
         attTarget->SetStemVisible(att->GetStemVisible());
         attTarget->SetStemX(att->GetStemX());
         attTarget->SetStemY(att->GetStemY());
@@ -7231,20 +7305,12 @@ bool AttModule::SetStringtab(Object *element, const std::string &attrType, const
     if (element->HasAttClass(ATT_STRINGTAB)) {
         AttStringtab *att = dynamic_cast<AttStringtab *>(element);
         assert(att);
-        if (attrType == "tab.fing") {
-            att->SetTabFing(att->StrToStr(attrValue));
-            return true;
-        }
         if (attrType == "tab.fret") {
             att->SetTabFret(att->StrToInt(attrValue));
             return true;
         }
         if (attrType == "tab.line") {
             att->SetTabLine(att->StrToInt(attrValue));
-            return true;
-        }
-        if (attrType == "tab.string") {
-            att->SetTabString(att->StrToStr(attrValue));
             return true;
         }
         if (attrType == "tab.course") {
@@ -7257,18 +7323,6 @@ bool AttModule::SetStringtab(Object *element, const std::string &attrType, const
         assert(att);
         if (attrType == "tab.pos") {
             att->SetTabPos(att->StrToInt(attrValue));
-            return true;
-        }
-    }
-    if (element->HasAttClass(ATT_STRINGTABTUNING)) {
-        AttStringtabTuning *att = dynamic_cast<AttStringtabTuning *>(element);
-        assert(att);
-        if (attrType == "tab.strings") {
-            att->SetTabStrings(att->StrToStr(attrValue));
-            return true;
-        }
-        if (attrType == "tab.courses") {
-            att->SetTabCourses(att->StrToStr(attrValue));
             return true;
         }
     }
@@ -7291,17 +7345,11 @@ void AttModule::GetStringtab(const Object *element, ArrayOfStrAttr *attributes)
     if (element->HasAttClass(ATT_STRINGTAB)) {
         const AttStringtab *att = dynamic_cast<const AttStringtab *>(element);
         assert(att);
-        if (att->HasTabFing()) {
-            attributes->push_back({ "tab.fing", att->StrToStr(att->GetTabFing()) });
-        }
         if (att->HasTabFret()) {
             attributes->push_back({ "tab.fret", att->IntToStr(att->GetTabFret()) });
         }
         if (att->HasTabLine()) {
             attributes->push_back({ "tab.line", att->IntToStr(att->GetTabLine()) });
-        }
-        if (att->HasTabString()) {
-            attributes->push_back({ "tab.string", att->StrToStr(att->GetTabString()) });
         }
         if (att->HasTabCourse()) {
             attributes->push_back({ "tab.course", att->IntToStr(att->GetTabCourse()) });
@@ -7312,16 +7360,6 @@ void AttModule::GetStringtab(const Object *element, ArrayOfStrAttr *attributes)
         assert(att);
         if (att->HasTabPos()) {
             attributes->push_back({ "tab.pos", att->IntToStr(att->GetTabPos()) });
-        }
-    }
-    if (element->HasAttClass(ATT_STRINGTABTUNING)) {
-        const AttStringtabTuning *att = dynamic_cast<const AttStringtabTuning *>(element);
-        assert(att);
-        if (att->HasTabStrings()) {
-            attributes->push_back({ "tab.strings", att->StrToStr(att->GetTabStrings()) });
-        }
-        if (att->HasTabCourses()) {
-            attributes->push_back({ "tab.courses", att->StrToStr(att->GetTabCourses()) });
         }
     }
 }
@@ -7341,10 +7379,8 @@ void AttModule::CopyStringtab(const Object *element, Object *target)
         assert(att);
         AttStringtab *attTarget = dynamic_cast<AttStringtab *>(target);
         assert(attTarget);
-        attTarget->SetTabFing(att->GetTabFing());
         attTarget->SetTabFret(att->GetTabFret());
         attTarget->SetTabLine(att->GetTabLine());
-        attTarget->SetTabString(att->GetTabString());
         attTarget->SetTabCourse(att->GetTabCourse());
     }
     if (element->HasAttClass(ATT_STRINGTABPOSITION)) {
@@ -7353,14 +7389,6 @@ void AttModule::CopyStringtab(const Object *element, Object *target)
         AttStringtabPosition *attTarget = dynamic_cast<AttStringtabPosition *>(target);
         assert(attTarget);
         attTarget->SetTabPos(att->GetTabPos());
-    }
-    if (element->HasAttClass(ATT_STRINGTABTUNING)) {
-        const AttStringtabTuning *att = dynamic_cast<const AttStringtabTuning *>(element);
-        assert(att);
-        AttStringtabTuning *attTarget = dynamic_cast<AttStringtabTuning *>(target);
-        assert(attTarget);
-        attTarget->SetTabStrings(att->GetTabStrings());
-        attTarget->SetTabCourses(att->GetTabCourses());
     }
 }
 
@@ -7548,7 +7576,7 @@ bool AttModule::SetVisual(Object *element, const std::string &attrType, const st
             return true;
         }
         if (attrType == "beam.slope") {
-            att->SetBeamSlope(att->StrToDbl(attrValue));
+            att->SetBeamSlope(att->StrToMeasurementsigned(attrValue));
             return true;
         }
     }
@@ -7975,6 +8003,10 @@ bool AttModule::SetVisual(Object *element, const std::string &attrType, const st
             att->SetBracketPlace(att->StrToStaffrelBasic(attrValue));
             return true;
         }
+        if (attrType == "bracket.slope") {
+            att->SetBracketSlope(att->StrToMeasurementsigned(attrValue));
+            return true;
+        }
         if (attrType == "bracket.visible") {
             att->SetBracketVisible(att->StrToBoolean(attrValue));
             return true;
@@ -8039,7 +8071,7 @@ void AttModule::GetVisual(const Object *element, ArrayOfStrAttr *attributes)
             attributes->push_back({ "beam.rend", att->BeamingVisBeamrendToStr(att->GetBeamRend()) });
         }
         if (att->HasBeamSlope()) {
-            attributes->push_back({ "beam.slope", att->DblToStr(att->GetBeamSlope()) });
+            attributes->push_back({ "beam.slope", att->MeasurementsignedToStr(att->GetBeamSlope()) });
         }
     }
     if (element->HasAttClass(ATT_BEATRPTVIS)) {
@@ -8394,6 +8426,9 @@ void AttModule::GetVisual(const Object *element, ArrayOfStrAttr *attributes)
         if (att->HasBracketPlace()) {
             attributes->push_back({ "bracket.place", att->StaffrelBasicToStr(att->GetBracketPlace()) });
         }
+        if (att->HasBracketSlope()) {
+            attributes->push_back({ "bracket.slope", att->MeasurementsignedToStr(att->GetBracketSlope()) });
+        }
         if (att->HasBracketVisible()) {
             attributes->push_back({ "bracket.visible", att->BooleanToStr(att->GetBracketVisible()) });
         }
@@ -8721,6 +8756,7 @@ void AttModule::CopyVisual(const Object *element, Object *target)
         AttTupletVis *attTarget = dynamic_cast<AttTupletVis *>(target);
         assert(attTarget);
         attTarget->SetBracketPlace(att->GetBracketPlace());
+        attTarget->SetBracketSlope(att->GetBracketSlope());
         attTarget->SetBracketVisible(att->GetBracketVisible());
         attTarget->SetNumFormat(att->GetNumFormat());
     }

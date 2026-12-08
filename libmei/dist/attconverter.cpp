@@ -718,8 +718,9 @@ std::string AttConverterBase::ClefshapeToStr(data_CLEFSHAPE data) const
     switch (data) {
         case CLEFSHAPE_G: value = "G"; break;
         case CLEFSHAPE_GG: value = "GG"; break;
-        case CLEFSHAPE_F: value = "F"; break;
         case CLEFSHAPE_C: value = "C"; break;
+        case CLEFSHAPE_F: value = "F"; break;
+        case CLEFSHAPE_gamma: value = "gamma"; break;
         case CLEFSHAPE_perc: value = "perc"; break;
         case CLEFSHAPE_TAB: value = "TAB"; break;
         default:
@@ -734,8 +735,9 @@ data_CLEFSHAPE AttConverterBase::StrToClefshape(const std::string &value, bool l
 {
     if (value == "G") return CLEFSHAPE_G;
     if (value == "GG") return CLEFSHAPE_GG;
-    if (value == "F") return CLEFSHAPE_F;
     if (value == "C") return CLEFSHAPE_C;
+    if (value == "F") return CLEFSHAPE_F;
+    if (value == "gamma") return CLEFSHAPE_gamma;
     if (value == "perc") return CLEFSHAPE_perc;
     if (value == "TAB") return CLEFSHAPE_TAB;
     if (logWarning && !value.empty())
@@ -1739,6 +1741,29 @@ data_GRACE AttConverterBase::StrToGrace(const std::string &value, bool logWarnin
     return GRACE_NONE;
 }
 
+std::string AttConverterBase::HandroleToStr(data_HANDROLE data) const
+{
+    std::string value;
+    switch (data) {
+        case HANDROLE_sounding: value = "sounding"; break;
+        case HANDROLE_stopping: value = "stopping"; break;
+        default:
+            LogWarning("Unknown value '{}' for data.HANDROLE", data);
+            value = "";
+            break;
+    }
+    return value;
+}
+
+data_HANDROLE AttConverterBase::StrToHandrole(const std::string &value, bool logWarning) const
+{
+    if (value == "sounding") return HANDROLE_sounding;
+    if (value == "stopping") return HANDROLE_stopping;
+    if (logWarning && !value.empty())
+        LogWarning("Unsupported value '{}' for data.HANDROLE", value);
+    return HANDROLE_NONE;
+}
+
 std::string AttConverterBase::HarppedalpositionToStr(data_HARPPEDALPOSITION data) const
 {
     std::string value;
@@ -1929,6 +1954,7 @@ std::string AttConverterBase::LinestartendsymbolToStr(data_LINESTARTENDSYMBOL da
         case LINESTARTENDSYMBOL_angleup: value = "angleup"; break;
         case LINESTARTENDSYMBOL_angleright: value = "angleright"; break;
         case LINESTARTENDSYMBOL_angleleft: value = "angleleft"; break;
+        case LINESTARTENDSYMBOL_angleboth: value = "angleboth"; break;
         case LINESTARTENDSYMBOL_arrow: value = "arrow"; break;
         case LINESTARTENDSYMBOL_arrowopen: value = "arrowopen"; break;
         case LINESTARTENDSYMBOL_arrowwhite: value = "arrowwhite"; break;
@@ -1959,6 +1985,7 @@ data_LINESTARTENDSYMBOL AttConverterBase::StrToLinestartendsymbol(const std::str
     if (value == "angleup") return LINESTARTENDSYMBOL_angleup;
     if (value == "angleright") return LINESTARTENDSYMBOL_angleright;
     if (value == "angleleft") return LINESTARTENDSYMBOL_angleleft;
+    if (value == "angleboth") return LINESTARTENDSYMBOL_angleboth;
     if (value == "arrow") return LINESTARTENDSYMBOL_arrow;
     if (value == "arrowopen") return LINESTARTENDSYMBOL_arrowopen;
     if (value == "arrowwhite") return LINESTARTENDSYMBOL_arrowwhite;
@@ -4527,6 +4554,37 @@ fermataVis_SHAPE AttConverterBase::StrToFermataVisShape(const std::string &value
     return fermataVis_SHAPE_NONE;
 }
 
+std::string AttConverterBase::FingFingerFingerToStr(fingFinger_FINGER data) const
+{
+    std::string value;
+    switch (data) {
+        case fingFinger_FINGER_t: value = "t"; break;
+        case fingFinger_FINGER_i: value = "i"; break;
+        case fingFinger_FINGER_m: value = "m"; break;
+        case fingFinger_FINGER_r: value = "r"; break;
+        case fingFinger_FINGER_l: value = "l"; break;
+        case fingFinger_FINGER_none: value = "none"; break;
+        default:
+            LogWarning("Unknown value '{}' for att.fing.finger@finger", data);
+            value = "";
+            break;
+    }
+    return value;
+}
+
+fingFinger_FINGER AttConverterBase::StrToFingFingerFinger(const std::string &value, bool logWarning) const
+{
+    if (value == "t") return fingFinger_FINGER_t;
+    if (value == "i") return fingFinger_FINGER_i;
+    if (value == "m") return fingFinger_FINGER_m;
+    if (value == "r") return fingFinger_FINGER_r;
+    if (value == "l") return fingFinger_FINGER_l;
+    if (value == "none") return fingFinger_FINGER_none;
+    if (logWarning && !value.empty())
+        LogWarning("Unsupported value '{}' for att.fing.finger@finger", value);
+    return fingFinger_FINGER_NONE;
+}
+
 std::string AttConverterBase::FingGrpLogFormToStr(fingGrpLog_FORM data) const
 {
     std::string value;
@@ -5416,6 +5474,29 @@ staffGroupingSym_SYMBOL AttConverterBase::StrToStaffGroupingSymSymbol(const std:
     if (logWarning && !value.empty())
         LogWarning("Unsupported value '{}' for att.staffGroupingSym@symbol", value);
     return staffGroupingSym_SYMBOL_NONE;
+}
+
+std::string AttConverterBase::StemsStemsplitToStr(stems_STEMSPLIT data) const
+{
+    std::string value;
+    switch (data) {
+        case stems_STEMSPLIT_left: value = "left"; break;
+        case stems_STEMSPLIT_right: value = "right"; break;
+        default:
+            LogWarning("Unknown value '{}' for att.stems@stem.split", data);
+            value = "";
+            break;
+    }
+    return value;
+}
+
+stems_STEMSPLIT AttConverterBase::StrToStemsStemsplit(const std::string &value, bool logWarning) const
+{
+    if (value == "left") return stems_STEMSPLIT_left;
+    if (value == "right") return stems_STEMSPLIT_right;
+    if (logWarning && !value.empty())
+        LogWarning("Unsupported value '{}' for att.stems@stem.split", value);
+    return stems_STEMSPLIT_NONE;
 }
 
 std::string AttConverterBase::SylLogConToStr(sylLog_CON data) const
