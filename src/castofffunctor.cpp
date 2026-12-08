@@ -203,7 +203,7 @@ FunctorCode CastOffSystemsFunctor::VisitScoreDef(ScoreDef *scoreDef)
     // the initial one - for this to be corrected, we would need two parameters, one for the current initial
     // scoreDef and one for the current that will be the initial one at the next system
     // Also, the abbr label (width) changes would not be taken into account
-    m_currentScoreDefWidth = scoreDef->GetDrawingWidth() + m_contentSystem->GetDrawingAbbrLabelsWidth();
+    m_currentScoreDefWidth = scoreDef->CalcDrawingWidth(m_doc) + m_contentSystem->GetDrawingAbbrLabelsWidth();
 
     return FUNCTOR_SIBLINGS;
 }
@@ -218,9 +218,9 @@ FunctorCode CastOffSystemsFunctor::VisitSystem(System *system)
     m_currentSystem = targetSystem;
 
     m_shift = -system->GetDrawingLabelsWidth();
-    // The initial scoreDef's width is measured on the page being cast off (the target page's is never drawn)
+    // The initial scoreDef is the one of the page being cast off (the target page has none yet)
     const Page *contentPage = vrv_cast<const Page *>(system->GetFirstAncestor(PAGE));
-    const int scoreDefWidth = (contentPage) ? contentPage->m_drawingScoreDef.GetDrawingWidth() : 0;
+    const int scoreDefWidth = (contentPage) ? contentPage->m_drawingScoreDef.CalcDrawingWidth(m_doc) : 0;
     m_currentScoreDefWidth = scoreDefWidth + system->GetDrawingAbbrLabelsWidth();
     // The first system has the labels (counted in its widths) and not their abbreviations
     targetSystem->m_castOffScoreDefWidth = scoreDefWidth;

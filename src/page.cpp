@@ -504,9 +504,6 @@ void Page::LayOutHorizontallyWithCache(bool restore)
     CacheHorizontalLayoutFunctor cacheHorizontalLayout(doc);
     cacheHorizontalLayout.SetRestore(restore);
     this->Process(cacheHorizontalLayout);
-
-    // The page is not drawn: set the width of its initial scoreDef as drawing it does, for the cast off
-    if (restore) m_drawingScoreDef.SetDrawingWidthFromDoc(doc);
 }
 
 void Page::LayOutVertically()

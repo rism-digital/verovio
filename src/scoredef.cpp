@@ -249,7 +249,6 @@ void ScoreDef::Reset()
     this->ResetTuning();
 
     m_drawLabels = false;
-    m_drawingWidth = 0;
     m_drawingLabelsWidth = 0;
     m_setAsDrawing = false;
 
@@ -584,12 +583,7 @@ void ScoreDef::SetRedrawFlags(int redrawFlags)
     this->Process(setStaffDefRedrawFlags);
 }
 
-void ScoreDef::SetDrawingWidth(int drawingWidth)
-{
-    m_drawingWidth = drawingWidth;
-}
-
-void ScoreDef::SetDrawingWidthFromDoc(const Doc *doc)
+int ScoreDef::CalcDrawingWidth(const Doc *doc) const
 {
     assert(doc);
 
@@ -597,18 +591,18 @@ void ScoreDef::SetDrawingWidthFromDoc(const Doc *doc)
 
     // key signature of the scoreDef itself
     if (this->HasKeySigInfo()) {
-        KeySig *keySig = this->GetKeySig();
+        const KeySig *keySig = this->GetKeySig();
         assert(keySig);
         numAlteration = (keySig->GetAccidCount() > numAlteration) ? keySig->GetAccidCount() : numAlteration;
     }
 
     // longest key signature of the staffDefs
-    const ListOfObjects &childList = this->GetList(); // make sure it's initialized
-    for (Object *child : childList) {
-        StaffDef *staffDef = vrv_cast<StaffDef *>(child);
+    const ListOfConstObjects &childList = this->GetList(); // make sure it's initialized
+    for (const Object *child : childList) {
+        const StaffDef *staffDef = vrv_cast<const StaffDef *>(child);
         assert(staffDef);
         if (!staffDef->HasKeySigInfo()) continue;
-        KeySig *keySig = staffDef->GetKeySig();
+        const KeySig *keySig = staffDef->GetKeySig();
         assert(keySig);
         numAlteration = (keySig->GetAccidCount() > numAlteration) ? keySig->GetAccidCount() : numAlteration;
     }
@@ -623,7 +617,7 @@ void ScoreDef::SetDrawingWidthFromDoc(const Doc *doc)
             + (doc->GetLeftMargin(KEYSIG) + doc->GetRightMargin(KEYSIG)) * unit;
     }
 
-    this->SetDrawingWidth(width);
+    return width;
 }
 
 void ScoreDef::SetDrawingLabelsWidth(int width)

@@ -74,9 +74,6 @@ void View::DrawCurrentPage(DeviceContext *dc, bool background)
     const bool dcHasResources = dc->HasResources();
     if (!dcHasResources) dc->SetResources(&m_doc->GetResources());
 
-    // Keep the width of the initial scoreDef
-    m_currentPage->m_drawingScoreDef.SetDrawingWidthFromDoc(m_doc);
-
     // Set the current score def to the page one
     // The page one has previously been set by the ScoreDefSetCurrentFunctor
     m_drawingScoreDef = m_currentPage->m_drawingScoreDef;
@@ -1730,8 +1727,6 @@ void View::DrawSystemChildren(DeviceContext *dc, Object *parent, System *system)
             }
 
             dc->EndGraphic(scoreDef, this);
-
-            scoreDef->SetDrawingWidthFromDoc(m_doc);
         }
         else if (current->IsSystemElement()) {
             // cast to SystemElement check in DrawSystemEditorial element
