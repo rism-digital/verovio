@@ -3669,7 +3669,7 @@ std::string MEIOutput::DocTypeToStr(DocType type)
 
 MEIOutputExtended::MEIOutputExtended(Doc *doc) : MEIOutput(doc) {}
 
-jsonxx::Object MEIOutputExtended::ExportScoreDef()
+nlohmann::json MEIOutputExtended::ExportScoreDef()
 {
     try {
         pugi::xml_document meiDoc;
@@ -3683,11 +3683,11 @@ jsonxx::Object MEIOutputExtended::ExportScoreDef()
     }
     catch (char *str) {
         LogError("{}", str);
-        return jsonxx::Object();
+        return nlohmann::json::object();
     }
 }
 
-jsonxx::Object MEIOutputExtended::ExportStaffGrp(ScoreDef *scoreDef)
+nlohmann::json MEIOutputExtended::ExportStaffGrp(ScoreDef *scoreDef)
 {
     try {
         pugi::xml_document meiDoc;
@@ -3701,11 +3701,11 @@ jsonxx::Object MEIOutputExtended::ExportStaffGrp(ScoreDef *scoreDef)
     }
     catch (char *str) {
         LogError("{}", str);
-        return jsonxx::Object();
+        return nlohmann::json::object();
     }
 }
 
-jsonxx::Object MEIOutputExtended::ExportStaffDef(ScoreDef *scoreDef, int staffN)
+nlohmann::json MEIOutputExtended::ExportStaffDef(ScoreDef *scoreDef, int staffN)
 {
     try {
         pugi::xml_document meiDoc;
@@ -3721,11 +3721,11 @@ jsonxx::Object MEIOutputExtended::ExportStaffDef(ScoreDef *scoreDef, int staffN)
     }
     catch (char *str) {
         LogError("{}", str);
-        return jsonxx::Object();
+        return nlohmann::json::object();
     }
 }
 
-jsonxx::Object MEIOutputExtended::ExportMeterSig(ScoreDef *scoreDef)
+nlohmann::json MEIOutputExtended::ExportMeterSig(ScoreDef *scoreDef)
 {
     try {
         pugi::xml_document meiDoc;
@@ -3747,11 +3747,11 @@ jsonxx::Object MEIOutputExtended::ExportMeterSig(ScoreDef *scoreDef)
     }
     catch (char *str) {
         LogError("{}", str);
-        return jsonxx::Object();
+        return nlohmann::json::object();
     }
 }
 
-jsonxx::Object MEIOutputExtended::ExportKeySig(ScoreDef *scoreDef)
+nlohmann::json MEIOutputExtended::ExportKeySig(ScoreDef *scoreDef)
 {
     try {
         pugi::xml_document meiDoc;
@@ -3776,52 +3776,52 @@ jsonxx::Object MEIOutputExtended::ExportKeySig(ScoreDef *scoreDef)
     }
     catch (char *str) {
         LogError("{}", str);
-        return jsonxx::Object();
+        return nlohmann::json::object();
     }
 }
 
-jsonxx::Object MEIOutputExtended::ToJson(const pugi::xml_document &doc)
+nlohmann::json MEIOutputExtended::ToJson(const pugi::xml_document &doc)
 {
-    std::function<jsonxx::Object(pugi::xml_node)> nodeToJson = [&](pugi::xml_node node) -> jsonxx::Object {
-        jsonxx::Object jsonNode;
+    std::function<nlohmann::json(pugi::xml_node)> nodeToJson = [&](pugi::xml_node node) -> nlohmann::json {
+        nlohmann::json jsonNode = nlohmann::json::object();
 
         // Id is mandatory - including for text nodes
-        jsonNode << "id" << (node.attribute("xml:id") ? node.attribute("xml:id").value() : Object().GetID());
+        jsonNode["id"] = (node.attribute("xml:id") ? node.attribute("xml:id").value() : Object().GetID());
 
         if (node.type() == pugi::node_pcdata) {
-            jsonNode << "text" << node.value();
-            jsonNode << "isLeaf" << true;
-            jsonNode << "element" << "text";
+            jsonNode["text"] = node.value();
+            jsonNode["isLeaf"] = true;
+            jsonNode["element"] = "text";
         }
         else {
-            jsonNode << "element" << std::string(node.name());
+            jsonNode["element"] = std::string(node.name());
 
             // Attributes
-            jsonxx::Object attributes;
+            nlohmann::json attributes = nlohmann::json::object();
             for (auto attr : node.attributes()) {
                 // Skip xml:id and id as they are captured separately
                 if (std::string(attr.name()) != "xml:id") {
-                    attributes << attr.name() << attr.value();
+                    attributes[attr.name()] = attr.value();
                 }
             }
             if (!attributes.empty()) {
-                jsonNode << "attributes" << attributes;
+                jsonNode["attributes"] = attributes;
             }
         }
 
         // Children elements
-        jsonxx::Array childrenArray;
+        nlohmann::json childrenArray = nlohmann::json::array();
         for (pugi::xml_node child : node.children()) {
             if (child.type() == pugi::node_element || child.type() == pugi::node_pcdata) {
-                childrenArray << nodeToJson(child);
+                childrenArray.push_back(nodeToJson(child));
             }
         }
 
         if (!childrenArray.empty()) {
-            jsonNode << "children" << childrenArray;
+            jsonNode["children"] = childrenArray;
         }
         else {
-            jsonNode << "isLeaf" << true;
+            jsonNode["isLeaf"] = true;
         }
 
         return jsonNode;
@@ -3837,7 +3837,7 @@ jsonxx::Object MEIOutputExtended::ToJson(const pugi::xml_document &doc)
     }
 
     if (!rootNode) {
-        return jsonxx::Object(); // empty
+        return nlohmann::json::object(); // empty
     }
 
     return nodeToJson(rootNode);
@@ -9541,7 +9541,7 @@ MEIInputExtended::MEIInputExtended(Doc *doc) : MEIInput(doc)
     m_meiversion = meiVersion_MEIVERSION_6_0_dev;
 }
 
-void MEIInputExtended::ImportScoreDef(const jsonxx::Object &scoreDef)
+void MEIInputExtended::ImportScoreDef(const nlohmann::json &scoreDef)
 {
     try {
         pugi::xml_document meiDoc = this->FromJson(scoreDef);
@@ -9561,7 +9561,7 @@ void MEIInputExtended::ImportScoreDef(const jsonxx::Object &scoreDef)
     }
 }
 
-void MEIInputExtended::ImportStaffGrp(const jsonxx::Object &staffGrp, ScoreDef *scoreDef)
+void MEIInputExtended::ImportStaffGrp(const nlohmann::json &staffGrp, ScoreDef *scoreDef)
 {
     assert(scoreDef);
 
@@ -9585,7 +9585,7 @@ void MEIInputExtended::ImportStaffGrp(const jsonxx::Object &staffGrp, ScoreDef *
     }
 }
 
-void MEIInputExtended::ImportStaffDef(const jsonxx::Object &staffDef, ScoreDef *scoreDef, int staffN)
+void MEIInputExtended::ImportStaffDef(const nlohmann::json &staffDef, ScoreDef *scoreDef, int staffN)
 {
     assert(scoreDef);
 
@@ -9609,7 +9609,7 @@ void MEIInputExtended::ImportStaffDef(const jsonxx::Object &staffDef, ScoreDef *
     }
 }
 
-void MEIInputExtended::ImportMeterSigOrGrpIntoLayer(Layer *layer, const jsonxx::Object &meterSig)
+void MEIInputExtended::ImportMeterSigOrGrpIntoLayer(Layer *layer, const nlohmann::json &meterSig)
 {
     assert(layer);
     layer->ClearChildren();
@@ -9630,7 +9630,7 @@ void MEIInputExtended::ImportMeterSigOrGrpIntoLayer(Layer *layer, const jsonxx::
     }
 }
 
-void MEIInputExtended::ImportKeySigIntoLayer(Layer *layer, const jsonxx::Object &keySig)
+void MEIInputExtended::ImportKeySigIntoLayer(Layer *layer, const nlohmann::json &keySig)
 {
     assert(layer);
     layer->ClearChildren();
@@ -9644,19 +9644,20 @@ void MEIInputExtended::ImportKeySigIntoLayer(Layer *layer, const jsonxx::Object 
     }
 }
 
-pugi::xml_document MEIInputExtended::FromJson(const jsonxx::Object &json)
+pugi::xml_document MEIInputExtended::FromJson(const nlohmann::json &json)
 {
     pugi::xml_document doc;
 
-    std::function<void(const jsonxx::Object &, pugi::xml_node &)> jsonToNode
-        = [&](const jsonxx::Object &jsonNode, pugi::xml_node &parent) {
-              std::string elementName = jsonNode.get<jsonxx::String>("element");
+    std::function<void(const nlohmann::json &, pugi::xml_node &)> jsonToNode
+        = [&](const nlohmann::json &jsonNode, pugi::xml_node &parent) {
+              std::string elementName = jsonNode.at("element").get<std::string>();
 
               // Special case for text nodes
               if (elementName == "text") {
                   pugi::xml_node textNode = parent.append_child(pugi::node_pcdata);
-                  if (jsonNode.has<jsonxx::String>("text") && !jsonNode.get<jsonxx::String>("text").empty()) {
-                      textNode.set_value(jsonNode.get<jsonxx::String>("text").c_str());
+                  if ((jsonNode.contains("text") && jsonNode.at("text").is_string())
+                      && !jsonNode.at("text").get<std::string>().empty()) {
+                      textNode.set_value(jsonNode.at("text").get<std::string>().c_str());
                   }
                   return;
               }
@@ -9665,27 +9666,25 @@ pugi::xml_document MEIInputExtended::FromJson(const jsonxx::Object &json)
               pugi::xml_node xmlNode = parent.append_child(elementName.c_str());
 
               // Convert xml:id from top-level "id"
-              if (jsonNode.has<jsonxx::String>("id")) {
-                  xmlNode.append_attribute("xml:id") = jsonNode.get<jsonxx::String>("id").c_str();
+              if (jsonNode.contains("id") && jsonNode.at("id").is_string()) {
+                  xmlNode.append_attribute("xml:id") = jsonNode.at("id").get<std::string>().c_str();
               }
 
               // Convert attributes
-              if (jsonNode.has<jsonxx::Object>("attributes")) {
-                  jsonxx::Object attrs = jsonNode.get<jsonxx::Object>("attributes");
+              if (jsonNode.contains("attributes") && jsonNode.at("attributes").is_object()) {
+                  const nlohmann::json &attrs = jsonNode.at("attributes");
 
-                  for (auto it = attrs.kv_map().begin(); it != attrs.kv_map().end(); ++it) {
-                      if (it->second->is<jsonxx::String>() && !it->second->get<jsonxx::String>().empty()) {
-                          xmlNode.append_attribute(it->first.c_str()) = it->second->get<jsonxx::String>();
-                      }
+                  for (nlohmann::json::const_iterator it = attrs.begin(); it != attrs.end(); ++it) {
+                      if (!it->is_string()) continue;
+                      const std::string &value = it->get_ref<const std::string &>();
+                      if (!value.empty()) xmlNode.append_attribute(it.key().c_str()) = value;
                   }
               }
 
               // Convert children
-              if (jsonNode.has<jsonxx::Array>("children")) {
-                  jsonxx::Array children = jsonNode.get<jsonxx::Array>("children");
-
-                  for (int i = 0; i < (int)children.size(); ++i) {
-                      jsonToNode(children.get<jsonxx::Object>(i), xmlNode);
+              if (jsonNode.contains("children") && jsonNode.at("children").is_array()) {
+                  for (const nlohmann::json &child : jsonNode.at("children")) {
+                      jsonToNode(child, xmlNode);
                   }
               }
           };

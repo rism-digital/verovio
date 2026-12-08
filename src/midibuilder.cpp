@@ -40,7 +40,7 @@
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 namespace vrv {
 
@@ -544,18 +544,18 @@ std::string MIDIBuilder::ToJson() const
     };
     std::vector<TempoEvent> tempos;
     std::vector<TimeSignatureEvent> timeSignatures;
-    jsonxx::Array keySignatures;
-    jsonxx::Array meta;
+    nlohmann::json keySignatures = nlohmann::json::array();
+    nlohmann::json meta = nlohmann::json::array();
     std::string name;
 
     const auto metaEvent = [](const Event &event) {
         static const std::map<MetaType, std::string> types
             = { { MetaType::Text, "text" }, { MetaType::TrackName, "trackName" }, { MetaType::Lyrics, "lyrics" },
                   { MetaType::Marker, "marker" }, { MetaType::CuePoint, "cuePoint" } };
-        jsonxx::Object object;
-        object << "text" << event.text;
-        object << "ticks" << event.tick;
-        object << "type" << types.at(event.metaType);
+        nlohmann::json object = nlohmann::json::object();
+        object["text"] = event.text;
+        object["ticks"] = event.tick;
+        object["type"] = types.at(event.metaType);
         return object;
     };
 
@@ -568,17 +568,17 @@ std::string MIDIBuilder::ToJson() const
                 timeSignatures.push_back({ event->tick, event->data1, event->data2, 0.0 });
             }
             else if (event->type == EventType::KeySignature) {
-                jsonxx::Object keySignature;
+                nlohmann::json keySignature = nlohmann::json::object();
                 if ((event->data1 >= -7) && (event->data1 <= 7)) {
-                    keySignature << "key" << keyNames.at(event->data2).at(event->data1 + 7);
+                    keySignature["key"] = keyNames.at(event->data2).at(event->data1 + 7);
                 }
-                keySignature << "scale" << ((event->data2 == 0) ? "major" : "minor");
-                keySignature << "ticks" << event->tick;
-                keySignatures << keySignature;
+                keySignature["scale"] = ((event->data2 == 0) ? "major" : "minor");
+                keySignature["ticks"] = event->tick;
+                keySignatures.push_back(std::move(keySignature));
             }
             else if ((event->type == EventType::Meta)
                 && ((event->metaType == MetaType::Lyrics) || (event->metaType == MetaType::Marker))) {
-                meta << metaEvent(*event);
+                meta.push_back(metaEvent(*event));
             }
         }
     }
@@ -589,7 +589,7 @@ std::string MIDIBuilder::ToJson() const
                 name = event->text;
             }
             else if ((event->metaType == MetaType::Text) || (event->metaType == MetaType::CuePoint)) {
-                meta << metaEvent(*event);
+                meta.push_back(metaEvent(*event));
             }
         }
     }
@@ -620,33 +620,31 @@ std::string MIDIBuilder::ToJson() const
         return tempo->time + 60.0 / tempo->bpm * (ticks - tempo->ticks) / tpq;
     };
 
-    jsonxx::Object header;
-    header << "keySignatures" << keySignatures;
-    header << "meta" << meta;
-    header << "name" << name;
-    header << "ppq" << tpq;
-    jsonxx::Array tempoArray;
+    nlohmann::json header = nlohmann::json::object();
+    header["keySignatures"] = std::move(keySignatures);
+    header["meta"] = std::move(meta);
+    header["name"] = name;
+    header["ppq"] = tpq;
+    nlohmann::json tempoArray = nlohmann::json::array();
     for (const TempoEvent &tempo : tempos) {
-        jsonxx::Object tempoEvent;
-        tempoEvent << "bpm" << tempo.bpm;
-        tempoEvent << "ticks" << tempo.ticks;
-        tempoArray << tempoEvent;
+        nlohmann::json tempoEvent = nlohmann::json::object();
+        tempoEvent["bpm"] = tempo.bpm;
+        tempoEvent["ticks"] = tempo.ticks;
+        tempoArray.push_back(std::move(tempoEvent));
     }
-    header << "tempos" << tempoArray;
-    jsonxx::Array timeSignatureArray;
+    header["tempos"] = std::move(tempoArray);
+    nlohmann::json timeSignatureArray = nlohmann::json::array();
     for (const TimeSignatureEvent &timeSignature : timeSignatures) {
-        jsonxx::Array value;
-        value << timeSignature.numerator << timeSignature.denominator;
-        jsonxx::Object timeSignatureEvent;
-        timeSignatureEvent << "measures" << timeSignature.measures;
-        timeSignatureEvent << "ticks" << timeSignature.ticks;
-        timeSignatureEvent << "timeSignature" << value;
-        timeSignatureArray << timeSignatureEvent;
+        nlohmann::json timeSignatureEvent = nlohmann::json::object();
+        timeSignatureEvent["measures"] = timeSignature.measures;
+        timeSignatureEvent["ticks"] = timeSignature.ticks;
+        timeSignatureEvent["timeSignature"] = { timeSignature.numerator, timeSignature.denominator };
+        timeSignatureArray.push_back(std::move(timeSignatureEvent));
     }
-    header << "timeSignatures" << timeSignatureArray;
+    header["timeSignatures"] = std::move(timeSignatureArray);
 
     // Tracks
-    jsonxx::Array tracks;
+    nlohmann::json tracks = nlohmann::json::array();
     for (int i = 0; i < (int)jsonTracks.size(); ++i) {
         const JsonTrack &jsonTrack = jsonTracks.at(i);
         std::string trackName;
@@ -657,7 +655,7 @@ std::string MIDIBuilder::ToJson() const
         std::vector<const Event *> noteOns;
         // Note-off events by key, in their order
         std::map<int, std::list<const Event *>> noteOffs;
-        std::map<int, jsonxx::Array> controlChanges;
+        std::map<int, nlohmann::json> controlChanges;
         for (const Event *event : jsonTrack.events) {
             switch (event->type) {
                 case EventType::NoteOn: noteOns.push_back(event); break;
@@ -665,12 +663,12 @@ std::string MIDIBuilder::ToJson() const
                 case EventType::Controller: {
                     // Controller 127 is left out as in \@tonejs/midi
                     if (event->data1 >= 127) break;
-                    jsonxx::Object controlChange;
-                    controlChange << "number" << event->data1;
-                    controlChange << "ticks" << event->tick;
-                    controlChange << "time" << ticksToSeconds(event->tick);
-                    controlChange << "value" << event->data2 / 127.0;
-                    controlChanges[event->data1] << controlChange;
+                    nlohmann::json controlChange = nlohmann::json::object();
+                    controlChange["number"] = event->data1;
+                    controlChange["ticks"] = event->tick;
+                    controlChange["time"] = ticksToSeconds(event->tick);
+                    controlChange["value"] = event->data2 / 127.0;
+                    controlChanges[event->data1].push_back(std::move(controlChange));
                     break;
                 }
                 case EventType::ProgramChange:
@@ -688,7 +686,7 @@ std::string MIDIBuilder::ToJson() const
         }
 
         // Pair each note-on with the first following note-off of the same key
-        jsonxx::Array notes;
+        nlohmann::json notes = nlohmann::json::array();
         double endTime = 0.0;
         for (const Event *noteOn : noteOns) {
             channel = noteOn->channel;
@@ -704,51 +702,50 @@ std::string MIDIBuilder::ToJson() const
             const double duration = ticksToSeconds(ticks + durationTicks) - time;
             endTime = std::max(endTime, time + duration);
 
-            jsonxx::Object note;
-            note << "duration" << duration;
-            note << "durationTicks" << durationTicks;
-            if (!noteOn->text.empty()) note << "id" << noteOn->text;
-            note << "midi" << noteOn->data1;
-            note << "name"
-                 << (std::string(pitchClasses.at(noteOn->data1 % 12)) + std::to_string(noteOn->data1 / 12 - 1));
-            note << "ticks" << ticks;
-            note << "time" << time;
-            note << "velocity" << noteOn->data2 / 127.0;
-            notes << note;
+            nlohmann::json note = nlohmann::json::object();
+            note["duration"] = duration;
+            note["durationTicks"] = durationTicks;
+            if (!noteOn->text.empty()) note["id"] = noteOn->text;
+            note["midi"] = noteOn->data1;
+            note["name"] = (std::string(pitchClasses.at(noteOn->data1 % 12)) + std::to_string(noteOn->data1 / 12 - 1));
+            note["ticks"] = ticks;
+            note["time"] = time;
+            note["velocity"] = noteOn->data2 / 127.0;
+            notes.push_back(std::move(note));
         }
         // The first track is left out when it has no notes (it holds the tempo events)
         if ((i == 0) && (endTime == 0.0)) continue;
 
-        jsonxx::Object controlChangeObject;
-        for (const std::pair<const int, jsonxx::Array> &controlChange : controlChanges) {
-            controlChangeObject << std::to_string(controlChange.first) << controlChange.second;
+        nlohmann::json controlChangeObject = nlohmann::json::object();
+        for (std::pair<const int, nlohmann::json> &controlChange : controlChanges) {
+            controlChangeObject[std::to_string(controlChange.first)] = std::move(controlChange.second);
         }
-        jsonxx::Object instrument;
+        nlohmann::json instrument = nlohmann::json::object();
         if (channel == percussionChannel) {
-            instrument << "family" << "drums";
-            if (drumKits.count(program)) instrument << "name" << drumKits.at(program);
+            instrument["family"] = "drums";
+            if (drumKits.count(program)) instrument["name"] = drumKits.at(program);
         }
         else {
-            instrument << "family" << instrumentFamilies.at(program / 8);
-            instrument << "name" << instrumentNames.at(program);
+            instrument["family"] = instrumentFamilies.at(program / 8);
+            instrument["name"] = instrumentNames.at(program);
         }
-        instrument << "number" << program;
+        instrument["number"] = program;
 
-        jsonxx::Object trackObject;
-        trackObject << "channel" << channel;
-        trackObject << "controlChanges" << controlChangeObject;
-        if (jsonTrack.isFirst) trackObject << "endOfTrackTicks" << jsonTrack.endOfTrackTicks;
-        trackObject << "instrument" << instrument;
-        trackObject << "name" << trackName;
-        trackObject << "notes" << notes;
-        trackObject << "pitchBends" << jsonxx::Array();
-        tracks << trackObject;
+        nlohmann::json trackObject = nlohmann::json::object();
+        trackObject["channel"] = channel;
+        trackObject["controlChanges"] = std::move(controlChangeObject);
+        if (jsonTrack.isFirst) trackObject["endOfTrackTicks"] = jsonTrack.endOfTrackTicks;
+        trackObject["instrument"] = std::move(instrument);
+        trackObject["name"] = trackName;
+        trackObject["notes"] = std::move(notes);
+        trackObject["pitchBends"] = nlohmann::json::array();
+        tracks.push_back(std::move(trackObject));
     }
 
-    jsonxx::Object midi;
-    midi << "header" << header;
-    midi << "tracks" << tracks;
-    return midi.json();
+    nlohmann::json midi = nlohmann::json::object();
+    midi["header"] = std::move(header);
+    midi["tracks"] = std::move(tracks);
+    return midi.dump(2);
 }
 
 bool MIDIBuilder::IsMeta(const Event &event)

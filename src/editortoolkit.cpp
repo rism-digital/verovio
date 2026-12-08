@@ -20,6 +20,20 @@
 
 namespace vrv {
 
+EditorToolkit::EditorToolkit(Doc *doc, View *view)
+{
+    m_selectionClassId = UNSPECIFIED;
+    m_cursor = NULL;
+    m_doc = doc;
+    m_view = view;
+    m_editStatus = nlohmann::json::object();
+    m_editResponse = nlohmann::json::object();
+    m_options = 0;
+#ifndef NO_EDIT_SUPPORT
+    m_clipboard.SetDoc(doc);
+#endif
+}
+
 #ifndef NO_EDIT_SUPPORT
 
 void EditorToolkit::ResetSelect()

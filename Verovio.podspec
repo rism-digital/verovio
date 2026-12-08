@@ -11,7 +11,7 @@ Pod::Spec.new do |s|
       'include/{hum,vrv}/*.{h,hpp}',
       'libmei/{dist,addons}/*.{h,cpp}',
       'external/crc/crc.{h,cpp}',
-      'external/jsonxx/jsonxx.{h,cc}',
+      'external/nlohmann/json.hpp',
       'external/midifile/{include,src}/*.{h,cpp}',
       'external/miniz-cpp/zip_file.hpp',
       'external/pugixml/src/*.{hpp,cpp}',
@@ -25,13 +25,12 @@ Pod::Spec.new do |s|
       'external/brotli/c/{include,common,dec}/**/*.h'
   s.public_header_files =
       'include/vrv/*.{h,hpp}',
-      'external/jsonxx/jsonxx.h',
+      'external/nlohmann/json.hpp',
       'external/pugixml/src/*.hpp',
       'libmei/{dist,addons}/*.{h}'
   s.private_header_files = 
       'include/{hum,vrv}/*.{h,hpp}',
       'external/crc/crc.h',
-      'external/jsonxx/jsonxx.h',
       'external/midifile/include/*.h',
       'external/miniz-cpp/zip_file.hpp',
       'external/pugixml/src/*.hpp',
@@ -55,7 +54,7 @@ Pod::Spec.new do |s|
       "SUPPORTS_UIKITFORMAC" => "NO",
       "MTL_ENABLE_DEBUG_INFO" => "NO",
       "PRODUCT_BUNDLE_IDENTIFIER" => "digital.rism.VerovioFramework",
-      "HEADER_SEARCH_PATHS" => "$(PODS_TARGET_SRCROOT)/external/harfbuzz/src $(PODS_TARGET_SRCROOT)/external/woff2/include $(PODS_TARGET_SRCROOT)/external/woff2/src $(PODS_TARGET_SRCROOT)/external/brotli/c/include",
+      "HEADER_SEARCH_PATHS" => "$(PODS_TARGET_SRCROOT)/external/nlohmann $(PODS_TARGET_SRCROOT)/external/harfbuzz/src $(PODS_TARGET_SRCROOT)/external/woff2/include $(PODS_TARGET_SRCROOT)/external/woff2/src $(PODS_TARGET_SRCROOT)/external/brotli/c/include",
       "GCC_PREPROCESSOR_DEFINITIONS" => "$(inherited) BROTLI_STATIC HB_LEAN HB_MINI HB_OPTIMIZE_SIZE_MORE HB_CONFIG_OVERRIDE_H='\"verovio-hb-config.h\"'"
     }
 end

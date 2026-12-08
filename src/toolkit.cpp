@@ -51,7 +51,7 @@
 //----------------------------------------------------------------------------
 
 #include "crc.h"
-#include "jsonxx.h"
+#include "json.hpp"
 
 namespace vrv {
 
@@ -1036,29 +1036,39 @@ std::string Toolkit::GetMEI(const std::string &jsonOptions)
     bool generateFacs = false;
     bool serialized = false;
 
-    jsonxx::Object json;
+    nlohmann::json json = nlohmann::json::object();
 
     // Read JSON options if not empty
     if (!jsonOptions.empty()) {
-        if (!json.parse(jsonOptions)) {
+        json = nlohmann::json::parse(jsonOptions, nullptr, false);
+        if (!json.is_object()) {
             LogWarning("Cannot parse JSON std::string. Using default options.");
         }
         else {
-            if (json.has<jsonxx::Boolean>("scoreBased")) scoreBased = json.get<jsonxx::Boolean>("scoreBased");
-            if (json.has<jsonxx::Boolean>("basic")) basic = json.get<jsonxx::Boolean>("basic");
-            if (json.has<jsonxx::Boolean>("ignoreHeader")) ignoreHeader = json.get<jsonxx::Boolean>("ignoreHeader");
-            if (json.has<jsonxx::Boolean>("removeIds")) removeIds = json.get<jsonxx::Boolean>("removeIds");
-            if (json.has<jsonxx::Number>("firstPage")) firstPage = json.get<jsonxx::Number>("firstPage");
-            if (json.has<jsonxx::Number>("lastPage")) lastPage = json.get<jsonxx::Number>("lastPage");
-            if (json.has<jsonxx::Number>("pageNo")) {
-                firstPage = json.get<jsonxx::Number>("pageNo");
+            if (json.contains("scoreBased") && json.at("scoreBased").is_boolean())
+                scoreBased = json.at("scoreBased").get<bool>();
+            if (json.contains("basic") && json.at("basic").is_boolean()) basic = json.at("basic").get<bool>();
+            if (json.contains("ignoreHeader") && json.at("ignoreHeader").is_boolean())
+                ignoreHeader = json.at("ignoreHeader").get<bool>();
+            if (json.contains("removeIds") && json.at("removeIds").is_boolean())
+                removeIds = json.at("removeIds").get<bool>();
+            if (json.contains("firstPage") && json.at("firstPage").is_number())
+                firstPage = json.at("firstPage").get<double>();
+            if (json.contains("lastPage") && json.at("lastPage").is_number())
+                lastPage = json.at("lastPage").get<double>();
+            if (json.contains("pageNo") && json.at("pageNo").is_number()) {
+                firstPage = json.at("pageNo").get<double>();
                 lastPage = firstPage;
             }
-            if (json.has<jsonxx::String>("firstMeasure")) firstMeasure = json.get<jsonxx::String>("firstMeasure");
-            if (json.has<jsonxx::String>("lastMeasure")) lastMeasure = json.get<jsonxx::String>("lastMeasure");
-            if (json.has<jsonxx::String>("mdiv")) mdiv = json.get<jsonxx::String>("mdiv");
-            if (json.has<jsonxx::Boolean>("generateFacs")) generateFacs = json.get<jsonxx::Boolean>("generateFacs");
-            if (json.has<jsonxx::Boolean>("serialized")) serialized = json.get<jsonxx::Boolean>("serialized");
+            if (json.contains("firstMeasure") && json.at("firstMeasure").is_string())
+                firstMeasure = json.at("firstMeasure").get<std::string>();
+            if (json.contains("lastMeasure") && json.at("lastMeasure").is_string())
+                lastMeasure = json.at("lastMeasure").get<std::string>();
+            if (json.contains("mdiv") && json.at("mdiv").is_string()) mdiv = json.at("mdiv").get<std::string>();
+            if (json.contains("generateFacs") && json.at("generateFacs").is_boolean())
+                generateFacs = json.at("generateFacs").get<bool>();
+            if (json.contains("serialized") && json.at("serialized").is_boolean())
+                serialized = json.at("serialized").get<bool>();
         }
     }
 
@@ -1138,7 +1148,7 @@ std::string Toolkit::ValidatePAE(const std::string &data)
     PAEInput input(&m_doc);
     input.Import(data);
     m_doc.Reset();
-    return input.GetValidationLog().json();
+    return input.GetValidationLog().dump(2);
 }
 
 bool Toolkit::SaveFile(const std::string &filename, const std::string &jsonOptions)
@@ -1173,7 +1183,7 @@ std::string Toolkit::GetDefaultOptions() const
 
 std::string Toolkit::GetOptions(bool defaultValues) const
 {
-    jsonxx::Object o;
+    nlohmann::json o = nlohmann::json::object();
 
     const MapOfStrOptions *params = m_options->GetItems();
     MapOfStrOptions::const_iterator iter;
@@ -1186,64 +1196,62 @@ std::string Toolkit::GetOptions(bool defaultValues) const
 
         if (optDbl) {
             double dblValue = (defaultValues) ? optDbl->GetDefault() : optDbl->GetUnfactoredValue();
-            jsonxx::Value value(dblValue);
-            value.precision_ = 2;
-            o << iter->first << value;
+            o[iter->first] = nlohmann::json::parse(StringFormat("{:.2f}", dblValue), nullptr, false);
         }
         else if (optInt) {
             int intValue = (defaultValues) ? optInt->GetDefault() : optInt->GetUnfactoredValue();
-            o << iter->first << intValue;
+            o[iter->first] = intValue;
         }
         else if (optBool) {
             bool boolValue = (defaultValues) ? optBool->GetDefault() : optBool->GetValue();
-            o << iter->first << boolValue;
+            o[iter->first] = boolValue;
         }
         else if (optArray) {
             std::vector<std::string> strValues = (defaultValues) ? optArray->GetDefault() : optArray->GetValue();
-            jsonxx::Array values;
+            nlohmann::json values = nlohmann::json::array();
             for (const std::string &strValue : strValues) {
-                values << strValue;
+                values.push_back(strValue);
             }
-            o << iter->first << values;
+            o[iter->first] = values;
         }
         else if (optJson) {
             // Reading json from file is not supported in toolkit
             if (optJson->GetSource() == JsonSource::String) {
-                o << iter->first << optJson->GetValue(defaultValues);
+                o[iter->first] = optJson->GetValue(defaultValues);
             }
         }
         else {
             std::string stringValue
                 = (defaultValues) ? iter->second->GetDefaultStrValue() : iter->second->GetStrValue();
-            o << iter->first << stringValue;
+            o[iter->first] = stringValue;
         }
     }
 
     // Other base options
     int scaleValue = (defaultValues) ? m_options->m_scale.GetDefault() : m_options->m_scale.GetUnfactoredValue();
-    o << "scale" << scaleValue;
+    o["scale"] = scaleValue;
 
     int xmlIdSeedValue
         = (defaultValues) ? m_options->m_xmlIdSeed.GetDefault() : m_options->m_xmlIdSeed.GetUnfactoredValue();
-    o << "xmlIdSeed" << xmlIdSeedValue;
+    o["xmlIdSeed"] = xmlIdSeedValue;
 
-    return o.json();
+    return o.dump(2);
 }
 
 std::string Toolkit::GetAvailableOptions() const
 {
-    jsonxx::Object o;
-    jsonxx::Object grps;
+    nlohmann::json o = nlohmann::json::object();
+    nlohmann::json grps = nlohmann::json::object();
 
-    grps << "0-base" << m_options->GetBaseOptGrp();
+    grps["0-base"] = m_options->GetBaseOptGrp();
 
     const std::vector<OptionGrp *> *optionGrps = m_options->GetGrps();
     for (OptionGrp *optionGrp : *optionGrps) {
 
-        jsonxx::Object grp;
-        grp << "name" << optionGrp->GetLabel();
+        nlohmann::json grp = nlohmann::json::object();
+        grp["name"] = optionGrp->GetLabel();
 
-        jsonxx::Object opts;
+        nlohmann::json opts = nlohmann::json::object();
 
         const std::vector<Option *> *options = optionGrp->GetOptions();
 
@@ -1253,95 +1261,81 @@ std::string Toolkit::GetAvailableOptions() const
             const OptionJson *optJson = dynamic_cast<const OptionJson *>(option);
             if (optJson && (optJson->GetSource() == JsonSource::FilePath)) continue;
 
-            opts << option->GetKey() << option->ToJson();
+            opts[option->GetKey()] = option->ToJson();
         }
 
-        grp << "options" << opts;
-        grps << optionGrp->GetId() << grp;
+        grp["options"] = opts;
+        grps[optionGrp->GetId()] = grp;
     }
 
-    o << "groups" << grps;
+    o["groups"] = grps;
 
-    return o.json();
+    return o.dump(2);
 }
 
 bool Toolkit::SetOptions(const std::string &jsonOptions)
 {
-    jsonxx::Object json;
-
-    // Read JSON options
-    if (!json.parse(jsonOptions)) {
+    const nlohmann::json json = nlohmann::json::parse(jsonOptions, nullptr, false);
+    if (!json.is_object()) {
         LogError("Cannot parse JSON std::string.");
         return false;
     }
 
-    std::map<std::string, jsonxx::Value *> jsonMap = json.kv_map();
-    std::map<std::string, jsonxx::Value *>::const_iterator iter;
-    for (iter = jsonMap.begin(); iter != jsonMap.end(); ++iter) {
-        if (m_options->GetItems()->count(iter->first) == 0) {
+    for (nlohmann::json::const_iterator iter = json.begin(); iter != json.end(); ++iter) {
+        const std::string &key = iter.key();
+        const nlohmann::json &value = iter.value();
+        if (m_options->GetItems()->count(key) == 0) {
             // Base options
-            if (iter->first == "inputFrom") {
-                if (json.has<jsonxx::String>("inputFrom")) {
-                    this->SetInputFrom(json.get<jsonxx::String>("inputFrom"));
-                }
+            if (key == "inputFrom") {
+                if (value.is_string()) this->SetInputFrom(value.get<std::string>());
             }
-            else if (iter->first == "outputTo") {
-                if (json.has<jsonxx::String>("outputTo")) {
-                    this->SetOutputTo(json.get<jsonxx::String>("outputTo"));
-                }
+            else if (key == "outputTo") {
+                if (value.is_string()) this->SetOutputTo(value.get<std::string>());
             }
-            else if (iter->first == "scale") {
-                if (json.has<jsonxx::Number>("scale")) {
-                    this->SetScale(json.get<jsonxx::Number>("scale"));
-                }
+            else if (key == "scale") {
+                if (value.is_number()) this->SetScale(value.get<double>());
             }
-            else if (iter->first == "xmlIdSeed") {
-                if (json.has<jsonxx::Number>("xmlIdSeed")) {
-                    m_options->m_xmlIdSeed.SetValue(json.get<jsonxx::Number>("xmlIdSeed"));
+            else if (key == "xmlIdSeed") {
+                if (value.is_number()) {
+                    m_options->m_xmlIdSeed.SetValue(value.get<double>());
                     Object::SeedID(m_options->m_xmlIdSeed.GetValue());
                 }
             }
             else {
-                LogError("Unsupported option '{}'", iter->first);
+                LogError("Unsupported option '{}'", key);
             }
             continue;
         }
 
         // Mapped options
 
-        Option *opt = m_options->GetItems()->at(iter->first);
+        Option *opt = m_options->GetItems()->at(key);
         assert(opt);
 
-        if (json.has<jsonxx::Number>(iter->first)) {
-            opt->SetValueDbl(json.get<jsonxx::Number>(iter->first));
-            // LogInfo("Double: {}", json.get<jsonxx::Number>(iter->first));
+        if (value.is_number()) {
+            opt->SetValueDbl(value.get<double>());
         }
-        else if (json.has<jsonxx::Boolean>(iter->first)) {
-            opt->SetValueBool(json.get<jsonxx::Boolean>(iter->first));
-            // LogInfo("Bool: {}", json.get<jsonxx::Boolean>(iter->first));
+        else if (value.is_boolean()) {
+            opt->SetValueBool(value.get<bool>());
         }
-        else if (json.has<jsonxx::String>(iter->first)) {
-            opt->SetValue(json.get<jsonxx::String>(iter->first));
-            // LogInfo("String: {}", json.get<jsonxx::String>(iter->first));
+        else if (value.is_string()) {
+            opt->SetValue(value.get_ref<const std::string &>());
         }
-        else if (json.has<jsonxx::Array>(iter->first)) {
-            jsonxx::Array values = json.get<jsonxx::Array>(iter->first);
+        else if (value.is_array()) {
             std::vector<std::string> strValues;
-            for (int i = 0; i < (int)values.size(); ++i) {
-                if (values.has<jsonxx::String>(i)) strValues.push_back(values.get<jsonxx::String>(i));
-                // LogDebug("String: {}", values.get<jsonxx::String>(i));
+            for (const nlohmann::json &entry : value) {
+                if (entry.is_string()) strValues.push_back(entry.get<std::string>());
             }
             opt->SetValueArray(strValues);
         }
-        else if (json.has<jsonxx::Object>(iter->first)) {
+        else if (value.is_object()) {
             const OptionJson *optJson = dynamic_cast<OptionJson *>(opt);
             if (optJson && (optJson->GetSource() == JsonSource::String)) {
-                const jsonxx::Object value = json.get<jsonxx::Object>(iter->first);
-                opt->SetValue(value.json());
+                opt->SetValue(value.dump(2));
             }
         }
         else {
-            LogError("Unsupported type for option '{}'", iter->first);
+            LogError("Unsupported type for option '{}'", key);
         }
     }
 
@@ -1350,28 +1344,28 @@ bool Toolkit::SetOptions(const std::string &jsonOptions)
     this->SetLocale();
 
     // Register the fonts and select them if given in the options
-    if (json.has<jsonxx::Array>("fontAddText")) {
+    if (json.contains("fontAddText") && json.at("fontAddText").is_array()) {
         this->RegisterFontsFromOption(m_options->m_fontAddText, FontStore::Kind::Text, false);
     }
-    if (json.has<jsonxx::Array>("fontAddMusic")) {
+    if (json.contains("fontAddMusic") && json.at("fontAddMusic").is_array()) {
         this->RegisterFontsFromOption(m_options->m_fontAddMusic, FontStore::Kind::Music, false);
     }
-    if (json.has<jsonxx::Array>("fontAddTextAs")) {
+    if (json.contains("fontAddTextAs") && json.at("fontAddTextAs").is_array()) {
         this->RegisterFontsFromOption(m_options->m_fontAddTextAs, FontStore::Kind::Text, true);
     }
-    if (json.has<jsonxx::Array>("fontAddMusicAs")) {
+    if (json.contains("fontAddMusicAs") && json.at("fontAddMusicAs").is_array()) {
         this->RegisterFontsFromOption(m_options->m_fontAddMusicAs, FontStore::Kind::Music, true);
     }
-    if (json.has<jsonxx::String>("font")) {
+    if (json.contains("font") && json.at("font").is_string()) {
         this->SetFont(m_options->m_font.GetValue());
     }
-    if (json.has<jsonxx::String>("fontFallback")) {
+    if (json.contains("fontFallback") && json.at("fontFallback").is_string()) {
         Resources &resources = m_doc.GetResourcesForModification();
         if (resources.SetFallbackFont(m_options->m_fontFallback.GetValue()) && (this->GetPageCount() > 0)) {
             m_fontLayoutInvalid = true;
         }
     }
-    if (json.has<jsonxx::String>("fontText")) {
+    if (json.contains("fontText") && json.at("fontText").is_string()) {
         Resources &resources = m_doc.GetResourcesForModification();
         if (resources.SetTextFont(m_options->m_fontText.GetValue()) && (this->GetPageCount() > 0)) {
             m_fontLayoutInvalid = true;
@@ -1379,7 +1373,8 @@ bool Toolkit::SetOptions(const std::string &jsonOptions)
     }
 
     // If changing midi options, reset the MIDI doc
-    if (json.has<jsonxx::Number>("midiTempoAdjustment") || json.has<jsonxx::Boolean>("midiNoCue")) {
+    if ((json.contains("midiTempoAdjustment") && json.at("midiTempoAdjustment").is_number())
+        || (json.contains("midiNoCue") && json.at("midiNoCue").is_boolean())) {
         this->ResetMidiDoc();
     }
 
@@ -1540,7 +1535,7 @@ std::string Toolkit::GetOptionUsageString() const
 
 std::string Toolkit::GetElementAttr(const std::string &xmlId)
 {
-    jsonxx::Object o;
+    nlohmann::json o = nlohmann::json::object();
 
     const Object *element = NULL;
 
@@ -1587,7 +1582,7 @@ std::string Toolkit::GetElementAttr(const std::string &xmlId)
     // If not found at all
     if (!element) {
         LogWarning("Element '{}' not found", xmlId);
-        return o.json();
+        return o.dump(2);
     }
 
     // Fill the attribute array (pair of std::string) by looking at attributes for all available MEI modules
@@ -1596,10 +1591,10 @@ std::string Toolkit::GetElementAttr(const std::string &xmlId)
 
     // Fill the JSON object
     for (const auto &attribute : attributes) {
-        o << attribute.first << attribute.second;
+        o[attribute.first] = attribute.second;
         // LogInfo("Element {} - {}", attribute.first, attribute.second);
     }
-    return o.json();
+    return o.dump(2);
 }
 
 std::string Toolkit::GetNotatedIdForElement(const std::string &xmlId)
@@ -1620,16 +1615,16 @@ std::string Toolkit::GetExpansionIdsForElement(const std::string &xmlId)
     this->SetMidiDoc();
 
     assert(m_midiDoc);
-    jsonxx::Array a;
+    nlohmann::json a = nlohmann::json::array();
     if (m_midiDoc->m_expansionMap.HasExpansionMap()) {
         for (std::string id : m_midiDoc->m_expansionMap.GetExpansionIDsForElement(xmlId)) {
-            a << id;
+            a.push_back(id);
         }
     }
     else {
-        a << "";
+        a.push_back("");
     }
-    return a.json();
+    return a.dump(2);
 }
 
 bool Toolkit::Edit(const std::string &editorAction)
@@ -1714,15 +1709,17 @@ void Toolkit::RedoLayout(const std::string &jsonOptions)
 {
     bool resetCache = true;
 
-    jsonxx::Object json;
+    nlohmann::json json = nlohmann::json::object();
 
     // Read JSON options if not empty
     if (!jsonOptions.empty()) {
-        if (!json.parse(jsonOptions)) {
+        json = nlohmann::json::parse(jsonOptions, nullptr, false);
+        if (!json.is_object()) {
             LogWarning("Cannot parse JSON std::string. Using default options.");
         }
         else {
-            if (json.has<jsonxx::Boolean>("resetCache")) resetCache = json.get<jsonxx::Boolean>("resetCache");
+            if (json.contains("resetCache") && json.at("resetCache").is_boolean())
+                resetCache = json.at("resetCache").get<bool>();
         }
     }
 
@@ -2028,18 +2025,21 @@ std::string Toolkit::RenderToTimemap(const std::string &jsonOptions)
     bool includeRests = false;
     bool useFractions = false;
 
-    jsonxx::Object json;
+    nlohmann::json json = nlohmann::json::object();
 
     // Read JSON options if not empty
     if (!jsonOptions.empty()) {
-        if (!json.parse(jsonOptions)) {
+        json = nlohmann::json::parse(jsonOptions, nullptr, false);
+        if (!json.is_object()) {
             LogWarning("Cannot parse JSON std::string. Using default options.");
         }
         else {
-            if (json.has<jsonxx::Boolean>("includeMeasures"))
-                includeMeasures = json.get<jsonxx::Boolean>("includeMeasures");
-            if (json.has<jsonxx::Boolean>("includeRests")) includeRests = json.get<jsonxx::Boolean>("includeRests");
-            if (json.has<jsonxx::Boolean>("useFractions")) useFractions = json.get<jsonxx::Boolean>("useFractions");
+            if (json.contains("includeMeasures") && json.at("includeMeasures").is_boolean())
+                includeMeasures = json.at("includeMeasures").get<bool>();
+            if (json.contains("includeRests") && json.at("includeRests").is_boolean())
+                includeRests = json.at("includeRests").get<bool>();
+            if (json.contains("useFractions") && json.at("useFractions").is_boolean())
+                useFractions = json.at("useFractions").get<bool>();
         }
     }
 
@@ -2068,10 +2068,10 @@ std::string Toolkit::GetElementsAtTime(int millisec)
     this->SetMidiDoc();
     this->ResetLogBuffer();
 
-    jsonxx::Object o;
-    jsonxx::Array noteArray;
-    jsonxx::Array chordArray;
-    jsonxx::Array restArray;
+    nlohmann::json o = nlohmann::json::object();
+    nlohmann::json noteArray = nlohmann::json::array();
+    nlohmann::json chordArray = nlohmann::json::array();
+    nlohmann::json restArray = nlohmann::json::array();
 
     assert(m_midiDoc);
     // Here we need to check that the MIDI timemap is done
@@ -2084,7 +2084,7 @@ std::string Toolkit::GetElementsAtTime(int millisec)
     Measure *measure = dynamic_cast<Measure *>(m_midiDoc->FindDescendantByComparison(&matchMeasureTime));
 
     if (!measure) {
-        return o.json();
+        return o.dump(2);
     }
 
     int repeat = measure->EnclosesTime(millisec);
@@ -2113,28 +2113,28 @@ std::string Toolkit::GetElementsAtTime(int millisec)
     // Fill the JSON object
     for (Object *object : notesOrRests) {
         if (object->Is(NOTE)) {
-            noteArray << object->GetID();
+            noteArray.push_back(object->GetID());
             Note *note = vrv_cast<Note *>(object);
             assert(note);
             Chord *chord = note->IsChordTone();
             if (chord) chords.push_back(chord);
         }
         else if (object->IsAnyOf(std::array{ MREST, MULTIREST, REST })) {
-            restArray << object->GetID();
+            restArray.push_back(object->GetID());
         }
     }
     chords.unique();
     for (Object *object : chords) {
-        chordArray << object->GetID();
+        chordArray.push_back(object->GetID());
     }
 
-    o << "notes" << noteArray;
-    o << "chords" << chordArray;
-    o << "rests" << restArray;
-    o << "page" << pageNo;
-    o << "measure" << measure->GetID();
+    o["notes"] = noteArray;
+    o["chords"] = chordArray;
+    o["rests"] = restArray;
+    o["page"] = pageNo;
+    o["measure"] = measure->GetID();
 
-    return o.json();
+    return o.dump(2);
 }
 
 bool Toolkit::RenderToMIDIFile(const std::string &filename)
@@ -2272,19 +2272,19 @@ std::string Toolkit::GetTimesForElement(const std::string &xmlId)
     this->ResetLogBuffer();
 
     Object *element = m_doc.FindDescendantByID(xmlId);
-    jsonxx::Object o;
+    nlohmann::json o = nlohmann::json::object();
 
     if (!element) {
         LogWarning("Element '{}' not found", xmlId);
-        return o.json();
+        return o.dump(2);
     }
 
-    jsonxx::Array scoreTimeOnset;
-    jsonxx::Array scoreTimeOffset;
-    jsonxx::Array scoreTimeDuration;
-    jsonxx::Array scoreTimeTiedDuration;
-    jsonxx::Array realTimeOnsetMilliseconds;
-    jsonxx::Array realTimeOffsetMilliseconds;
+    nlohmann::json scoreTimeOnset = nlohmann::json::array();
+    nlohmann::json scoreTimeOffset = nlohmann::json::array();
+    nlohmann::json scoreTimeDuration = nlohmann::json::array();
+    nlohmann::json scoreTimeTiedDuration = nlohmann::json::array();
+    nlohmann::json realTimeOnsetMilliseconds = nlohmann::json::array();
+    nlohmann::json realTimeOffsetMilliseconds = nlohmann::json::array();
 
     assert(m_midiDoc);
     if (!m_midiDoc->HasTimemap()) {
@@ -2293,7 +2293,7 @@ std::string Toolkit::GetTimesForElement(const std::string &xmlId)
     }
     if (!m_midiDoc->HasTimemap()) {
         LogWarning("Calculation of MIDI timemap failed, time value is invalid.");
-        return o.json();
+        return o.dump(2);
     }
     if (element->Is(NOTE)) {
 
@@ -2304,23 +2304,23 @@ std::string Toolkit::GetTimesForElement(const std::string &xmlId)
 
         // For now ignore repeats and access always the first
         double mRealTimeOnsetMilliseconds = measure->GetRealTimeOnsetMilliseconds(1);
-        realTimeOnsetMilliseconds << mRealTimeOnsetMilliseconds + note->GetRealTimeOnsetMilliseconds();
-        realTimeOffsetMilliseconds << mRealTimeOnsetMilliseconds + note->GetRealTimeOffsetMilliseconds();
+        realTimeOnsetMilliseconds.push_back(mRealTimeOnsetMilliseconds + note->GetRealTimeOnsetMilliseconds());
+        realTimeOffsetMilliseconds.push_back(mRealTimeOnsetMilliseconds + note->GetRealTimeOffsetMilliseconds());
 
         Fraction mScoreTimeOnset = measure->GetScoreTimeOnset(1);
-        scoreTimeOnset << jsonxx::Value(Timemap::ToArray(mScoreTimeOnset + note->GetScoreTimeOnset()));
-        scoreTimeOffset << jsonxx::Value(Timemap::ToArray(mScoreTimeOnset + note->GetScoreTimeOffset()));
-        scoreTimeDuration << jsonxx::Value(Timemap::ToArray(note->GetScoreTimeDuration()));
-        scoreTimeTiedDuration << jsonxx::Value(Timemap::ToArray(note->GetScoreTimeTiedDuration()));
+        scoreTimeOnset.push_back(Timemap::ToArray(mScoreTimeOnset + note->GetScoreTimeOnset()));
+        scoreTimeOffset.push_back(Timemap::ToArray(mScoreTimeOnset + note->GetScoreTimeOffset()));
+        scoreTimeDuration.push_back(Timemap::ToArray(note->GetScoreTimeDuration()));
+        scoreTimeTiedDuration.push_back(Timemap::ToArray(note->GetScoreTimeTiedDuration()));
 
-        o << "qfracOn" << scoreTimeOnset;
-        o << "qfracOff" << scoreTimeOffset;
-        o << "qfracDuration" << scoreTimeDuration;
-        o << "qfracTiedDuration" << scoreTimeTiedDuration;
-        o << "tstampOn" << realTimeOnsetMilliseconds;
-        o << "tstampOff" << realTimeOffsetMilliseconds;
+        o["qfracOn"] = scoreTimeOnset;
+        o["qfracOff"] = scoreTimeOffset;
+        o["qfracDuration"] = scoreTimeDuration;
+        o["qfracTiedDuration"] = scoreTimeTiedDuration;
+        o["tstampOn"] = realTimeOnsetMilliseconds;
+        o["tstampOff"] = realTimeOffsetMilliseconds;
     }
-    return o.json();
+    return o.dump(2);
 }
 
 std::string Toolkit::GetMIDIValuesForElement(const std::string &xmlId)
@@ -2330,11 +2330,11 @@ std::string Toolkit::GetMIDIValuesForElement(const std::string &xmlId)
 
     assert(m_midiDoc);
     Object *element = m_midiDoc->FindDescendantByID(xmlId);
-    jsonxx::Object o;
+    nlohmann::json o = nlohmann::json::object();
 
     if (!element) {
         LogWarning("Element '{}' not found", xmlId);
-        return o.json();
+        return o.dump(2);
     }
 
     if (element->Is(NOTE)) {
@@ -2344,18 +2344,18 @@ std::string Toolkit::GetMIDIValuesForElement(const std::string &xmlId)
         }
         if (!m_midiDoc->HasTimemap()) {
             LogWarning("Calculation of MIDI timemap failed, time value is invalid.");
-            return o.json();
+            return o.dump(2);
         }
         Note *note = vrv_cast<Note *>(element);
         assert(note);
         const int timeOfElement = this->GetTimeForElement(xmlId);
         const int pitchOfElement = note->GetMIDIPitch();
         const int durationOfElement = note->GetRealTimeOffsetMilliseconds() - note->GetRealTimeOnsetMilliseconds();
-        o << "time" << timeOfElement;
-        o << "pitch" << pitchOfElement;
-        o << "duration" << durationOfElement;
+        o["time"] = timeOfElement;
+        o["pitch"] = pitchOfElement;
+        o["duration"] = durationOfElement;
     }
-    return o.json();
+    return o.dump(2);
 }
 
 void Toolkit::SetHumdrumBuffer(const char *data)

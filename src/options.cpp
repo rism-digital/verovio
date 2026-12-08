@@ -103,11 +103,11 @@ bool Option::SetValue(const std::string &value)
     return false;
 }
 
-jsonxx::Object Option::ToJson() const
+nlohmann::json Option::ToJson() const
 {
-    jsonxx::Object opt;
-    opt << "title" << this->GetTitle();
-    opt << "description" << this->GetDescription();
+    nlohmann::json opt = nlohmann::json::object();
+    opt["title"] = this->GetTitle();
+    opt["description"] = this->GetDescription();
 
     const OptionDbl *optDbl = dynamic_cast<const OptionDbl *>(this);
     const OptionInt *optInt = dynamic_cast<const OptionInt *>(this);
@@ -117,56 +117,50 @@ jsonxx::Object Option::ToJson() const
     const OptionBool *optBool = dynamic_cast<const OptionBool *>(this);
 
     if (optBool) {
-        opt << "type" << "bool";
-        opt << "default" << optBool->GetDefault();
+        opt["type"] = "bool";
+        opt["default"] = optBool->GetDefault();
     }
     else if (optDbl) {
-        opt << "type" << "double";
-        jsonxx::Value value(optDbl->GetDefault());
-        value.precision_ = 2;
-        opt << "default" << value;
-        value = optDbl->GetMin();
-        value.precision_ = 2;
-        opt << "min" << value;
-        value = optDbl->GetMax();
-        value.precision_ = 2;
-        opt << "max" << value;
+        opt["type"] = "double";
+        opt["default"] = nlohmann::json::parse(StringFormat("{:.2f}", optDbl->GetDefault()));
+        opt["min"] = nlohmann::json::parse(StringFormat("{:.2f}", optDbl->GetMin()));
+        opt["max"] = nlohmann::json::parse(StringFormat("{:.2f}", optDbl->GetMax()));
     }
     else if (optInt) {
-        opt << "type" << "int";
-        opt << "default" << optInt->GetDefault();
-        opt << "min" << optInt->GetMin();
-        opt << "max" << optInt->GetMax();
+        opt["type"] = "int";
+        opt["default"] = optInt->GetDefault();
+        opt["min"] = optInt->GetMin();
+        opt["max"] = optInt->GetMax();
     }
     else if (optString) {
-        opt << "type" << "std::string";
-        opt << "default" << optString->GetDefault();
+        opt["type"] = "std::string";
+        opt["default"] = optString->GetDefault();
     }
     else if (optArray) {
-        opt << "type" << "array";
+        opt["type"] = "array";
         std::vector<std::string> strValues = optArray->GetDefault();
-        jsonxx::Array values;
+        nlohmann::json values = nlohmann::json::array();
         for (const std::string &value : strValues) {
-            values << value;
+            values.push_back(value);
         }
-        opt << "default" << values;
+        opt["default"] = values;
     }
     else if (optIntMap) {
-        opt << "type" << "std::string-list";
-        opt << "default" << optIntMap->GetDefaultStrValue();
+        opt["type"] = "std::string-list";
+        opt["default"] = optIntMap->GetDefaultStrValue();
         std::vector<std::string> strValues = optIntMap->GetStrValues(false);
-        jsonxx::Array values;
+        nlohmann::json values = nlohmann::json::array();
         for (const std::string &value : strValues) {
-            values << value;
+            values.push_back(value);
         }
-        opt << "values" << values;
+        opt["values"] = values;
     }
 
     if (this->IsCmdOnly()) {
-        opt << "cmdOnly" << true;
+        opt["cmdOnly"] = true;
     }
     if (this->GetShortOption()) {
-        opt << "shortOption" << std::string(1, this->GetShortOption());
+        opt["shortOption"] = std::string(1, this->GetShortOption());
     }
 
     return opt;
@@ -658,6 +652,8 @@ bool OptionStaffrel::IsSet() const
 // OptionJson
 //----------------------------------------------------------------------------
 
+OptionJson::OptionJson() : m_values(nlohmann::json::object()), m_defaultValues(nlohmann::json::object()) {}
+
 void OptionJson::CopyTo(Option *option)
 {
     OptionJson *child = dynamic_cast<OptionJson *>(option);
@@ -676,7 +672,7 @@ JsonSource OptionJson::GetSource() const
     return m_source;
 }
 
-jsonxx::Object OptionJson::GetValue(bool getDefault) const
+nlohmann::json OptionJson::GetValue(bool getDefault) const
 {
     return getDefault ? m_defaultValues : m_values;
 }
@@ -703,17 +699,17 @@ bool OptionJson::SetValue(const std::string &value)
 
 std::string OptionJson::GetStrValue() const
 {
-    return m_values.json();
+    return m_values.dump(2);
 }
 
 std::string OptionJson::GetDefaultStrValue() const
 {
-    return m_defaultValues.json();
+    return m_defaultValues.dump(2);
 }
 
 void OptionJson::Reset()
 {
-    m_values.reset();
+    m_values.clear();
 }
 
 bool OptionJson::IsSet() const
@@ -721,12 +717,11 @@ bool OptionJson::IsSet() const
     return (this->GetStrValue() != this->GetDefaultStrValue());
 }
 
-bool OptionJson::ReadJson(jsonxx::Object &output, const std::string &input) const
+bool OptionJson::ReadJson(nlohmann::json &output, const std::string &input) const
 {
-    bool ok = false;
-    jsonxx::Object content;
+    nlohmann::json content;
     if (m_source == JsonSource::String) {
-        ok = content.parse(input);
+        content = nlohmann::json::parse(input, nullptr, false);
     }
     else {
         // Input is file path
@@ -734,14 +729,13 @@ bool OptionJson::ReadJson(jsonxx::Object &output, const std::string &input) cons
         if (!in.is_open()) {
             return false;
         }
-        ok = content.parse(in);
-        in.close();
+        content = nlohmann::json::parse(in, nullptr, false);
+        if (in.bad()) return false;
     }
 
-    if (ok) {
-        output = content;
-    }
-    return ok;
+    if (!content.is_object()) return false;
+    output = std::move(content);
+    return true;
 }
 
 bool OptionJson::HasValue(const std::vector<std::string> &jsonNodePath) const
@@ -765,9 +759,9 @@ double OptionJson::GetDblValue(const std::vector<std::string> &jsonNodePath, boo
         path = StringPath2NodePath(m_defaultValues, jsonNodePath);
     }
 
-    if ((path.size() != jsonNodePath.size()) || !path.back().get().is<jsonxx::Number>()) return 0;
+    if (path.empty() || (path.size() != jsonNodePath.size()) || !path.back().get().is_number()) return 0;
 
-    return path.back().get().get<jsonxx::Number>();
+    return path.back().get().get<double>();
 }
 
 std::string OptionJson::GetStrValue(const std::vector<std::string> &jsonNodePath, bool getDefault) const
@@ -778,9 +772,9 @@ std::string OptionJson::GetStrValue(const std::vector<std::string> &jsonNodePath
         path = StringPath2NodePath(m_defaultValues, jsonNodePath);
     }
 
-    if ((path.size() != jsonNodePath.size()) || !path.back().get().is<jsonxx::String>()) return "";
+    if (path.empty() || (path.size() != jsonNodePath.size()) || !path.back().get().is_string()) return "";
 
-    return path.back().get().get<jsonxx::String>();
+    return path.back().get().get<std::string>();
 }
 
 bool OptionJson::UpdateNodeValue(const std::vector<std::string> &jsonNodePath, const std::string &value)
@@ -798,15 +792,17 @@ bool OptionJson::UpdateNodeValue(const std::vector<std::string> &jsonNodePath, c
         return false;
     }
 
-    path.back().get().parse(value);
+    nlohmann::json parsed = nlohmann::json::parse(value, nullptr, false);
+    if (parsed.is_discarded()) return false;
+    path.back().get() = std::move(parsed);
     return true;
 }
 
 std::set<std::string> OptionJson::GetKeys() const
 {
     std::set<std::string> keys;
-    for (const auto &mapEntry : m_values.kv_map()) {
-        keys.insert(mapEntry.first);
+    for (nlohmann::json::const_iterator entry = m_values.cbegin(); entry != m_values.cend(); ++entry) {
+        keys.insert(entry.key());
     }
     return keys;
 }
@@ -816,36 +812,36 @@ std::set<std::string> OptionJson::GetKeysByNode(const std::string &nodeName, std
     std::set<std::string> keys;
 
     // Try to find node by the name, otherwise use root node
-    const jsonxx::Object *node = FindNodeByName(m_values, nodeName, jsonNodePath);
+    const nlohmann::json *node = FindNodeByName(m_values, nodeName, jsonNodePath);
     if (!node) node = &m_values;
 
-    for (const auto &mapEntry : node->kv_map()) {
-        keys.insert(mapEntry.first);
+    for (nlohmann::json::const_iterator entry = node->cbegin(); entry != node->cend(); ++entry) {
+        keys.insert(entry.key());
     }
 
     return keys;
 }
 
 OptionJson::JsonPath OptionJson::StringPath2NodePath(
-    const jsonxx::Object &obj, const std::vector<std::string> &jsonNodePath) const
+    const nlohmann::json &obj, const std::vector<std::string> &jsonNodePath) const
 {
     JsonPath path;
-    if (jsonNodePath.empty() || !obj.has<jsonxx::Value>(jsonNodePath.front())) {
+    if (jsonNodePath.empty() || !(obj.contains(jsonNodePath.front()))) {
         return path;
     }
     path.reserve(jsonNodePath.size());
-    path.push_back(const_cast<jsonxx::Value &>(obj.get<jsonxx::Value>(jsonNodePath.front())));
+    path.push_back(const_cast<nlohmann::json &>(obj.at(jsonNodePath.front())));
     for (const std::string &jsonNode : jsonNodePath) {
-        jsonxx::Value &val = path.back();
-        if (val.is<jsonxx::Object>() && val.get<jsonxx::Object>().has<jsonxx::Value>(jsonNode)) {
-            path.push_back(val.get<jsonxx::Object>().get<jsonxx::Value>(jsonNode));
+        nlohmann::json &val = path.back();
+        if (val.is_object() && (val.contains(jsonNode))) {
+            path.push_back(val.at(jsonNode));
         }
-        else if (val.is<jsonxx::Array>()) {
+        else if (val.is_array()) {
             if (IsValidInteger(jsonNode)) {
                 const int index = (int)std::strtol(jsonNode.c_str(), NULL, 10);
-                if (!val.get<jsonxx::Array>().has<jsonxx::Value>(index)) break;
+                if (!(static_cast<size_t>(index) < val.size())) break;
 
-                path.push_back(val.get<jsonxx::Array>().get<jsonxx::Value>(index));
+                path.push_back(val.at(index));
             }
             else {
                 // invalid index, leaving
@@ -857,23 +853,22 @@ OptionJson::JsonPath OptionJson::StringPath2NodePath(
     return path;
 }
 
-const jsonxx::Object *OptionJson::FindNodeByName(
-    const jsonxx::Object &obj, const std::string &jsonNodeName, std::list<std::string> &jsonNodePath) const
+const nlohmann::json *OptionJson::FindNodeByName(
+    const nlohmann::json &obj, const std::string &jsonNodeName, std::list<std::string> &jsonNodePath) const
 {
-    for (const auto &mapEntry : obj.kv_map()) {
+    for (nlohmann::json::const_iterator entry = obj.begin(); entry != obj.end(); ++entry) {
         // skip non-objects
-        if (!mapEntry.second->is<jsonxx::Object>()) continue;
+        if (!entry->is_object()) continue;
         // return current object if name matches
-        if (mapEntry.first == jsonNodeName) {
-            jsonNodePath.emplace_back(mapEntry.first);
-            return &mapEntry.second->get<jsonxx::Object>();
+        if (entry.key() == jsonNodeName) {
+            jsonNodePath.emplace_back(entry.key());
+            return &entry.value();
         }
         // otherwise recursively process current object
         else {
-            const jsonxx::Object *result
-                = FindNodeByName(mapEntry.second->get<jsonxx::Object>(), jsonNodeName, jsonNodePath);
+            const nlohmann::json *result = FindNodeByName(entry.value(), jsonNodeName, jsonNodePath);
             if (result) {
-                jsonNodePath.emplace_front(mapEntry.first);
+                jsonNodePath.emplace_front(entry.key());
                 return result;
             }
         }
@@ -2192,18 +2187,18 @@ void Options::Register(Option *option, const std::string &key, OptionGrp *grp)
     grp->AddOption(option);
 }
 
-jsonxx::Object Options::GetBaseOptGrp()
+nlohmann::json Options::GetBaseOptGrp()
 {
-    jsonxx::Object grpBase;
-    jsonxx::Object baseOpts;
-    grpBase << "name" << m_baseOptions.GetLabel();
+    nlohmann::json grpBase = nlohmann::json::object();
+    nlohmann::json baseOpts = nlohmann::json::object();
+    grpBase["name"] = m_baseOptions.GetLabel();
 
     const std::vector<Option *> *options = this->GetBaseOptions();
     for (Option *option : *options) {
-        baseOpts << option->GetKey() << option->ToJson();
+        baseOpts[option->GetKey()] = option->ToJson();
     }
 
-    grpBase << "options" << baseOpts;
+    grpBase["options"] = baseOpts;
 
     return grpBase;
 }

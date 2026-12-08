@@ -826,10 +826,7 @@
 		4DB726C81B8BB0F30040231B /* text.h in Headers */ = {isa = PBXBuildFile; fileRef = 4DB726C71B8BB0F30040231B /* text.h */; };
 		4DB78742201F9F7200394520 /* svg.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D89F9112018A93200A4D336 /* svg.cpp */; };
 		4DB78743201F9F7300394520 /* svg.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D89F9112018A93200A4D336 /* svg.cpp */; };
-		4DB787632022F0B700394520 /* jsonxx.cc in Sources */ = {isa = PBXBuildFile; fileRef = 4DB787622022F0B700394520 /* jsonxx.cc */; };
-		4DB787642022F0BB00394520 /* jsonxx.cc in Sources */ = {isa = PBXBuildFile; fileRef = 4DB787622022F0B700394520 /* jsonxx.cc */; };
-		4DB787652022F0BC00394520 /* jsonxx.cc in Sources */ = {isa = PBXBuildFile; fileRef = 4DB787622022F0B700394520 /* jsonxx.cc */; };
-		4DB787662022F0BF00394520 /* jsonxx.h in Headers */ = {isa = PBXBuildFile; fileRef = 4DB787612022F0AD00394520 /* jsonxx.h */; };
+		4DB787662022F0BF00394520 /* json.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4DB787612022F0AD00394520 /* json.hpp */; };
 		4DBDD6712939E1AE009EC466 /* symboltable.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4DBDD66F2939E1AE009EC466 /* symboltable.cpp */; };
 		4DBDD6722939E1AE009EC466 /* symboldef.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4DBDD6702939E1AE009EC466 /* symboldef.cpp */; };
 		4DBDD6732939E1BC009EC466 /* symboldef.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4DBDD6702939E1AE009EC466 /* symboldef.cpp */; };
@@ -1500,8 +1497,7 @@
 		BB4C4BB322A932EB001F6AF0 /* view_slur.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D7927CF20ECCC6D0002A45D /* view_slur.cpp */; };
 		BB4C4BB422A932EB001F6AF0 /* view_text.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4DDBBCC41C2EBAE7001AB50A /* view_text.cpp */; };
 		BB4C4BB522A932EB001F6AF0 /* view_tuplet.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EDF188539540037FD8E /* view_tuplet.cpp */; };
-		BB4C4BB622A932F6001F6AF0 /* jsonxx.cc in Sources */ = {isa = PBXBuildFile; fileRef = 4DB787622022F0B700394520 /* jsonxx.cc */; };
-		BB4C4BB722A932F6001F6AF0 /* jsonxx.h in Headers */ = {isa = PBXBuildFile; fileRef = 4DB787612022F0AD00394520 /* jsonxx.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		BB4C4BB722A932F6001F6AF0 /* json.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4DB787612022F0AD00394520 /* json.hpp */; settings = {ATTRIBUTES = (Public, ); }; };
 		BB4C4BB822A932FC001F6AF0 /* Binasc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7661C688F5A0086DC0E /* Binasc.cpp */; };
 		BB4C4BB922A932FC001F6AF0 /* Binasc.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE77A1C69434C0086DC0E /* Binasc.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		BB4C4BBA22A932FC001F6AF0 /* MidiEvent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7671C688F5A0086DC0E /* MidiEvent.cpp */; };
@@ -2229,8 +2225,7 @@
 		4DB3D8A61F828EA900B5FC2B /* areaposinterface.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = areaposinterface.cpp; path = src/areaposinterface.cpp; sourceTree = "<group>"; };
 		4DB726C41B8BB0E80040231B /* text.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = text.cpp; path = src/text.cpp; sourceTree = "<group>"; };
 		4DB726C71B8BB0F30040231B /* text.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = text.h; path = include/vrv/text.h; sourceTree = "<group>"; };
-		4DB787612022F0AD00394520 /* jsonxx.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = jsonxx.h; path = ../external/jsonxx/jsonxx.h; sourceTree = "<group>"; };
-		4DB787622022F0B700394520 /* jsonxx.cc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = jsonxx.cc; path = ../external/jsonxx/jsonxx.cc; sourceTree = "<group>"; };
+		4DB787612022F0AD00394520 /* json.hpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = json.hpp; path = external/nlohmann/json.hpp; sourceTree = SOURCE_ROOT; };
 		4DBDD66D2939E19A009EC466 /* symboltable.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = symboltable.h; path = include/vrv/symboltable.h; sourceTree = "<group>"; };
 		4DBDD66E2939E19A009EC466 /* symboldef.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = symboldef.h; path = include/vrv/symboldef.h; sourceTree = "<group>"; };
 		4DBDD66F2939E1AE009EC466 /* symboltable.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = symboltable.cpp; path = src/symboltable.cpp; sourceTree = "<group>"; };
@@ -2900,8 +2895,7 @@
 		4DB787602022EFA700394520 /* json */ = {
 			isa = PBXGroup;
 			children = (
-				4DB787622022F0B700394520 /* jsonxx.cc */,
-				4DB787612022F0AD00394520 /* jsonxx.h */,
+				4DB787612022F0AD00394520 /* json.hpp */,
 			);
 			name = json;
 			sourceTree = "<group>";
@@ -3646,7 +3640,7 @@
 				4DA1448D1C2AB29400CB7CEE /* textelement.h in Headers */,
 				4DACC9942990F29A00B55913 /* atts_neumes.h in Headers */,
 				E7BCFFB8281297C60012513D /* resources.h in Headers */,
-				4DB787662022F0BF00394520 /* jsonxx.h in Headers */,
+				4DB787662022F0BF00394520 /* json.hpp in Headers */,
 				E79C87C7269440800098FE85 /* lv.h in Headers */,
 				E79ADDC426BD1AE900527E4B /* runtimeclock.h in Headers */,
 				4D88AD0A289673F40006D7DA /* symbol.h in Headers */,
@@ -3871,7 +3865,7 @@
 				4DACC97F2990F29A00B55913 /* atts_figtable.h in Headers */,
 				E7908EA0298582090004C1F9 /* alignfunctor.h in Headers */,
 				BB4C4B9822A932E5001F6AF0 /* durationinterface.h in Headers */,
-				BB4C4BB722A932F6001F6AF0 /* jsonxx.h in Headers */,
+				BB4C4BB722A932F6001F6AF0 /* json.hpp in Headers */,
 				4DEBE6E22B36E78900B67DFB /* facsimilefunctor.h in Headers */,
 				BB4C4B1622A932C8001F6AF0 /* systemelement.h in Headers */,
 				BB4C4AC622A932B6001F6AF0 /* measure.h in Headers */,
@@ -4617,7 +4611,6 @@
 				4D6DF9F720E1074100C12BBD /* subst.cpp in Sources */,
 				4D1694541E3A44F300569BF4 /* floatingobject.cpp in Sources */,
 				40BD9392206B950C0037BF8E /* annot.cpp in Sources */,
-				4DB787642022F0BB00394520 /* jsonxx.cc in Sources */,
 				4DEC4DBB21C8288900D1D273 /* choice.cpp in Sources */,
 				E7E9C11E29B0EFBC00CFCE2F /* adjusttempofunctor.cpp in Sources */,
 				4D88AD0C289674000006D7DA /* symbol.cpp in Sources */,
@@ -4882,7 +4875,6 @@
 				E7876F1829C07F16002147DC /* adjustsylspacingfunctor.cpp in Sources */,
 				152886C51C9CA86100B515BB /* ligature.cpp in Sources */,
 				4DEC4D8221C804E000D1D273 /* app.cpp in Sources */,
-				4DB787632022F0B700394520 /* jsonxx.cc in Sources */,
 				4DACCA132990F2E600B55913 /* att.cpp in Sources */,
 				BD96F7CD2C04A708001CFF6F /* quilisma.cpp in Sources */,
 				4DEEDE641E617C930087E8BC /* elementpart.cpp in Sources */,
@@ -5208,7 +5200,6 @@
 				BDA81C26268B38A10065B802 /* metersiggrp.cpp in Sources */,
 				4DACC9862990F29A00B55913 /* atts_performance.cpp in Sources */,
 				4D79643B26C6B3520026288B /* featureextractor.cpp in Sources */,
-				4DB787652022F0BC00394520 /* jsonxx.cc in Sources */,
 				4D2BB85630B3060D006260A8 /* midibuilder.cpp in Sources */,
 				4DACC9B02990F29A00B55913 /* atts_analytical.cpp in Sources */,
 				E76A9D4C29A74E630044682D /* adjustdotsfunctor.cpp in Sources */,
@@ -5309,7 +5300,6 @@
 				E7B17DAA29F665C50076E75F /* midifunctor.cpp in Sources */,
 				403B0512244F3E2900EE4F71 /* gliss.cpp in Sources */,
 				BB4C4B5D22A932D7001F6AF0 /* metersig.cpp in Sources */,
-				BB4C4BB622A932F6001F6AF0 /* jsonxx.cc in Sources */,
 				4DACC98B2990F29A00B55913 /* atts_mei.cpp in Sources */,
 				E787035A299CF07700156DC4 /* adjustarpegfunctor.cpp in Sources */,
 				E76046C128D4829000C36204 /* calcledgerlinesfunctor.cpp in Sources */,
@@ -5667,6 +5657,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/external/nlohmann",
 					"$(inherited)",
 					/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include,
 				);
@@ -5720,6 +5711,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/external/nlohmann",
 					"$(inherited)",
 					/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include,
 					./include/vrv/,
@@ -5816,6 +5808,7 @@
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/external/nlohmann",
 					"$(inherited)",
 					/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include,
 					./bindings/iOS/,
@@ -5870,6 +5863,7 @@
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/external/nlohmann",
 					"$(inherited)",
 					/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include,
 					./include/vrv/,

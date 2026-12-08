@@ -15,7 +15,7 @@
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 namespace vrv {
 
@@ -54,20 +54,21 @@ void CustomTuning::CreateGlyphMapping(Doc *doc)
 
     std::ifstream glyphnames(doc->GetResources().GetPath() + "/tuning-glyphnames.json");
     std::string json((std::istreambuf_iterator<char>(glyphnames)), std::istreambuf_iterator<char>());
-    jsonxx::Object glyphs;
-    if (!glyphs.parse(json)) {
+    const nlohmann::json glyphs = nlohmann::json::parse(json, nullptr, false);
+    if (!glyphs.is_object()) {
         LogError("Custom tuning: Invalid or missing file tuning-glyphnames.json");
         return;
     }
-    for (const auto &glyph : glyphs.kv_map()) {
-        std::string codepoint = glyph.second->get<jsonxx::String>();
+    for (nlohmann::json::const_iterator glyph = glyphs.begin(); glyph != glyphs.end(); ++glyph) {
+        if (!glyph->is_string()) continue;
+        const std::string &codepoint = glyph->get_ref<const std::string &>();
         if (!codepoint.starts_with("U+")) {
-            LogError("Custom tuning: SMuFL glyph '{}' has invalid codepoint in glyph table", glyph.first);
+            LogError("Custom tuning: SMuFL glyph '{}' has invalid codepoint in glyph table", glyph.key());
             continue;
         }
         char32_t code = static_cast<char32_t>(std::stoul(codepoint.c_str() + 2, nullptr, 16));
-        s_glyphNames.insert({ glyph.first, code });
-        s_glyphCodes.insert({ code, glyph.first });
+        s_glyphNames.insert({ glyph.key(), code });
+        s_glyphCodes.insert({ code, glyph.key() });
     }
 }
 

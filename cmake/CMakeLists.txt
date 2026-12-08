@@ -60,7 +60,7 @@ include_directories(
     ../libmei/dist
     ../libmei/addons
     ../external/crc
-    ../external/jsonxx
+    ../external/nlohmann
     ../external/midifile/include
     ../external/miniz-cpp
     ../external/pugixml/src
@@ -100,9 +100,7 @@ else()
         add_definitions(-DDEBUG)
     endif()
 
-    # jsonxx raises -Wdollar-in-identifier-extension
-    # gcc 8.3.1 does not like -Wdollar-in-identifier-extension option.
-    add_definitions(-Wall -W -pedantic -Wno-unused-parameter -Wno-dollar-in-identifier-extension)
+    add_definitions(-Wall -W -pedantic -Wno-unused-parameter)
 
     # extra warnings similar to Xcode compiling settings (most probably covered by -Wall):
     # https://github.com/llvm-mirror/clang/blob/master/include/clang/Basic/DiagnosticGroups.td
@@ -211,9 +209,9 @@ file(GLOB crc_SRC "../external/crc/*.cpp")
 # Headers of the external libraries that are included by the Verovio headers
 file(GLOB external_HEADERS
     "../external/crc/*.h"
-    "../external/jsonxx/*.h"
     "../external/midifile/include/*.h"
     "../external/miniz-cpp/*.hpp"
+    "../external/nlohmann/json.hpp"
     "../external/pugixml/src/*.hpp"
     "../external/tuning-library/include/*.h"
 )
@@ -229,7 +227,6 @@ set(all_SRC
     ${hum_SRC}
     ${crc_SRC}
     ${midi_SRC}
-    ../external/jsonxx/jsonxx.cc
     ../external/pugixml/src/pugixml.cpp
     ../external/harfbuzz/src/verovio-harfbuzz.cc
     ../external/woff2/src/verovio-woff2.cc

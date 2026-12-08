@@ -26,13 +26,13 @@
 //----------------------------------------------------------------------------
 
 #include "filereader.h"
+#include "json.hpp"
 #include "vrv.h"
 
 //----------------------------------------------------------------------------
 
 #include "hb-ot.h"
 #include "hb.h"
-#include "jsonxx.h"
 #include "woff2/decode.h"
 
 namespace vrv {
@@ -665,26 +665,28 @@ namespace {
             }
         }
 
-        jsonxx::Object json;
-        if (!json.parse(metadata)) return NULL;
         std::string family;
-        if (json.has<jsonxx::String>("fontName")) family = json.get<jsonxx::String>("fontName");
         MusicAnchorMap anchors;
-        if (json.has<jsonxx::Object>("glyphsWithAnchors")) {
-            const jsonxx::Object &glyphs = json.get<jsonxx::Object>("glyphsWithAnchors");
-            for (const std::pair<const std::string, jsonxx::Value *> &glyph : glyphs.kv_map()) {
-                if (!glyph.second->is<jsonxx::Object>()) continue;
-                const jsonxx::Object &glyphAnchors = glyph.second->get<jsonxx::Object>();
-                for (const std::pair<const std::string, jsonxx::Value *> &anchor : glyphAnchors.kv_map()) {
-                    if (!anchor.second->is<jsonxx::Array>()) continue;
-                    const jsonxx::Array &coordinates = anchor.second->get<jsonxx::Array>();
-                    if ((coordinates.size() != 2) || !coordinates.has<jsonxx::Number>(0)
-                        || !coordinates.has<jsonxx::Number>(1)) {
+        const nlohmann::json json = nlohmann::json::parse(metadata, nullptr, false);
+        if (!json.is_object()) return NULL;
+        const nlohmann::json::const_iterator fontName = json.find("fontName");
+        if (fontName != json.end() && fontName->is_string()) {
+            family = fontName->get<std::string>();
+        }
+        const nlohmann::json::const_iterator glyphs = json.find("glyphsWithAnchors");
+        if (glyphs != json.end() && glyphs->is_object()) {
+            for (nlohmann::json::const_iterator glyph = glyphs->begin(); glyph != glyphs->end(); ++glyph) {
+                if (!glyph.value().is_object()) continue;
+                const nlohmann::json &glyphAnchors = glyph.value();
+                for (nlohmann::json::const_iterator anchor = glyphAnchors.begin(); anchor != glyphAnchors.end();
+                    ++anchor) {
+                    const nlohmann::json &coordinates = anchor.value();
+                    if (!coordinates.is_array() || coordinates.size() != 2 || !coordinates[0].is_number()
+                        || !coordinates[1].is_number()) {
                         continue;
                     }
-                    anchors[glyph.first].push_back(
-                        { anchor.first, static_cast<double>(coordinates.get<jsonxx::Number>(0)),
-                            static_cast<double>(coordinates.get<jsonxx::Number>(1)) });
+                    anchors[glyph.key()].push_back(
+                        { anchor.key(), coordinates[0].get<double>(), coordinates[1].get<double>() });
                 }
             }
         }

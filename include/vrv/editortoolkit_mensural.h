@@ -18,7 +18,7 @@
 #include "editortoolkit_shared.h"
 #include "view.h"
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 #ifndef NO_EDIT_SUPPORT
 
