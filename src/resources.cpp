@@ -94,17 +94,18 @@ bool Resources::InitFonts()
         const std::vector<unsigned char> font = FontStore::ReadFile(fontPath + family + ".woff2");
         const std::vector<unsigned char> metadata = FontStore::ReadFile(fontPath + family + "_metadata.json");
         if (font.empty() || metadata.empty()
-            || (m_fontStore.RegisterMusicFont(font.data(), font.size(), std::string(metadata.begin(), metadata.end()))
+            || (m_fontStore.RegisterMusicFont(
+                    font.data(), (int)font.size(), std::string(metadata.begin(), metadata.end()))
                 != family)) {
-            LogError("%s runtime font could not be loaded.", family.c_str());
+            LogError("{} runtime font could not be loaded.", family);
             return false;
         }
         m_musicFontSubsets[family] = FontStore::ReadFile(fontPath + family + "_subset.woff2");
     }
     for (const std::string style : { "Regular", "Italic", "Bold", "BoldItalic" }) {
         const std::vector<unsigned char> font = FontStore::ReadFile(fontPath + TINOS + "-" + style + ".woff2");
-        if (font.empty() || (m_fontStore.RegisterTextFont(font.data(), font.size()) != TINOS)) {
-            LogError("%s %s runtime font could not be loaded.", TINOS, style.c_str());
+        if (font.empty() || (m_fontStore.RegisterTextFont(font.data(), (int)font.size()) != TINOS)) {
+            LogError("{} {} runtime font could not be loaded.", TINOS, style);
             return false;
         }
     }
@@ -127,7 +128,7 @@ bool Resources::SetFallbackFont(const std::string &fontName)
     m_cachedGlyph.reset();
 
     if (!this->IsFontLoaded(fontName)) {
-        LogError("Music font '%s' is not registered.", fontName.c_str());
+        LogError("Music font '{}' is not registered.", fontName);
         return false;
     }
     m_fallbackFontName = fontName;
@@ -137,7 +138,7 @@ bool Resources::SetFallbackFont(const std::string &fontName)
 bool Resources::SetTextFont(const std::string &fontName)
 {
     if (!m_fontStore.HasFace(FontStore::Kind::Text, fontName)) {
-        LogError("Text font '%s' is not registered.", fontName.c_str());
+        LogError("Text font '{}' is not registered.", fontName);
         return false;
     }
     m_textFontName = fontName;
@@ -171,8 +172,8 @@ const Glyph *Resources::GetGlyph(char32_t smuflCode, const std::string &fontName
         const std::optional<FontStore::GlyphMetrics> metrics
             = m_fontStore.GetGlyphMetrics(FontStore::Kind::Music, family, smuflCode);
         if (!metrics) continue;
-        Glyph *glyph = const_cast<Glyph *>(
-            this->GetRuntimeGlyph(metrics->m_face, metrics->m_glyphId, StringFormat("%04X", smuflCode)));
+        Glyph *glyph = const_cast<Glyph *>(this->GetRuntimeGlyph(
+            metrics->m_face, metrics->m_glyphId, StringFormat("{:04X}", static_cast<uint32_t>(smuflCode))));
         if (!glyph) return NULL;
         const std::unordered_map<char32_t, std::string> &glyphNames = GetGlyphNames().m_names;
         if (const auto name = glyphNames.find(smuflCode); name != glyphNames.end()) {
@@ -282,7 +283,7 @@ const Glyph *Resources::GetRuntimeGlyph(FontStore::FaceIdentity face, int glyphI
     if (!metrics) return NULL;
     Glyph glyph(metrics->m_unitsPerEm);
     // SMuFL glyphs are identified by their code, glyphs of shaped text by their face and glyph ID
-    glyph.SetCodeStr(code.empty() ? StringFormat("text-%llX-%d", (unsigned long long)face.m_value, glyphId) : code);
+    glyph.SetCodeStr(code.empty() ? StringFormat("text-{:X}-{}", (unsigned long long)face.m_value, glyphId) : code);
     glyph.SetHorizAdvX(metrics->m_advanceX);
     glyph.SetBoundingBox(
         metrics->m_xBearing, metrics->m_yBearing + metrics->m_height, metrics->m_width, -metrics->m_height);

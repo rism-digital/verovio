@@ -31,6 +31,7 @@
 #include "offsetinterface.h"
 #include "ossia.h"
 #include "page.h"
+#include "pedal.h"
 #include "refrain.h"
 #include "repeatmark.h"
 #include "rest.h"
@@ -441,6 +442,18 @@ FunctorCode ResetDataFunctor::VisitPage(Page *page)
     return FUNCTOR_CONTINUE;
 }
 
+FunctorCode ResetDataFunctor::VisitPedal(Pedal *pedal)
+{
+    // Call parent one too
+    this->VisitControlElement(pedal);
+
+    pedal->SetDrawingStyle(PEDALSTYLE_NONE);
+    pedal->SetEndJoint(PedalLineJoint::None);
+    pedal->SetStartJoint(PedalLineJoint::None);
+
+    return FUNCTOR_CONTINUE;
+}
+
 FunctorCode ResetDataFunctor::VisitRepeatMark(RepeatMark *repeatMark)
 {
     // Call parent one too
@@ -841,6 +854,17 @@ FunctorCode ResetHorizontalAlignmentFunctor::VisitSystem(System *system)
 {
     system->SetDrawingXRel(0);
     system->ResetDrawingAbbrLabelsWidth();
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode ResetHorizontalAlignmentFunctor::VisitTempo(Tempo *tempo)
+{
+    // Call parent one too
+    this->VisitFloatingObject(tempo);
+
+    // The shift is set again by AdjustTempoFunctor once the measure is aligned
+    tempo->ResetDrawingXRelative();
 
     return FUNCTOR_CONTINUE;
 }

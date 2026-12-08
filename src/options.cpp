@@ -51,7 +51,7 @@ const std::map<int, std::string> Option::s_multiRestStyle = { { MULTIRESTSTYLE_a
     { MULTIRESTSTYLE_default, "default" }, { MULTIRESTSTYLE_block, "block" }, { MULTIRESTSTYLE_symbols, "symbols" } };
 
 const std::map<int, std::string> Option::s_pedalStyle = { { PEDALSTYLE_NONE, "auto" }, { PEDALSTYLE_line, "line" },
-    { PEDALSTYLE_pedstar, "pedstar" }, { PEDALSTYLE_altpedstar, "altpedstar" } };
+    { PEDALSTYLE_pedline, "pedline" }, { PEDALSTYLE_pedstar, "pedstar" }, { PEDALSTYLE_altpedstar, "altpedstar" } };
 
 const std::map<int, std::string> Option::s_systemDivider = { { SYSTEMDIVIDER_none, "none" },
     { SYSTEMDIVIDER_auto, "auto" }, { SYSTEMDIVIDER_left, "left" }, { SYSTEMDIVIDER_left_right, "left-right" } };
@@ -78,28 +78,28 @@ void Option::SetShortOption(char shortOption, bool isCmdOnly)
 bool Option::SetValueBool(bool value)
 {
     // If not overriden
-    LogError("Unsupported type bool for %s", m_key.c_str());
+    LogError("Unsupported type bool for {}", m_key);
     return false;
 }
 
 bool Option::SetValueDbl(double value)
 {
     // If not overriden
-    LogError("Unsupported type double for %s", m_key.c_str());
+    LogError("Unsupported type double for {}", m_key);
     return false;
 }
 
 bool Option::SetValueArray(const std::vector<std::string> &values)
 {
     // If not overriden
-    LogError("Unsupported type array for %s", m_key.c_str());
+    LogError("Unsupported type array for {}", m_key);
     return false;
 }
 
 bool Option::SetValue(const std::string &value)
 {
     // If not overriden
-    LogError("Unsupported type string for %s", m_key.c_str());
+    LogError("Unsupported type string for {}", m_key);
     return false;
 }
 
@@ -254,8 +254,7 @@ void OptionDbl::Init(double defaultValue, double minValue, double maxValue, bool
 bool OptionDbl::SetValue(const std::string &value)
 {
     if (!IsValidDouble(value)) {
-        LogError("Unable to set parameter value %s for '%s'; conversion to double failed", value.c_str(),
-            this->GetKey().c_str());
+        LogError("Unable to set parameter value {} for '{}'; conversion to double failed", value, this->GetKey());
         return false;
     }
     // Convert string to double
@@ -267,12 +266,12 @@ bool OptionDbl::SetValue(const std::string &value)
 
 std::string OptionDbl::GetStrValue() const
 {
-    return StringFormat("%f", m_value);
+    return StringFormat("{}", m_value);
 }
 
 std::string OptionDbl::GetDefaultStrValue() const
 {
-    return StringFormat("%f", m_defaultValue);
+    return StringFormat("{}", m_defaultValue);
 }
 
 bool OptionDbl::SetValueDbl(double value)
@@ -293,8 +292,8 @@ double OptionDbl::GetUnfactoredValue() const
 bool OptionDbl::SetValue(double value)
 {
     if ((value < m_minValue) || (value > m_maxValue)) {
-        LogError("Parameter value %f for '%s' out of bounds; default is %f, minimum %f, and maximum %f", value,
-            this->GetKey().c_str(), m_defaultValue, m_minValue, m_maxValue);
+        LogError("Parameter value {} for '{}' out of bounds; default is {}, minimum {}, and maximum {}", value,
+            this->GetKey(), m_defaultValue, m_minValue, m_maxValue);
         return false;
     }
     m_value = value;
@@ -339,8 +338,7 @@ bool OptionInt::SetValueDbl(double value)
 bool OptionInt::SetValue(const std::string &value)
 {
     if (!IsValidInteger(value)) {
-        LogError("Unable to set parameter value %s for '%s'; conversion to integer failed", value.c_str(),
-            this->GetKey().c_str());
+        LogError("Unable to set parameter value {} for '{}'; conversion to integer failed", value, this->GetKey());
         return false;
     }
     // Convert string to int
@@ -352,12 +350,12 @@ bool OptionInt::SetValue(const std::string &value)
 
 std::string OptionInt::GetStrValue() const
 {
-    return StringFormat("%d", m_value);
+    return StringFormat("{}", m_value);
 }
 
 std::string OptionInt::GetDefaultStrValue() const
 {
-    return StringFormat("%d", m_defaultValue);
+    return StringFormat("{}", m_defaultValue);
 }
 
 int OptionInt::GetValue() const
@@ -373,8 +371,8 @@ int OptionInt::GetUnfactoredValue() const
 bool OptionInt::SetValue(int value)
 {
     if ((value < m_minValue) || (value > m_maxValue)) {
-        LogError("Parameter value %d for '%s' out of bounds; default is %d, minimum %d, and maximum %d", value,
-            this->GetKey().c_str(), m_defaultValue, m_minValue, m_maxValue);
+        LogError("Parameter value {} for '{}' out of bounds; default is {}, minimum {}, and maximum {}", value,
+            this->GetKey(), m_defaultValue, m_minValue, m_maxValue);
         return false;
     }
     m_value = value;
@@ -535,7 +533,7 @@ bool OptionIntMap::SetValue(const std::string &value)
             m_value = it->first;
             return true;
         }
-    LogError("Parameter '%s' not valid for '%s'", value.c_str(), this->GetKey().c_str());
+    LogError("Parameter '{}' not valid for '{}'", value, this->GetKey());
     return false;
 }
 
@@ -627,7 +625,7 @@ bool OptionStaffrel::SetValue(const std::string &value)
     AttConverter converter;
     data_STAFFREL staffrel = converter.StrToStaffrel(value);
     if (staffrel == STAFFREL_NONE) {
-        LogError("Parameter '%s' not valid", value.c_str());
+        LogError("Parameter '{}' not valid", value);
         return false;
     }
     m_value = staffrel;
@@ -696,7 +694,7 @@ bool OptionJson::SetValue(const std::string &value)
                 ok = true;
             }
             else {
-                LogError("Input file '%s' is not valid or contains errors", value.c_str());
+                LogError("Input file '{}' is not valid or contains errors", value);
             }
         }
     }
@@ -922,9 +920,8 @@ Options::Options()
 
     m_inputFrom.SetInfo("Input from",
         "Select input format from: \"abc\", \"cmme.xml\", \"darms\", \"esac\", \"gabc\", \"humdrum\", "
-        "\"mei\", \"pae\", "
-        "\"volpiano\", \"xml\" "
-        "(musicxml), \"musicxml-hum\" (musicxml via humdrum) or \"mei-pb-serialized\"");
+        "\"mei\", \"pae\", \"volpiano\", \"xml\" (deprecated), "
+        "\"musicxml\", \"musicxml-hum\" (musicxml via humdrum) or \"mei-pb-serialized\"");
     m_inputFrom.Init("mei");
     m_inputFrom.SetKey("inputFrom");
     m_inputFrom.SetShortOption('f', false);
@@ -962,7 +959,7 @@ Options::Options()
 
     m_outputTo.SetInfo("Output to",
         "Select output format to: \"mei\", \"mei-pb\", \"mei-facs\", \"mei-basic\", \"svg\", \"midi\", \"timemap\", "
-        "\"expansionmap\", \"humdrum\", \"pae\" or \"mei-pb-serialized\"");
+        "\"expansionmap\", \"humdrum\", \"pae\", \"musicxml\" or \"mei-pb-serialized\"");
     m_outputTo.Init("svg");
     m_outputTo.SetKey("outputTo");
     m_outputTo.SetShortOption('t', true);
@@ -2042,11 +2039,14 @@ bool Options::SetOutputTo(std::string const &outputTo)
     else if (outputTo == "pae") {
         m_outputToFormat = PAE;
     }
+    else if (outputTo == "musicxml") {
+        m_outputToFormat = MUSICXML;
+    }
     else if (outputTo == "mei-pb-serialized") {
         m_outputToFormat = SERIALIZATION;
     }
     else if (outputTo != "svg") {
-        LogError("Output format '%s' is not supported", outputTo.c_str());
+        LogError("Output format '{}' is not supported", outputTo);
         return false;
     }
     return true;
@@ -2082,6 +2082,7 @@ bool Options::SetInputFrom(std::string const &inputFrom)
         m_inputFromFormat = MEI;
     }
     else if ((inputFrom == "musicxml") || (inputFrom == "xml")) {
+        if (inputFrom == "xml") LogWarning("Input from 'xml' is deprecated, use 'musicxml' instead");
         m_inputFromFormat = MUSICXML;
     }
     else if (inputFrom == "md") {
@@ -2106,7 +2107,7 @@ bool Options::SetInputFrom(std::string const &inputFrom)
         m_inputFromFormat = AUTO;
     }
     else {
-        LogError("Input format '%s' is not supported", inputFrom.c_str());
+        LogError("Input format '{}' is not supported", inputFrom);
         return false;
     }
     return true;
@@ -2171,14 +2172,14 @@ void Options::Sync()
         }
         else if (jsonValue * 2.0 != pair.second->GetValue()) {
             LogWarning(
-                "The engraving default '%s' is skipped because the corresponding option '%s' was set before to %f.",
-                pair.first.c_str(), pair.second->GetKey().c_str(), pair.second->GetValue());
+                "The engraving default '{}' is skipped because the corresponding option '{}' was set before to {}.",
+                pair.first, pair.second->GetKey(), pair.second->GetValue());
         }
         unmatchedKeys.erase(pair.first);
     }
 
     std::for_each(unmatchedKeys.cbegin(), unmatchedKeys.cend(),
-        [](const std::string &key) { LogError("Unsupported engraving default '%s'", key.c_str()); });
+        [](const std::string &key) { LogError("Unsupported engraving default '{}'", key); });
 }
 
 void Options::Register(Option *option, const std::string &key, OptionGrp *grp)

@@ -68,6 +68,7 @@ public:
     FunctorCode VisitNc(Nc *nc) override;
     FunctorCode VisitObject(Object *object) override;
     FunctorCode VisitPage(Page *page) override;
+    FunctorCode VisitPedal(Pedal *pedal) override;
     FunctorCode VisitRepeatMark(RepeatMark *repeatMark) override;
     FunctorCode VisitRest(Rest *rest) override;
     FunctorCode VisitSection(Section *section) override;
@@ -144,6 +145,7 @@ public:
     FunctorCode VisitRest(Rest *rest) override;
     FunctorCode VisitScoreDef(ScoreDef *scoreDef) override;
     FunctorCode VisitSystem(System *system) override;
+    FunctorCode VisitTempo(Tempo *tempo) override;
     FunctorCode VisitTuplet(Tuplet *tuplet) override;
     FunctorCode VisitTupletBracket(TupletBracket *tupletBracket) override;
     FunctorCode VisitTupletNum(TupletNum *tupletNum) override;

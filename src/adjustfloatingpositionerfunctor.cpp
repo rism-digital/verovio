@@ -10,6 +10,7 @@
 //----------------------------------------------------------------------------
 
 #include "doc.h"
+#include "pedal.h"
 #include "staff.h"
 #include "staffdef.h"
 #include "system.h"
@@ -138,6 +139,22 @@ FunctorCode AdjustFloatingPositionersFunctor::VisitStaffAlignment(StaffAlignment
 
         // Find all the overflowing elements from the staff that overlap horizontally
         for (BoundingBox *bbox : overflowBoxes) {
+            if (m_classId == PEDAL) {
+                // Chained pedal line segments (e.g., joined at a bounce notch) share the same transition point,
+                // so their stroke caps overlap horizontally by one line width. Skip collision adjustment between
+                // them so successive segments stay on the same baseline instead of stair-stepping downward.
+                const FloatingPositioner *otherPos = dynamic_cast<const FloatingPositioner *>(bbox);
+                if (otherPos && otherPos->GetObject()->Is(PEDAL)) {
+                    const Pedal *currPedal = vrv_cast<const Pedal *>(positioner->GetObject());
+                    const Pedal *otherPedal = vrv_cast<const Pedal *>(otherPos->GetObject());
+                    if (((otherPedal->GetEndJoint() != PedalLineJoint::None)
+                            && (otherPedal->GetEnd() == currPedal->GetStart()))
+                        || ((currPedal->GetEndJoint() != PedalLineJoint::None)
+                            && (currPedal->GetEnd() == otherPedal->GetStart()))) {
+                        continue;
+                    }
+                }
+            }
             if (positioner->HasHorizontalOverlapWith(bbox, drawingUnit)) {
                 // update the yRel accordingly
                 positioner->CalcDrawingYRel(m_doc, staffAlignment, bbox);

@@ -149,7 +149,7 @@ void MIDIBuilder::Build(Doc &doc)
                 tuningDef = buffer.str();
             }
             else {
-                LogError("Tuning file '%s' is not recognized", midiTuningFile.c_str());
+                LogError("Tuning file '{}' is not recognized", midiTuningFile);
             }
         }
         else {
@@ -162,7 +162,7 @@ void MIDIBuilder::Build(Doc &doc)
             }
             else {
                 delete tuning;
-                LogWarning("Error parsing tuning %s", f.good() ? "file" : "definition");
+                LogWarning("Error parsing tuning {}", f.good() ? "file" : "definition");
             }
         }
     }
@@ -208,7 +208,7 @@ void MIDIBuilder::Build(Doc &doc)
                     midiTrack = instrDef->GetMidiTrack();
                     this->EnsureTrack(midiTrack);
                     if (midiTrack > 255) {
-                        LogWarning("A high MIDI track number was assigned to staff %d", staffDef->GetN());
+                        LogWarning("A high MIDI track number was assigned to staff {}", staffDef->GetN());
                     }
                 }
                 if (instrDef->HasMidiInstrnum()) {
@@ -282,7 +282,7 @@ void MIDIBuilder::Build(Doc &doc)
             generateMIDI.SetInstrDef(instrDef);
             generateMIDI.SetCustomTuning(scoreDef->GetCustomTuning());
 
-            // LogDebug("Exporting track %d ----------------", midiTrack);
+            // LogDebug("Exporting track {} ----------------", midiTrack);
             doc.Process(generateMIDI);
 
             tempoEventTicks = generateMIDI.GetTempoEventTicks();
@@ -332,22 +332,15 @@ void MIDIBuilder::AddNoteOff(int track, int tick, int channel, int key)
     event.data1 = key & 0x7f;
 }
 
-void MIDIBuilder::AddSustainPedal(int track, int tick, int channel, bool on)
+void MIDIBuilder::AddControlChange(int track, int tick, int channel, int controller, int value)
 {
-    if (m_midiFile) {
-        if (on) {
-            m_midiFile->addSustainPedalOn(track, tick, channel);
-        }
-        else {
-            m_midiFile->addSustainPedalOff(track, tick, channel);
-        }
-    }
+    const int clampedValue = std::clamp(value, 0, 127);
+    if (m_midiFile) m_midiFile->addController(track, tick, channel, controller, clampedValue);
     if (!m_jsonTracks) return;
-    // The sustain pedal is controller 64.
     Event &event = this->AddJsonEvent(track, EventType::Controller, tick);
     event.channel = channel & 0x0f;
-    event.data1 = 64;
-    event.data2 = on ? 127 : 0;
+    event.data1 = controller & 0x7f;
+    event.data2 = clampedValue;
 }
 
 void MIDIBuilder::AddProgramChange(int track, int tick, int channel, int program)

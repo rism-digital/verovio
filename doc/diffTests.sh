@@ -3,7 +3,7 @@
 # This script need to be run from ./doc in the branch with the changes
 # add parameter true to rebuild the develop (reference) branch and tests
 
-# The path to the directory of tests in verovio.org
+# The path to the directory of the verovio-test-suite repository
 testdir="/Users/laurent/Documents/verovio/gh-pages/_tests"
 # The path to the directory of musicxml tests
 testmusicxmldir="/Users/laurent/Documents/verovio/gh-pages/musicxmlTestSuite"
@@ -64,6 +64,6 @@ $PYTHON ../../doc/test-suite.py "$testmusicxmldir" "$indir2"
 
 $PYTHON ../../doc/test-suite-diff.py "$indir2" "$indir1" "$outdir"
 
-$PYTHON ../../doc/test-suite-roundtrip.py "$testdir" "$outdir"
+$PYTHON ../../doc/test-suite-roundtrip.py "$testdir" "$outdir" || exit $?
 
 open $outdir/index.html

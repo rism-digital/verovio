@@ -113,14 +113,14 @@ AttAnnotLog::AttAnnotLog() : Att()
 
 void AttAnnotLog::ResetAnnotLog()
 {
-    m_func = "";
+    m_func = annotLog_FUNC_NONE;
 }
 
 bool AttAnnotLog::ReadAnnotLog(pugi::xml_node element, bool removeAttr)
 {
     bool hasAttribute = false;
     if (element.attribute("func")) {
-        this->SetFunc(StrToStr(element.attribute("func").value()));
+        this->SetFunc(StrToAnnotLogFunc(element.attribute("func").value()));
         if (removeAttr) element.remove_attribute("func");
         hasAttribute = true;
     }
@@ -131,7 +131,7 @@ bool AttAnnotLog::WriteAnnotLog(pugi::xml_node element)
 {
     bool wroteAttribute = false;
     if (this->HasFunc()) {
-        element.append_attribute("func") = StrToStr(this->GetFunc()).c_str();
+        element.append_attribute("func") = AnnotLogFuncToStr(this->GetFunc()).c_str();
         wroteAttribute = true;
     }
     return wroteAttribute;
@@ -139,7 +139,7 @@ bool AttAnnotLog::WriteAnnotLog(pugi::xml_node element)
 
 bool AttAnnotLog::HasFunc() const
 {
-    return (m_func != "");
+    return (m_func != annotLog_FUNC_NONE);
 }
 
 //----------------------------------------------------------------------------
@@ -5733,6 +5733,46 @@ bool AttStaffGroupingSym::HasSymbol() const
 }
 
 //----------------------------------------------------------------------------
+// AttStaffGrpIdent
+//----------------------------------------------------------------------------
+
+AttStaffGrpIdent::AttStaffGrpIdent() : Att()
+{
+    this->ResetStaffGrpIdent();
+}
+
+void AttStaffGrpIdent::ResetStaffGrpIdent()
+{
+    m_staffgrp = MEI_UNSET;
+}
+
+bool AttStaffGrpIdent::ReadStaffGrpIdent(pugi::xml_node element, bool removeAttr)
+{
+    bool hasAttribute = false;
+    if (element.attribute("staffgrp")) {
+        this->SetStaffgrp(StrToInt(element.attribute("staffgrp").value()));
+        if (removeAttr) element.remove_attribute("staffgrp");
+        hasAttribute = true;
+    }
+    return hasAttribute;
+}
+
+bool AttStaffGrpIdent::WriteStaffGrpIdent(pugi::xml_node element)
+{
+    bool wroteAttribute = false;
+    if (this->HasStaffgrp()) {
+        element.append_attribute("staffgrp") = IntToStr(this->GetStaffgrp()).c_str();
+        wroteAttribute = true;
+    }
+    return wroteAttribute;
+}
+
+bool AttStaffGrpIdent::HasStaffgrp() const
+{
+    return (m_staffgrp != MEI_UNSET);
+}
+
+//----------------------------------------------------------------------------
 // AttStaffIdent
 //----------------------------------------------------------------------------
 
@@ -6033,6 +6073,7 @@ void AttStems::ResetStems()
     m_stemMod = STEMMODIFIER_NONE;
     m_stemPos = STEMPOSITION_NONE;
     m_stemSameas = "";
+    m_stemSplit = stems_STEMSPLIT_NONE;
     m_stemVisible = BOOLEAN_NONE;
     m_stemX = 0.0;
     m_stemY = 0.0;
@@ -6064,6 +6105,11 @@ bool AttStems::ReadStems(pugi::xml_node element, bool removeAttr)
     if (element.attribute("stem.sameas")) {
         this->SetStemSameas(StrToStr(element.attribute("stem.sameas").value()));
         if (removeAttr) element.remove_attribute("stem.sameas");
+        hasAttribute = true;
+    }
+    if (element.attribute("stem.split")) {
+        this->SetStemSplit(StrToStemsStemsplit(element.attribute("stem.split").value()));
+        if (removeAttr) element.remove_attribute("stem.split");
         hasAttribute = true;
     }
     if (element.attribute("stem.visible")) {
@@ -6107,6 +6153,10 @@ bool AttStems::WriteStems(pugi::xml_node element)
         element.append_attribute("stem.sameas") = StrToStr(this->GetStemSameas()).c_str();
         wroteAttribute = true;
     }
+    if (this->HasStemSplit()) {
+        element.append_attribute("stem.split") = StemsStemsplitToStr(this->GetStemSplit()).c_str();
+        wroteAttribute = true;
+    }
     if (this->HasStemVisible()) {
         element.append_attribute("stem.visible") = BooleanToStr(this->GetStemVisible()).c_str();
         wroteAttribute = true;
@@ -6145,6 +6195,11 @@ bool AttStems::HasStemPos() const
 bool AttStems::HasStemSameas() const
 {
     return (m_stemSameas != "");
+}
+
+bool AttStems::HasStemSplit() const
+{
+    return (m_stemSplit != stems_STEMSPLIT_NONE);
 }
 
 bool AttStems::HasStemVisible() const

@@ -8,11 +8,14 @@
 #ifndef __VRV_IOMUSXML_H__
 #define __VRV_IOMUSXML_H__
 
+#include <algorithm>
+#include <functional>
 #include <map>
 #include <optional>
 #include <queue>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 //----------------------------------------------------------------------------
@@ -69,29 +72,64 @@ class Trill;
 namespace musicxml {
 
     struct OpenSlur {
-        OpenSlur(int measureCount, short int number, curvature_CURVEDIR curvedir)
+        OpenSlur(int measureCount, curvature_CURVEDIR curvedir)
         {
             m_measureCount = measureCount;
-            m_number = number;
             m_curvedir = curvedir;
         }
 
         int m_measureCount;
-        short int m_number;
         curvature_CURVEDIR m_curvedir;
     };
 
-    struct CloseSlur {
-        CloseSlur(int measureCount, short int number, curvature_CURVEDIR curvedir)
+    template <typename Key, typename Start, typename Stop> class Spanners {
+    public:
+        explicit Spanners(std::function<void(const Start &, const Stop &)> join) : m_join(join) {}
+
+        void Open(const Key &key, const Start &start)
         {
-            m_measureCount = measureCount;
-            m_number = number;
-            m_curvedir = curvedir;
+            typename std::vector<std::pair<Key, Stop>>::iterator stop = std::find_if(m_stops.begin(), m_stops.end(),
+                [&key](const std::pair<Key, Stop> &waiting) { return waiting.first == key; });
+            if (stop == m_stops.end()) {
+                m_starts.push_back({ key, start });
+                return;
+            }
+            m_join(start, stop->second);
+            m_stops.erase(stop);
         }
 
-        int m_measureCount;
-        short int m_number;
-        curvature_CURVEDIR m_curvedir;
+        void Close(const Key &key, const Stop &stop)
+        {
+            typename std::vector<std::pair<Key, Start>>::reverse_iterator latest = std::find_if(m_starts.rbegin(),
+                m_starts.rend(), [&key](const std::pair<Key, Start> &open) { return open.first == key; });
+            if (latest == m_starts.rend()) {
+                m_stops.push_back({ key, stop });
+                return;
+            }
+            m_join(latest->second, stop);
+            m_starts.erase(std::next(latest).base());
+        }
+
+        void CloseAll(const Key &key, const Stop &stop)
+        {
+            typename std::vector<std::pair<Key, Start>>::iterator closed = std::stable_partition(m_starts.begin(),
+                m_starts.end(), [&key](const std::pair<Key, Start> &open) { return open.first != key; });
+            if (closed == m_starts.end()) {
+                m_stops.push_back({ key, stop });
+                return;
+            }
+            std::for_each(closed, m_starts.end(),
+                [this, &stop](const std::pair<Key, Start> &open) { m_join(open.second, stop); });
+            m_starts.erase(closed, m_starts.end());
+        }
+
+        std::vector<std::pair<Key, Start>> DropStarts() { return std::exchange(m_starts, {}); }
+        std::vector<std::pair<Key, Stop>> DropStops() { return std::exchange(m_stops, {}); }
+
+    private:
+        std::function<void(const Start &, const Stop &)> m_join;
+        std::vector<std::pair<Key, Start>> m_starts;
+        std::vector<std::pair<Key, Stop>> m_stops;
     };
 
     struct OpenSpanner {
@@ -172,15 +210,21 @@ namespace musicxml {
 
     struct FineInfo {
         FineInfo() { m_fine = false; }
-        FineInfo(bool fine) { m_fine = fine; }
+        FineInfo(bool fine, const std::list<int> &times)
+        {
+            m_fine = fine;
+            m_times = times;
+        }
 
         bool m_fine;
+        std::list<int> m_times;
     };
 
     struct SectionInfo {
         SectionInfo(bool repeatStart = false)
         {
             m_visited = 0;
+            m_played = 0;
             m_classId = SECTION;
             m_target = NULL;
             m_repeatStart = repeatStart;
@@ -188,6 +232,7 @@ namespace musicxml {
         SectionInfo(const EndingInfo &endingInfo)
         {
             m_visited = 0;
+            m_played = 0;
             m_classId = ENDING;
             m_target = NULL;
             m_endingInfo = endingInfo;
@@ -196,6 +241,7 @@ namespace musicxml {
         SectionInfo(const RepeatInfo &repeatInfo)
         {
             m_visited = 0;
+            m_played = 0;
             m_classId = SECTION;
             m_target = NULL;
             m_repeatInfo = repeatInfo;
@@ -216,7 +262,8 @@ namespace musicxml {
         bool m_repeatStart;
         JumpInfo m_jumpInfo;
         FineInfo m_fineInfo;
-        int m_visited;
+        int m_visited; // times visited (a repeat counts once)
+        int m_played; // times played (each pass counted separately)
     };
 
     struct ClefChange {
@@ -236,19 +283,6 @@ namespace musicxml {
         Clef *m_clef;
         int m_scoreOnset; // the score position of clef change
         bool m_afterBarline = false; // musicXML attribute
-    };
-
-    struct OpenDashes {
-        OpenDashes(const int dirN, int staffNum, const int measureCount)
-        {
-            m_dirN = dirN;
-            m_staffNum = staffNum;
-            m_measureCount = measureCount;
-        }
-
-        int m_dirN; // direction number
-        int m_staffNum;
-        int m_measureCount; // measure number of dashes start
     };
 
     struct OpenTie {
@@ -495,16 +529,12 @@ private:
     void UpdateMeasureDuration();
 
     /*
-     * @name Methods for opening and closing ties and slurs.
-     * Opened ties and slurs are stacked together with musicxml::OpenTie
-     * and musicxml::OpenSlur objects.
-     * Slur starts and ends are matched based on its number.
+     * @name Methods for opening and closing ties.
+     * Opened ties are stacked together with musicxml::OpenTie objects.
      */
     ///@{
     void OpenTie(Note *note, Tie *tie, int layerNum);
     void CloseTie(Note *note, int layerNum);
-    void OpenSlur(Measure *measure, short int number, Slur *slur, curvature_CURVEDIR dir);
-    void CloseSlur(Measure *measure, short int number, LayerElement *element, curvature_CURVEDIR dir);
     void CloseBeamSpan(Staff *staff, Layer *layer, LayerElement *element);
     void MatchTies(bool matchLayers);
     bool MatchTieNotes(const Note *start, const Note *end) const;
@@ -677,10 +707,8 @@ private:
     /* To remember current layer to properly handle layers/staves/cross-staff elements */
     Layer *m_currentLayer = NULL;
     bool m_isLayerInitialized = false;
-    /* The stack for open slurs */
-    std::vector<std::pair<Slur *, musicxml::OpenSlur>> m_slurStack;
-    /* The stack for slur stops that might come before the slur has been opened */
-    std::vector<std::pair<LayerElement *, musicxml::CloseSlur>> m_slurStopStack;
+    musicxml::Spanners<int, std::pair<Slur *, musicxml::OpenSlur>, std::pair<LayerElement *, curvature_CURVEDIR>>
+        m_slurs;
     /* The stack for open ties */
     std::vector<musicxml::OpenTie> m_tieStack;
     /* The stack for tie stops that might come before that tie was opened */
@@ -701,12 +729,11 @@ private:
     std::optional<musicxml::FineInfo> m_fineInfo;
     /* The list of sections/endings to be inserted at the end of XML import */
     std::vector<std::pair<musicxml::SectionInfo, std::vector<Measure *>>> m_sections;
-    /* The stack of open dashes (direction-type) containing *ControlElement, OpenDashes */
-    std::vector<std::pair<ControlElement *, musicxml::OpenDashes>> m_openDashesStack;
+    musicxml::Spanners<std::pair<int, int>, std::pair<ControlElement *, int>, std::pair<int, double>> m_dashes;
     /* The stacks for ControlElements */
     std::vector<Dir *> m_dirStack;
     std::vector<Dynam *> m_dynamStack;
-    std::vector<Gliss *> m_glissStack;
+    musicxml::Spanners<std::pair<int, std::string>, Gliss *, std::string> m_glisses;
     std::vector<Harm *> m_harmStack;
     std::vector<Octave *> m_octaveStack;
     std::vector<Pedal *> m_pedalStack;

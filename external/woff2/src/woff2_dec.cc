@@ -1206,7 +1206,7 @@ bool ReadWOFF2Header(const uint8_t* data, size_t length, WOFF2Header* hdr) {
     }
   }
 
-  const uint64_t first_table_offset = ComputeOffsetToFirstTable(*hdr);
+  //const uint64_t first_table_offset = ComputeOffsetToFirstTable(*hdr);
 
   hdr->compressed_offset = file.offset();
   if (PREDICT_FALSE(hdr->compressed_offset >
@@ -1214,7 +1214,7 @@ bool ReadWOFF2Header(const uint8_t* data, size_t length, WOFF2Header* hdr) {
     return FONT_COMPRESSION_FAILURE();
   }
   uint64_t src_offset = Round4(hdr->compressed_offset + hdr->compressed_length);
-  uint64_t dst_offset = first_table_offset;
+  //uint64_t dst_offset = first_table_offset;
 
 
   if (PREDICT_FALSE(src_offset > length)) {

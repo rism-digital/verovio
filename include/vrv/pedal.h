@@ -16,7 +16,8 @@
 
 namespace vrv {
 
-class System;
+enum class PedalLineJoint : int8_t { None = 0, Bounce, Step, Connected };
+
 //----------------------------------------------------------------------------
 // Pedal
 //----------------------------------------------------------------------------
@@ -28,6 +29,8 @@ class Pedal : public ControlElement,
               public TimeSpanningInterface,
               public AttExtSymAuth,
               public AttExtSymNames,
+              public AttLineRend,
+              public AttLineRendBase,
               public AttPedalLog,
               public AttPedalVis,
               public AttPlacementRelStaff,
@@ -62,11 +65,21 @@ public:
     ////@}
 
     /**
-     * @name Setter and getter of the bounce flag
+     * @name Setters and getters of the pedal line segment joints
      */
     ///@{
-    bool EndsWithBounce() const { return m_endsWithBounce; }
-    void EndsWithBounce(bool endsWithBounce) { m_endsWithBounce = endsWithBounce; }
+    PedalLineJoint GetEndJoint() const { return m_endJoint; }
+    void SetEndJoint(PedalLineJoint endJoint) { m_endJoint = endJoint; }
+    PedalLineJoint GetStartJoint() const { return m_startJoint; }
+    void SetStartJoint(PedalLineJoint startJoint) { m_startJoint = startJoint; }
+    ///@}
+
+    /**
+     * @name Setter and getter for the resolved drawing pedal style
+     */
+    ///@{
+    data_PEDALSTYLE GetDrawingStyle() const { return m_drawingPedalStyle; }
+    void SetDrawingStyle(data_PEDALSTYLE drawingPedalStyle) { m_drawingPedalStyle = drawingPedalStyle; }
     ///@}
 
     /**
@@ -75,9 +88,9 @@ public:
     char32_t GetPedalGlyph() const;
 
     /**
-     * Get the pedal form based on the options and corresponding attributes from <pedal> and <scoreDef>
+     * Calculate the pedal line width based on @lwidth or the pedalLineThickness option
      */
-    data_PEDALSTYLE GetPedalForm(const Doc *doc, const System *system) const;
+    int GetLineWidth(const Doc *doc, int unit) const;
 
     //----------//
     // Functors //
@@ -95,9 +108,14 @@ public:
 
 private:
     /**
-     * Flag indicating if following pedal mark is a bounce
+     * Joint types at the start and end of a continuous pedal line segment
      */
-    bool m_endsWithBounce;
+    PedalLineJoint m_endJoint;
+    PedalLineJoint m_startJoint;
+    /**
+     * Resolved pedal style used for drawing
+     */
+    data_PEDALSTYLE m_drawingPedalStyle;
 };
 
 } // namespace vrv

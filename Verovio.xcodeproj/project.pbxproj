@@ -317,6 +317,12 @@
 		4D308104203DB6B500BC44F6 /* ref.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D308103203DB6B500BC44F6 /* ref.cpp */; };
 		4D308105203DB6B500BC44F6 /* ref.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D308103203DB6B500BC44F6 /* ref.cpp */; };
 		4D308106203DB6B500BC44F6 /* ref.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D308103203DB6B500BC44F6 /* ref.cpp */; };
+		4D3505F430C83E9000849B89 /* clipboard.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D3505F330C83E9000849B89 /* clipboard.h */; };
+		4D3505F530C83E9000849B89 /* clipboard.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D3505F330C83E9000849B89 /* clipboard.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D3505F730C83EA000849B89 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3505F630C83EA000849B89 /* clipboard.cpp */; };
+		4D3505F830C83EA000849B89 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3505F630C83EA000849B89 /* clipboard.cpp */; };
+		4D3505F930C83EA000849B89 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3505F630C83EA000849B89 /* clipboard.cpp */; };
+		4D3505FA30C83EA000849B89 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3505F630C83EA000849B89 /* clipboard.cpp */; };
 		4D3C3F0C294B89AF009993E6 /* ornam.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3C3F0B294B89AF009993E6 /* ornam.cpp */; };
 		4D3C3F0D294B89AF009993E6 /* ornam.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3C3F0B294B89AF009993E6 /* ornam.cpp */; };
 		4D3C3F0E294B89AF009993E6 /* ornam.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D3C3F0B294B89AF009993E6 /* ornam.cpp */; };
@@ -488,12 +494,12 @@
 		4D89F910201771AE00A4D336 /* num.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D89F90D201771AE00A4D336 /* num.cpp */; };
 		4D89F9122018A93300A4D336 /* svg.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D89F9112018A93200A4D336 /* svg.cpp */; };
 		4D8C59533015F2360063E9C2 /* iogabc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6D7647A12FA66C68004F9EDA /* iogabc.cpp */; };
-		4D90E60E30B9B31600536E76 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D90E60D30B9B31600536E76 /* clipboard.cpp */; };
-		4D90E60F30B9B31600536E76 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D90E60D30B9B31600536E76 /* clipboard.cpp */; };
-		4D90E61030B9B31600536E76 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D90E60D30B9B31600536E76 /* clipboard.cpp */; };
-		4D90E61130B9B31600536E76 /* clipboard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D90E60D30B9B31600536E76 /* clipboard.cpp */; };
-		4D90E61330B9B32C00536E76 /* clipboard.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D90E61230B9B32C00536E76 /* clipboard.h */; };
-		4D90E61430B9B32C00536E76 /* clipboard.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D90E61230B9B32C00536E76 /* clipboard.h */; };
+		4D90E60630B5E90700536E76 /* iomusxmloutput.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D90E60530B5E90700536E76 /* iomusxmloutput.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D90E60730B5E90700536E76 /* iomusxmloutput.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D90E60530B5E90700536E76 /* iomusxmloutput.h */; };
+		4D90E60930B5E92400536E76 /* iomusxmloutput.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D90E60830B5E92400536E76 /* iomusxmloutput.cpp */; };
+		4D90E60A30B5E92400536E76 /* iomusxmloutput.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D90E60830B5E92400536E76 /* iomusxmloutput.cpp */; };
+		4D90E60B30B5E92400536E76 /* iomusxmloutput.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D90E60830B5E92400536E76 /* iomusxmloutput.cpp */; };
+		4D90E60C30B5E92400536E76 /* iomusxmloutput.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D90E60830B5E92400536E76 /* iomusxmloutput.cpp */; };
 		4D94721D20CA701000C780C8 /* linkinginterface.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D94721C20CA701000C780C8 /* linkinginterface.h */; };
 		4D94721F20CA702C00C780C8 /* linkinginterface.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D94721E20CA702C00C780C8 /* linkinginterface.cpp */; };
 		4D94722020CA702C00C780C8 /* linkinginterface.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D94721E20CA702C00C780C8 /* linkinginterface.cpp */; };
@@ -1874,7 +1880,7 @@
 		F10000140000000000000000 /* verovio-brotli.c in Sources */ = {isa = PBXBuildFile; fileRef = F10000050000000000000000 /* verovio-brotli.c */; settings = {COMPILER_FLAGS = "-Os -DBROTLI_STATIC -I$(SRCROOT)/external/brotli/c/include"; }; };
 		F10000210000000000000000 /* fontstore.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F10000010000000000000000 /* fontstore.cpp */; settings = {COMPILER_FLAGS = "-I$(SRCROOT)/external/harfbuzz/src -I$(SRCROOT)/external/woff2/include -I$(SRCROOT)/external/woff2/src -I$(SRCROOT)/external/brotli/c/include"; }; };
 		F10000220000000000000000 /* verovio-harfbuzz.cc in Sources */ = {isa = PBXBuildFile; fileRef = F10000030000000000000000 /* verovio-harfbuzz.cc */; settings = {COMPILER_FLAGS = "-Oz -DHB_LEAN -DHB_MINI -DHB_OPTIMIZE_SIZE_MORE -DHB_CONFIG_OVERRIDE_H=\\\"verovio-hb-config.h\\\""; }; };
-		F10000230000000000000000 /* verovio-woff2.cc in Sources */ = {isa = PBXBuildFile; fileRef = F10000040000000000000000 /* verovio-woff2.cc */; settings = {COMPILER_FLAGS = "-Os -I$(SRCROOT)/external/woff2/include -I$(SRCROOT)/external/brotli/c/include"; }; };
+		F10000230000000000000000 /* verovio-woff2.cc in Sources */ = {isa = PBXBuildFile; fileRef = F10000040000000000000000 /* verovio-woff2.cc */; settings = {COMPILER_FLAGS = "-Os -I$(SRCROOT)/external/woff2/include -I$(SRCROOT)/external/brotli/c/include -Wno-shorten-64-to-32"; }; };
 		F10000240000000000000000 /* verovio-brotli.c in Sources */ = {isa = PBXBuildFile; fileRef = F10000050000000000000000 /* verovio-brotli.c */; settings = {COMPILER_FLAGS = "-Os -DBROTLI_STATIC -I$(SRCROOT)/external/brotli/c/include"; }; };
 		F10000310000000000000000 /* fontstore.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F10000010000000000000000 /* fontstore.cpp */; settings = {COMPILER_FLAGS = "-I$(SRCROOT)/external/harfbuzz/src -I$(SRCROOT)/external/woff2/include -I$(SRCROOT)/external/woff2/src -I$(SRCROOT)/external/brotli/c/include"; }; };
 		F10000320000000000000000 /* verovio-harfbuzz.cc in Sources */ = {isa = PBXBuildFile; fileRef = F10000030000000000000000 /* verovio-harfbuzz.cc */; settings = {COMPILER_FLAGS = "-Oz -DHB_LEAN -DHB_MINI -DHB_OPTIMIZE_SIZE_MORE -DHB_CONFIG_OVERRIDE_H=\\\"verovio-hb-config.h\\\""; }; };
@@ -2028,6 +2034,8 @@
 		4D2BB85430B3060D006260A8 /* midibuilder.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = midibuilder.cpp; path = src/midibuilder.cpp; sourceTree = "<group>"; };
 		4D308100203DB69C00BC44F6 /* ref.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = ref.h; path = include/vrv/ref.h; sourceTree = "<group>"; };
 		4D308103203DB6B500BC44F6 /* ref.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = ref.cpp; path = src/ref.cpp; sourceTree = "<group>"; };
+		4D3505F330C83E9000849B89 /* clipboard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = clipboard.h; path = include/vrv/clipboard.h; sourceTree = "<group>"; };
+		4D3505F630C83EA000849B89 /* clipboard.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = clipboard.cpp; path = src/clipboard.cpp; sourceTree = "<group>"; };
 		4D36C21C1EBCE14300A6DD1B /* fb.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = fb.h; path = include/vrv/fb.h; sourceTree = "<group>"; };
 		4D3C3F0B294B89AF009993E6 /* ornam.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = ornam.cpp; path = src/ornam.cpp; sourceTree = "<group>"; };
 		4D3C3F10294B89C9009993E6 /* ornam.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = ornam.h; path = include/vrv/ornam.h; sourceTree = "<group>"; };
@@ -2103,8 +2111,8 @@
 		4D89F90B201771A700A4D336 /* num.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = num.h; path = include/vrv/num.h; sourceTree = "<group>"; };
 		4D89F90D201771AE00A4D336 /* num.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = num.cpp; path = src/num.cpp; sourceTree = "<group>"; };
 		4D89F9112018A93200A4D336 /* svg.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = svg.cpp; path = src/svg.cpp; sourceTree = "<group>"; };
-		4D90E60D30B9B31600536E76 /* clipboard.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = clipboard.cpp; path = src/clipboard.cpp; sourceTree = "<group>"; };
-		4D90E61230B9B32C00536E76 /* clipboard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = clipboard.h; path = include/vrv/clipboard.h; sourceTree = "<group>"; };
+		4D90E60530B5E90700536E76 /* iomusxmloutput.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = iomusxmloutput.h; path = include/vrv/iomusxmloutput.h; sourceTree = "<group>"; };
+		4D90E60830B5E92400536E76 /* iomusxmloutput.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = iomusxmloutput.cpp; path = src/iomusxmloutput.cpp; sourceTree = "<group>"; };
 		4D9234F11A586AE100763251 /* comparison.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = comparison.h; path = include/vrv/comparison.h; sourceTree = "<group>"; };
 		4D94721C20CA701000C780C8 /* linkinginterface.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = linkinginterface.h; path = include/vrv/linkinginterface.h; sourceTree = "<group>"; };
 		4D94721E20CA702C00C780C8 /* linkinginterface.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = linkinginterface.cpp; path = src/linkinginterface.cpp; sourceTree = "<group>"; };
@@ -2776,8 +2784,8 @@
 		4DA0EAFC22BB797000A7EBEB /* editor */ = {
 			isa = PBXGroup;
 			children = (
-				4D90E60D30B9B31600536E76 /* clipboard.cpp */,
-				4D90E61230B9B32C00536E76 /* clipboard.h */,
+				4D3505F630C83EA000849B89 /* clipboard.cpp */,
+				4D3505F330C83E9000849B89 /* clipboard.h */,
 				4D1A0BBD2FD1518E004AE805 /* cursor.cpp */,
 				4D1A0BBA2FD1517B004AE805 /* cursor.h */,
 				4DA0EAE822BB77C300A7EBEB /* editortoolkit_cmn.cpp */,
@@ -3162,6 +3170,8 @@
 				8F59291918854BF800FE51AD /* iomei.h */,
 				8F086EC3188539540037FD8E /* iomusxml.cpp */,
 				8F59291A18854BF800FE51AD /* iomusxml.h */,
+				4D90E60830B5E92400536E76 /* iomusxmloutput.cpp */,
+				4D90E60530B5E90700536E76 /* iomusxmloutput.h */,
 				8F086EC4188539540037FD8E /* iopae.cpp */,
 				8F59291B18854BF800FE51AD /* iopae.h */,
 				4DE0198B2C495DB800B5B6BF /* iovolpiano.cpp */,
@@ -3590,7 +3600,6 @@
 				4DE0B9A12988070C00D4C939 /* interface.h in Headers */,
 				E7870354299CF03200156DC4 /* adjustarpegfunctor.h in Headers */,
 				4DB3D8B61F83D09700B5FC2B /* iohumdrum.h in Headers */,
-				4D90E61330B9B32C00536E76 /* clipboard.h in Headers */,
 				E7D3389A293E057100C40B81 /* setscoredeffunctor.h in Headers */,
 				4DB3D8DB1F83D13F00B5FC2B /* turn.h in Headers */,
 				8F59294118854BF800FE51AD /* iomusxml.h in Headers */,
@@ -3647,6 +3656,7 @@
 				8F59294B18854BF800FE51AD /* object.h in Headers */,
 				4DACC9B42990F29A00B55913 /* atts_pagebased.h in Headers */,
 				4D1BE7831C69434C0086DC0E /* MidiMessage.h in Headers */,
+				4D90E60730B5E90700536E76 /* iomusxmloutput.h in Headers */,
 				E7F39C5E29A62B260055DBE0 /* adjustclefchangesfunctor.h in Headers */,
 				E74A806628BC97D5005274E7 /* findfunctor.h in Headers */,
 				4DF9DB342F3231B50003112D /* editortoolkit_shared.h in Headers */,
@@ -3807,6 +3817,7 @@
 				A7C500000000000000000010 /* volta.h in Headers */,
 				B8C600000000000000000010 /* refrain.h in Headers */,
 				B8C600000000000000000020 /* lyricelement.h in Headers */,
+				4D3505F430C83E9000849B89 /* clipboard.h in Headers */,
 				4DEC4DDD21C8295700D1D273 /* corr.h in Headers */,
 				4D9A9C1C199F576100028D93 /* syl.h in Headers */,
 				4DC34BA219BC4A71006175CD /* accid.h in Headers */,
@@ -3845,6 +3856,7 @@
 				BB4C4BC422A9330D001F6AF0 /* pugixml.hpp in Headers */,
 				4DACC9F52990F29A00B55913 /* atts_visual.h in Headers */,
 				BBC19FC322B38C1400100F42 /* VerovioFramework.h in Headers */,
+				4D3505F530C83E9000849B89 /* clipboard.h in Headers */,
 				4D1EB6AF2A2A7C6400AF2F98 /* div.h in Headers */,
 				BB4C4BC222A9330D001F6AF0 /* pugiconfig.hpp in Headers */,
 				4DACC9F12990F29A00B55913 /* atts_critapp.h in Headers */,
@@ -3902,7 +3914,6 @@
 				4D2B23F92F56E7980088C6F4 /* TuningsConcepts.h in Headers */,
 				BB4C4AFA22A932BC001F6AF0 /* restore.h in Headers */,
 				BB4C4B2422A932CF001F6AF0 /* dynam.h in Headers */,
-				4D90E61430B9B32C00536E76 /* clipboard.h in Headers */,
 				BB4C4AD022A932B6001F6AF0 /* scoreorpartelement.h in Headers */,
 				4D292C232EEB0BC000C1EB5F /* adjustossiastaffdeffunctor.h in Headers */,
 				BB4C4B8E22A932DF001F6AF0 /* svg.h in Headers */,
@@ -3926,6 +3937,7 @@
 				BD87768827CE8A21005B97EA /* layerdef.h in Headers */,
 				BB4C4B1C22A932CF001F6AF0 /* arpeg.h in Headers */,
 				4DACC9B32990F29A00B55913 /* atts_cmnornaments.h in Headers */,
+				4D90E60630B5E90700536E76 /* iomusxmloutput.h in Headers */,
 				E78F205029D9B02700CD5910 /* calcbboxoverflowsfunctor.h in Headers */,
 				BB4C4B2A22A932CF001F6AF0 /* harm.h in Headers */,
 				4DD7C10027A55CFD00B9C017 /* timemap.h in Headers */,
@@ -4231,7 +4243,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 2700;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					BB4C4A5122A930A3001F6AF0 = {
 						CreatedOnToolsVersion = 10.2.1;
@@ -4410,6 +4422,7 @@
 				4D1694111E3A44F300569BF4 /* layerelement.cpp in Sources */,
 				4D1694121E3A44F300569BF4 /* systemmilestone.cpp in Sources */,
 				4D1694131E3A44F300569BF4 /* measure.cpp in Sources */,
+				4D3505F730C83EA000849B89 /* clipboard.cpp in Sources */,
 				4DACC97B2990F29A00B55913 /* atts_visual.cpp in Sources */,
 				4D1694141E3A44F300569BF4 /* systemelement.cpp in Sources */,
 				4D1694151E3A44F300569BF4 /* dynam.cpp in Sources */,
@@ -4418,6 +4431,7 @@
 				BD6E5C3D290007C90039B0F1 /* graphic.cpp in Sources */,
 				4DD387AA3080153600EBFD29 /* score.cpp in Sources */,
 				4D1694171E3A44F300569BF4 /* mensur.cpp in Sources */,
+				4D90E60C30B5E92400536E76 /* iomusxmloutput.cpp in Sources */,
 				E78F204B29D98D2B00CD5910 /* adjustxrelfortranscriptionfunctor.cpp in Sources */,
 				BD0562372518CD20004057EB /* beamspan.cpp in Sources */,
 				4D1694181E3A44F300569BF4 /* text.cpp in Sources */,
@@ -4535,7 +4549,6 @@
 				403BEFF5206C00E900D022D5 /* multirest.cpp in Sources */,
 				4DA0EAEB22BB77C300A7EBEB /* editortoolkit_neume.cpp in Sources */,
 				4D16943B1E3A44F300569BF4 /* Binasc.cpp in Sources */,
-				4D90E60F30B9B31600536E76 /* clipboard.cpp in Sources */,
 				4D3C3F0D294B89AF009993E6 /* ornam.cpp in Sources */,
 				4DACC9972990F29A00B55913 /* atts_facsimile.cpp in Sources */,
 				E7231E0629B64B33000A2BF3 /* adjustxoverflowfunctor.cpp in Sources */,
@@ -4706,7 +4719,6 @@
 				E74A806C28BC98B2005274E7 /* functorinterface.cpp in Sources */,
 				E7870357299CF06D00156DC4 /* adjustarpegfunctor.cpp in Sources */,
 				4DEBE6E62B36E9B300B67DFB /* facsimilefunctor.cpp in Sources */,
-				4D90E60E30B9B31600536E76 /* clipboard.cpp in Sources */,
 				4DEC4D9E21C81E9400D1D273 /* orig.cpp in Sources */,
 				4D292C1F2EEB0BAB00C1EB5F /* adjustossiastaffdeffunctor.cpp in Sources */,
 				4DDBBB5D1C7AE45900054AFF /* hairpin.cpp in Sources */,
@@ -4854,6 +4866,7 @@
 				4D4C26ED1EF7E75400681770 /* label.cpp in Sources */,
 				40D45EC1204EEAE1009C1EC9 /* instrdef.cpp in Sources */,
 				40910FEC1E42734C00DB1FA5 /* mordent.cpp in Sources */,
+				4D3505FA30C83EA000849B89 /* clipboard.cpp in Sources */,
 				2D2A799A1A69812C000A441B /* chord.cpp in Sources */,
 				8F086F0C188539540037FD8E /* view.cpp in Sources */,
 				4DA0EAF222BB77C300A7EBEB /* facsimileinterface.cpp in Sources */,
@@ -4907,6 +4920,7 @@
 				E7265E7429DC701100D11F41 /* castofffunctor.cpp in Sources */,
 				4DB3D8A71F828EA900B5FC2B /* areaposinterface.cpp in Sources */,
 				E78F205229D9B03E00CD5910 /* calcbboxoverflowsfunctor.cpp in Sources */,
+				4D90E60930B5E92400536E76 /* iomusxmloutput.cpp in Sources */,
 				4DACC9D02990F29A00B55913 /* atts_mensural.cpp in Sources */,
 				4D9A9C1E19A1DE2000028D93 /* syl.cpp in Sources */,
 				40ACDEA924079F9000F82B8C /* reh.cpp in Sources */,
@@ -5045,6 +5059,7 @@
 				8F7DD0571EAF3682001B072A /* fb.cpp in Sources */,
 				BD2E4D972875880500B04350 /* stem.cpp in Sources */,
 				8F3DD34418854B2E0051330C /* keysig.cpp in Sources */,
+				4D3505F830C83EA000849B89 /* clipboard.cpp in Sources */,
 				4D1BE7741C688F5A0086DC0E /* MidiMessage.cpp in Sources */,
 				4DB3D8C01F83D0DF00B5FC2B /* systemelement.cpp in Sources */,
 				4DACC97C2990F29A00B55913 /* atts_visual.cpp in Sources */,
@@ -5053,6 +5068,7 @@
 				4D1BE76E1C688F5A0086DC0E /* MidiEvent.cpp in Sources */,
 				4DD387AC3080153600EBFD29 /* score.cpp in Sources */,
 				4DA60EE71B6307B9006E2DFC /* textdirinterface.cpp in Sources */,
+				4D90E60A30B5E92400536E76 /* iomusxmloutput.cpp in Sources */,
 				40BD9391206B950B0037BF8E /* annot.cpp in Sources */,
 				4DB3D8B51F83D09100B5FC2B /* iohumdrum.cpp in Sources */,
 				E78F204C29D98D2C00CD5910 /* adjustxrelfortranscriptionfunctor.cpp in Sources */,
@@ -5170,7 +5186,6 @@
 				8F3DD32A18854B090051330C /* iomusxml.cpp in Sources */,
 				40E1CEDF205060FD0007C8AF /* labelabbr.cpp in Sources */,
 				4DEC4DA821C81ED400D1D273 /* reg.cpp in Sources */,
-				4D90E61030B9B31600536E76 /* clipboard.cpp in Sources */,
 				8F3DD32C18854B090051330C /* iopae.cpp in Sources */,
 				4DA0EAEC22BB77C300A7EBEB /* editortoolkit_neume.cpp in Sources */,
 				8F3DD31E18854AFB0051330C /* bboxdevicecontext.cpp in Sources */,
@@ -5363,6 +5378,7 @@
 				BB4C4B4522A932D7001F6AF0 /* btrem.cpp in Sources */,
 				BB4C4B6B22A932D7001F6AF0 /* neume.cpp in Sources */,
 				BB4C4AE122A932BC001F6AF0 /* app.cpp in Sources */,
+				4D3505F930C83EA000849B89 /* clipboard.cpp in Sources */,
 				BB4C4B3522A932CF001F6AF0 /* tie.cpp in Sources */,
 				4DACC97D2990F29A00B55913 /* atts_visual.cpp in Sources */,
 				BB4C4ACD22A932B6001F6AF0 /* sb.cpp in Sources */,
@@ -5371,6 +5387,7 @@
 				BD6E5C3F290007CB0039B0F1 /* graphic.cpp in Sources */,
 				4DD387AD3080153600EBFD29 /* score.cpp in Sources */,
 				402492BF232E70000017BB75 /* gracegrp.cpp in Sources */,
+				4D90E60B30B5E92400536E76 /* iomusxmloutput.cpp in Sources */,
 				BD0562392518CD20004057EB /* beamspan.cpp in Sources */,
 				BB4C4B3D22A932D7001F6AF0 /* artic.cpp in Sources */,
 				E78F204D29D98D2D00CD5910 /* adjustxrelfortranscriptionfunctor.cpp in Sources */,
@@ -5488,7 +5505,6 @@
 				BB4C4B3722A932CF001F6AF0 /* trill.cpp in Sources */,
 				BB4C4B1F22A932CF001F6AF0 /* breath.cpp in Sources */,
 				4DD49C692BECC097006D1C2E /* adjustyrelfortranscriptionfunctor.cpp in Sources */,
-				4D90E61130B9B31600536E76 /* clipboard.cpp in Sources */,
 				BB4C4AC522A932B6001F6AF0 /* measure.cpp in Sources */,
 				4D2461DE246BE2E9002BBCCD /* expansionmap.cpp in Sources */,
 				E7BCFFB6281297980012513D /* resources.cpp in Sources */,
