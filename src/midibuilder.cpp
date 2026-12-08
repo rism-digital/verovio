@@ -127,12 +127,12 @@ void MIDIBuilder::Build(Doc &doc)
     if (scoreDef->HasMidiBpm()) {
         tempo = scoreDef->GetMidiBpm();
         tempoEventTicks.insert(0);
-        this->AddTempo(0, 0, tempo);
+        this->AddTempo(0, 0, tempo * doc.GetOptions()->m_midiTempoAdjustment.GetValue());
     }
     else if (scoreDef->HasMm()) {
         tempo = Tempo::CalcTempo(scoreDef);
         tempoEventTicks.insert(0);
-        this->AddTempo(0, 0, tempo);
+        this->AddTempo(0, 0, tempo * doc.GetOptions()->m_midiTempoAdjustment.GetValue());
     }
 
     // set MIDI tuning
