@@ -834,6 +834,9 @@ void ABCInput::ParseReferenceNumber(const std::string &referenceNumberString)
 {
     // The X: field is also used to indicate the start of the tune
     m_mdiv = new Mdiv();
+    m_clef = NULL;
+    m_key = NULL;
+    keyPitchAlter.clear();
     m_mdiv->SetVisibility(Visible);
     if (!referenceNumberString.empty()) {
         const int mdivNum = atoi(referenceNumberString.c_str());
