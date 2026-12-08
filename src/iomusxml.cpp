@@ -2391,6 +2391,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
 
     const std::string placeStr = node.attribute("placement").as_string();
     const std::string directionId = node.attribute("id").as_string();
+    // Shown only on top of the system: draw it on the top visible staff, which may not be its own
+    const bool onlyTop = (std::strcmp(node.attribute("system").as_string(), "only-top") == 0);
 
     const pugi::xml_node typeNode = node.child("direction-type");
     const pugi::xpath_node voice = node.select_node("voice");
@@ -2550,6 +2552,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 dir->SetStaff(dir->AttStaffIdent::StrToXsdPositiveIntegerList(std::to_string(1 + staffOffset)));
             }
 
+            if (onlyTop) dir->SetPart("%all");
             this->TextRendition(words, dir);
             if (defaultY) {
                 defaultY = (defaultY < 0) ? std::abs(defaultY) : defaultY + 2000;
@@ -2886,6 +2889,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
         staffNum = (staffNum < 1) ? 1 : staffNum;
         reh->SetStaff(reh->AttStaffIdent::StrToXsdPositiveIntegerList(std::to_string(staffNum)));
         reh->SetLang(lang);
+        if (onlyTop) reh->SetPart("%all");
         Rend *rend = new Rend();
         rend->SetFontweight(rend->AttTypography::StrToFontweight(rehearsal.attribute("font-weight").as_string()));
         rend->SetHalign(rend->AttHorizontalAlign::StrToHorizontalalignment(halign));
@@ -2919,6 +2923,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             tempo->SetStaff(tempo->AttStaffIdent::StrToXsdPositiveIntegerList(
                 std::to_string(staffNode.text().as_int() + staffOffset)));
         }
+        if (onlyTop) tempo->SetPart("%all");
         m_controlElements.push_back({ m_measureCounts.at(measure), tempo });
         m_tempoStack.push_back(tempo);
     }
