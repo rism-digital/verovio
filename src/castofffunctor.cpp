@@ -179,6 +179,8 @@ FunctorCode CastOffSystemsFunctor::VisitSb(Sb *sb)
             if (measureRightX > m_systemWidth * smartSbThresh) {
                 // Use this system break.
                 m_currentSystem = new System();
+                m_currentScoreDefWidth = m_nextScoreDefWidth;
+                m_currentSystem->m_castOffScoreDefWidth = m_currentScoreDefWidth;
                 m_page->AddChild(m_currentSystem);
                 m_shift += measureRightX;
             }
@@ -415,6 +417,7 @@ CastOffEncodingFunctor::CastOffEncodingFunctor(Doc *doc, Page *currentPage, bool
     m_currentPage = currentPage;
     m_currentSystem = NULL;
     m_contentSystem = NULL;
+    m_scoreDefWidth = 0;
     m_usePages = usePages;
 }
 
@@ -487,6 +490,7 @@ FunctorCode CastOffEncodingFunctor::VisitPb(Pb *pb)
         || (m_currentPage->GetChildCount(SYSTEM) > 0)) {
         m_currentPage->AddChild(m_currentSystem);
         m_currentSystem = new System();
+        m_currentSystem->m_castOffScoreDefWidth = m_scoreDefWidth;
         if (m_usePages) {
             m_currentPage = new Page();
             assert(m_doc->GetPages());
@@ -508,6 +512,7 @@ FunctorCode CastOffEncodingFunctor::VisitSb(Sb *sb)
     if (m_currentSystem->GetChildCount(MEASURE) > 0 || m_currentSystem->GetChildCount(DIV) > 0) {
         m_currentPage->AddChild(m_currentSystem);
         m_currentSystem = new System();
+        m_currentSystem->m_castOffScoreDefWidth = m_scoreDefWidth;
     }
 
     assert(m_currentSystem);
@@ -519,6 +524,7 @@ FunctorCode CastOffEncodingFunctor::VisitSb(Sb *sb)
 FunctorCode CastOffEncodingFunctor::VisitScoreDef(ScoreDef *scoreDef)
 {
     assert(m_currentSystem);
+    m_scoreDefWidth = scoreDef->CalcDrawingWidth(m_doc) + m_contentSystem->GetDrawingAbbrLabelsWidth();
     scoreDef->MoveItselfTo(m_currentSystem);
 
     return FUNCTOR_SIBLINGS;
@@ -539,6 +545,10 @@ FunctorCode CastOffEncodingFunctor::VisitSystem(System *system)
     // It will be added when reaching a pb / sb or at the end of the score in PageMilestoneEnd::CastOffEncoding
     assert(!m_currentSystem);
     m_currentSystem = new System();
+    // The first system has the initial scoreDef in its first measure, the following ones need room for it
+    const Page *contentPage = vrv_cast<const Page *>(system->GetFirstAncestor(PAGE));
+    const int scoreDefWidth = (contentPage) ? contentPage->m_drawingScoreDef.CalcDrawingWidth(m_doc) : 0;
+    m_scoreDefWidth = scoreDefWidth + system->GetDrawingAbbrLabelsWidth();
 
     return FUNCTOR_CONTINUE;
 }
