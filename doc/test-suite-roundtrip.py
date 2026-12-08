@@ -20,7 +20,7 @@ ns = {'mei': 'http://www.music-encoding.org/ns/mei'}
 
 # Optional list for processing only listed test files
 # Files must be listed in a file passed with --shortlist, one by line
-# Ex. 'accid/accid-001.mei'
+# Ex. 'accid/accid-001-editorial.mei'
 shortlist: set | None = None
 
 test_options = {
@@ -75,34 +75,30 @@ if __name__ == '__main__':
     total_changes = 0
     log = []
 
-    test_suite_fpath = args.test_suite_dir.replace(r"\ ", " ")
+    suite_dir = Path(args.test_suite_dir.replace(r"\ ", " "))
     output_dir_fpath = args.output_dir.replace(r"\ ", " ")
-    path_out = args.output_dir
-    test_suite_directories = sorted(os.listdir(test_suite_fpath))
 
-    for test_file_directory in test_suite_directories:
-        testing_files_path = os.path.join(test_suite_fpath, test_file_directory)
-        if not (os.path.isdir(testing_files_path)):
+    for category in sorted(suite_dir.iterdir()):
+        test_file_directory = category.name
+        if test_file_directory.startswith('.') or not category.is_dir():
             continue
-
         # create the output directory if necessary
         output_files_path = os.path.join(output_dir_fpath, test_file_directory)
         if not (os.path.isdir(output_files_path)):
             os.mkdir(output_files_path)
 
-        if test_file_directory == 'musicxml-export':
-            run_musicxml_export_tests(tk, Path(testing_files_path), Path(output_files_path),
+        if test_file_directory == '_musicxml-export':
+            run_musicxml_export_tests(tk, category, Path(output_files_path),
                                       shortlist, args.musicxml_schema)
             continue
 
-        testing_files = sorted(os.listdir(testing_files_path))
-
-        for test_file in testing_files:
+        for source in sorted(category.iterdir()):
+            test_file = source.name
             if shortlist and os.path.join(test_file_directory, test_file) not in shortlist:
                 continue
 
             # skip directories
-            if not (os.path.isfile(os.path.join(test_suite_fpath, test_file_directory, test_file))):
+            if not source.is_file():
                 continue
 
             # skip hidden files
@@ -114,7 +110,7 @@ if __name__ == '__main__':
                 continue
 
             # filenames (input MEI/XML and output SVG)
-            input_file = os.path.join(test_suite_fpath, test_file_directory, test_file)
+            input_file = str(source)
             verovio_output_file = os.path.join(output_dir_fpath, test_file_directory, f"{name}.mei")
 
             # parse the MEI file
@@ -157,6 +153,6 @@ if __name__ == '__main__':
             options = None
 
     if total_changes > 0:
-        with open(os.path.join(path_out, 'log.md'), 'a') as f:
-            f.write(f"\n\n{f"{total_changes} round-trip change(s) detected"}\n")
+        with open(os.path.join(output_dir_fpath, 'log.md'), 'a') as f:
+            f.write(f"\n\n{total_changes} round-trip change(s) detected\n")
             f.writelines((f"{ll}\n" for ll in log))

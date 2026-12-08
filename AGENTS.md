@@ -137,7 +137,7 @@ The regression corpus lives in the separate `rism-digital/verovio-test-suite` re
 python doc/test-suite.py /path/to/verovio-test-suite /path/to/existing-output-dir --shortlist /path/to/shortlist.txt
 ```
 
-The shortlist lists relative filenames, one per line (for example, `accid/accid-001.mei`). The runner requires CairoSVG and
+The shortlist lists relative filenames, one per line (for example, `accid/accid-001-editorial.mei`). The runner requires CairoSVG and
 its runtime dependencies. Use `doc/test-suite-diff.py` for before/after comparisons and `doc/test-suite-roundtrip.py` for
 MEI round-trip evaluation; see their arguments and the CI workflow. For Python packaging changes, also run
 `doc/python-smoke-test.py` against the newly built, installed wheel, not an unrelated system installation.
@@ -177,8 +177,9 @@ Recheck the example after formatting. Keep the original input when reserializing
 
 When possible, open a pull request to add the minimal input to the [Verovio test suite](https://github.com/rism-digital/verovio-test-suite)
 and link the fixture or companion PR. Use the relevant element directory and follow its `element-NNN.mei` naming and
-header conventions for MEI. Put MusicXML import fixtures in `musicxml/`. The runner reads MEI-specific options as JSON
-CDATA in `meiHead/extMeta`. Supply those options explicitly in reproduction commands as well.
+header conventions for MEI. Put MusicXML import fixtures in `_musicxml/`, MusicXML export fixtures in `_musicxml-export/`,
+and MIDI fixtures in `_midi/`. The runner reads MEI-specific options as JSON CDATA in `meiHead/extMeta`. Supply those
+options explicitly in reproduction commands as well.
 
 ## PR review verification
 

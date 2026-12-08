@@ -17,15 +17,15 @@ env:
   TOOLKIT_BUILD: toolkit-build
 
   # verovio-test-suite
-  MEI_TESTS_REPO: rism-digital/verovio-test-suite
-  MEI_TESTS_BRANCH: main
+  TEST_SUITE_REPO: rism-digital/verovio-test-suite
+  TEST_SUITE_BRANCH: main
 
   # musicxmlTestSuite
   MUSICXML_TESTS_REPO: w3c-cg/musicxmlTestSuite
   MUSICXML_TESTS_BRANCH: main
 
   # directories
-  MEI_DIR: gh-pages-dir
+  TEST_SUITE_DIR: test-suite-dir
   MUSICXML_DIR: musicxml-dir
   PR_DIR: pr-${{ github.event.pull_request.head.sha }}
   DEV_DIR: dev-dir
@@ -53,12 +53,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Checkout MEI_TESTS_BRANCH into MEI_DIR
+      - name: Checkout the Verovio test suite
         uses: actions/checkout@v7.0.1
         with:
-          repository: ${{ env.MEI_TESTS_REPO }}
-          ref: ${{ env.MEI_TESTS_BRANCH }}
-          path: ${{ env.MEI_DIR }}
+          repository: ${{ env.TEST_SUITE_REPO }}
+          ref: ${{ env.TEST_SUITE_BRANCH }}
+          path: ${{ env.TEST_SUITE_DIR }}
           submodules: recursive
 
       - name: Checkout MUSICXML_TESTS_BRANCH into MUSICXML_DIR
@@ -71,8 +71,6 @@ jobs:
       - name: Create directories and install packages
         working-directory: ${{ github.workspace }}
         run: |
-          rm -rf ${{ env.MEI_DIR }}/.git
-          rm -rf ${{ env.MUSICXML_DIR }}/.git
           mkdir -p ${{ env.DEV_DIR }}
           mkdir -p ${{ env.PR_DIR }}
           mkdir -p ${{ env.TEMP_DIR }}/${{ env.DEV_DIR }}
@@ -95,6 +93,12 @@ jobs:
           ref: develop
           path: ${{ env.DEV_DIR }}/
 
+      - name: Checkout the PR
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: ${{ env.PR_DIR }}/
+
       - name: Install the Leipzig font
         working-directory: ${{ github.workspace }}/${{ env.DEV_DIR }}/
         run: |
@@ -106,33 +110,30 @@ jobs:
         run: |
           ${{ github.workspace }}/.venv-dev/bin/python -m build --wheel
           ${{ github.workspace }}/.venv-dev/bin/python -m pip install dist/*.whl
-          ${{ github.workspace }}/.venv-dev/bin/python doc/test-suite.py ${{ github.workspace }}/${{ env.MEI_DIR }}/ ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.DEV_DIR }}/
-          ${{ github.workspace }}/.venv-dev/bin/python doc/test-suite.py ${{ github.workspace }}/${{ env.MUSICXML_DIR }} ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.DEV_DIR }}/
-
-      - name: Checkout the PR
-        uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          path: ${{ env.PR_DIR }}/
+          # Use the same runner with each toolkit so both builds test the same fixtures.
+          ${{ github.workspace }}/.venv-dev/bin/python ${{ github.workspace }}/${{ env.PR_DIR }}/doc/test-suite.py ${{ github.workspace }}/${{ env.TEST_SUITE_DIR }}/ ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.DEV_DIR }}/
+          ${{ github.workspace }}/.venv-dev/bin/python ${{ github.workspace }}/${{ env.PR_DIR }}/doc/test-suite.py ${{ github.workspace }}/${{ env.MUSICXML_DIR }}/ ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.DEV_DIR }}/
 
       - name: Build Python toolkit and run the tests for the PR
         working-directory: ${{ github.workspace }}/${{ env.PR_DIR }}
         run: |
           ${{ github.workspace }}/.venv-pr/bin/python -m build --wheel
           ${{ github.workspace }}/.venv-pr/bin/python -m pip install dist/*.whl
-          ${{ github.workspace }}/.venv-pr/bin/python doc/test-suite.py ${{ github.workspace }}/${{env.MEI_DIR}}/ ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.PR_DIR }}/
-          ${{ github.workspace }}/.venv-pr/bin/python doc/test-suite.py ${{ github.workspace }}/${{ env.MUSICXML_DIR }} ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.PR_DIR }}/
+          ${{ github.workspace }}/.venv-pr/bin/python doc/test-suite.py ${{ github.workspace }}/${{ env.TEST_SUITE_DIR }}/ ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.PR_DIR }}/
+          ${{ github.workspace }}/.venv-pr/bin/python doc/test-suite.py ${{ github.workspace }}/${{ env.MUSICXML_DIR }}/ ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.PR_DIR }}/
 
       - name: Compare the tests
-        working-directory: ${{ github.workspace }}/${{ env.DEV_DIR }}/doc
+        working-directory: ${{ github.workspace }}/${{ env.PR_DIR }}/doc
         run: |
-          ${{ github.workspace }}/.venv-dev/bin/python ./test-suite-diff.py ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.PR_DIR }}/ ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.DEV_DIR }}/ ${{ github.workspace }}/${{ env.OUTPUT_DIR }}/
+          ${{ github.workspace }}/.venv-dev/bin/python ./test-suite-diff.py ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.PR_DIR }}/ ${{ github.workspace }}/${{ env.TEMP_DIR }}/${{ env.DEV_DIR }}/ ${{ github.workspace }}/${{ env.OUTPUT_DIR }}/ \
+            --test-suite-dir ${{ github.workspace }}/${{ env.TEST_SUITE_DIR }}/ \
+            --w3c-musicxml-dir ${{ github.workspace }}/${{ env.MUSICXML_DIR }}/
           ls -al
 
       - name: Round-trip evaluation
         working-directory: ${{ github.workspace }}/${{ env.PR_DIR }}
         run: |
-          ${{ github.workspace }}/.venv-pr/bin/python doc/test-suite-roundtrip.py ${{ github.workspace }}/${{env.MEI_DIR}}/ ${{ github.workspace }}/${{ env.OUTPUT_DIR }}/
+          ${{ github.workspace }}/.venv-pr/bin/python doc/test-suite-roundtrip.py ${{ github.workspace }}/${{ env.TEST_SUITE_DIR }}/ ${{ github.workspace }}/${{ env.OUTPUT_DIR }}/
           ls -al
 
       - name: Upload results as artefacts
