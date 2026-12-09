@@ -30,7 +30,8 @@ change can use a before-and-after excerpt. Point to the exact page, measure, or 
 
 <!-- Include the base and PR revisions, commands or steps, options, and checks you ran.
 When possible, add the minimal input to https://github.com/rism-digital/verovio-test-suite and link the fixture or companion PR.
-Use the appropriate MEI element directory for rendering cases and musicxml/ for MusicXML import cases. -->
+Use the appropriate MEI element directory for engraving cases, _midi/ for MIDI, _musicxml/ for MusicXML import,
+and _musicxml-export/ for MusicXML export. -->
 
 ## CLA
 

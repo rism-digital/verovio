@@ -80,8 +80,10 @@ private:
     int m_shift;
     // The system width
     int m_systemWidth;
-    // The current scoreDef width
+    // The scoreDef width reserved in the current system
     int m_currentScoreDefWidth;
+    // The scoreDef width to reserve at the start of the next system
+    int m_nextScoreDefWidth;
     // The pending elements (ScoreDef, Endings, etc.) to be placed at the beginning of a system
     ArrayOfObjects m_pendingElements;
     // Indicates to smartly use encoded system breaks
@@ -217,6 +219,8 @@ private:
     System *m_contentSystem;
     // The current system
     System *m_currentSystem;
+    // The scoreDef width at the start of the systems following the current one
+    int m_scoreDefWidth;
     // Indicates if we want to use the pageBreaks from the document
     bool m_usePages;
 };

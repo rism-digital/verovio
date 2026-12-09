@@ -227,12 +227,10 @@ public:
     ///@}
 
     /**
-     * @name Set and get the scoreDef drawing width.
+     * Calculate the drawing width (clef and key sig) of the scoreDef: the widest key signature, with a G clef as
+     * the default clef width. The cast-off and the justification reserve it at the start of each system.
      */
-    ///@{
-    int GetDrawingWidth() const { return m_drawingWidth; }
-    void SetDrawingWidth(int drawingWidth);
-    ///@}
+    int CalcDrawingWidth(const Doc *doc) const;
 
     /**
      * @name Set and get the drawing label width.
@@ -324,8 +322,6 @@ public:
 private:
     /** Flags for indicating whether labels need to be drawn or not */
     bool m_drawLabels;
-    /** Store the drawing width (clef and key sig) of the scoreDef */
-    int m_drawingWidth;
     /** Store the label drawing width of the scoreDef */
     int m_drawingLabelsWidth;
     /** Custom tuning */

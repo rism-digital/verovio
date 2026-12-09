@@ -180,10 +180,16 @@ public:
     ///@{
     int GetDrawingXRel() const { return m_drawingXRel; }
     virtual void SetDrawingXRel(int drawingXRel);
-    void CacheXRel(bool restore = false);
     int GetDrawingYRel() const { return m_drawingYRel; }
     virtual void SetDrawingYRel(int drawingYRel);
-    void CacheYRel(bool restore = false);
+    ///@}
+
+    /**
+     * @name Save, restore, or clear the cached layout
+     */
+    ///@{
+    void CacheLayout(bool restore = false);
+    void ResetCachedLayout() override;
     ///@}
 
     /**

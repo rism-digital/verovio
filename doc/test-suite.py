@@ -6,6 +6,7 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 from importlib import resources
+from pathlib import Path
 
 from cairosvg import svg2png
 
@@ -17,7 +18,7 @@ ns = {'mei': 'http://www.music-encoding.org/ns/mei'}
 
 # Optional list for processing only listed test files
 # Files must be listed in a file passed with --shortlist, one by line
-# Ex. 'accid/accid-001.mei'
+# Ex. 'accid/accid-001-editorial.mei'
 shortlist = []
 
 testOptions = {
@@ -74,26 +75,24 @@ if __name__ == '__main__':
                 shortlist.append(line.strip('\n'))
                 print('File {} added to the shortlist'.format(line))
 
-    path1 = args.test_suite_dir.replace(r"\ ", " ")
+    suite_dir = Path(args.test_suite_dir.replace(r"\ ", " "))
     path2 = args.output_dir.replace(r"\ ", " ")
-    dir1 = sorted(os.listdir(path1))
-    for item1 in dir1:
-        if item1.startswith('.'):
+    for category in sorted(suite_dir.iterdir()):
+        item1 = category.name
+        if item1.startswith('.') or not category.is_dir():
             continue
-        if item1 == 'musicxml-export':
+        if item1 == '_musicxml-export':
             # The round-trip runner renders these fixtures before and after MusicXML conversion.
-            continue
-        if not (os.path.isdir(os.path.join(path1, item1))):
             continue
 
         # create the output directory if necessary
         if not (os.path.isdir(os.path.join(path2, item1))):
             os.mkdir(os.path.join(path2, item1))
 
-        dir2 = sorted(os.listdir(os.path.join(path1, item1)))
-        for item2 in dir2:
+        for source in sorted(category.iterdir()):
+            item2 = source.name
             # skip directories
-            if not (os.path.isfile(os.path.join(path1, item1, item2))):
+            if not source.is_file():
                 continue
             # skip hidden files
             if item2.startswith('.'):
@@ -106,7 +105,7 @@ if __name__ == '__main__':
             options = testOptions.copy()
 
             # filenames (input MEI/XML and output SVG)
-            inputFile = os.path.join(path1, item1, item2)
+            inputFile = str(source)
             options.update({"xmlIdChecksum": True})
             print(f'Rendering {item2}')
             name, ext = os.path.splitext(item2)

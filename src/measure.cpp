@@ -141,9 +141,7 @@ void Measure::Reset()
     m_drawingFacsX2 = VRV_UNSET;
     m_drawingXRel = 0;
 
-    m_cachedXRel = VRV_UNSET;
-    m_cachedOverflow = VRV_UNSET;
-    m_cachedWidth = VRV_UNSET;
+    this->ResetCachedLayout();
 
     // by default, we have a single barLine on the right (none on the left)
     m_rightBarLine.SetForm(this->GetRight());
@@ -246,7 +244,7 @@ void Measure::SetDrawingXRel(int drawingXRel)
     m_drawingXRel = drawingXRel;
 }
 
-void Measure::CacheXRel(bool restore)
+void Measure::CacheLayout(bool restore)
 {
     if (restore) {
         m_drawingXRel = m_cachedXRel;
@@ -256,6 +254,20 @@ void Measure::CacheXRel(bool restore)
         m_cachedOverflow = this->GetDrawingOverflow();
         m_cachedXRel = m_drawingXRel;
     }
+
+    m_leftBarLine.CacheLayout(restore);
+    m_rightBarLine.CacheLayout(restore);
+}
+
+void Measure::ResetCachedLayout()
+{
+    Object::ResetCachedLayout();
+    m_cachedXRel = VRV_UNSET;
+    m_cachedOverflow = VRV_UNSET;
+    m_cachedWidth = VRV_UNSET;
+
+    m_leftBarLine.ResetCachedLayout();
+    m_rightBarLine.ResetCachedLayout();
 }
 
 bool Measure::IsFirstInSystem() const

@@ -3,6 +3,8 @@ import difflib
 import filecmp
 import json
 import os
+from pathlib import Path
+from urllib.parse import quote
 
 import lxml.etree as etree
 import PIL.Image as Image
@@ -16,7 +18,9 @@ from xmldiff.main import diff_trees as xmldiff
 ns = {'svg': 'http://www.w3.org/2000/svg'}
 
 linkToTestSuiteCat = 'https://www.verovio.org/test-suite.xhtml?cat='
-linkToTestInEditor = 'https://editor.verovio.org/?file=https://raw.githubusercontent.com/rism-digital/verovio.org/gh-pages/_tests/'
+linkToTestInEditor = 'https://editor.verovio.org/?file='
+testSuiteRepo = 'rism-digital/verovio-test-suite'
+w3cMusicXmlRepo = 'w3c-cg/musicxmlTestSuite'
 
 
 def start_webpage():
@@ -73,6 +77,8 @@ if __name__ == "__main__":
     parser.add_argument('input_dir1')
     parser.add_argument('input_dir2')
     parser.add_argument('output_dir')
+    parser.add_argument('--test-suite-dir', type=Path, help='Test suite checkout for links to the input files')
+    parser.add_argument('--w3c-musicxml-dir', type=Path, help='W3C MusicXML test suite checkout for input links')
     parser.add_argument('-t', '--threshold', required=False, type=float,
                         default=0.001, help='Threshold for visual difference in percent')
     args = parser.parse_args()
@@ -95,21 +101,30 @@ if __name__ == "__main__":
     path_in1 = args.input_dir1
     path_in2 = args.input_dir2
     path_out = args.output_dir
-    dir1 = sorted(os.listdir(path_in1))
-    for item1 in dir1:
-        if not(os.path.isdir(os.path.join(path_in1, item1))):
+    for category in sorted(Path(path_in1).iterdir()):
+        item1 = category.name
+        if item1.startswith('.') or not category.is_dir():
             continue
-
         # create the output directory if necessary
         if not(os.path.isdir(os.path.join(path_out, item1))):
             os.mkdir(os.path.join(path_out, item1))
+
+        repo, suite_dir = (w3cMusicXmlRepo, args.w3c_musicxml_dir) if item1 == 'xmlFiles' else (
+            testSuiteRepo, args.test_suite_dir)
+        source_names = {}
+        if suite_dir and (suite_dir / item1).is_dir():
+            source_names = {source.stem: source.name for source in sorted((suite_dir / item1).iterdir())
+                            if source.is_file() and not source.name.startswith('.')}
+        category_link = linkToTestSuiteCat + quote(item1)
+        if item1.startswith('_') or repo == w3cMusicXmlRepo:
+            category_link = f'https://github.com/{repo}/tree/main/{quote(item1)}'
 
         divTab = etree.SubElement(divTabcontent, 'div', attrib={
                                   'id': item1, 'class': 'tab-pane', 'role': 'tabpanel'})
         etree.SubElement(divTab, 'hr')
         h4 = etree.SubElement(divTab, 'h4')
         a = etree.SubElement(
-            h4, 'a', attrib={'href': linkToTestSuiteCat + item1, 'target': '_blank'})
+            h4, 'a', attrib={'href': category_link, 'target': '_blank'})
         a.text = 'Open the test suite for this category'
         table = etree.SubElement(divTab, 'table', attrib={
                                  'class': 'table table-bordered'})
@@ -127,6 +142,8 @@ if __name__ == "__main__":
 
             svgFile1 = os.path.join(path_in1, item1, item2)
             svgFile2 = os.path.join(path_in2, item1, item2)
+            if not os.path.isfile(svgFile2):
+                parser.error(f'Missing baseline for {item1}/{item2}. Regenerate the reference output with the current test suite.')
 
             # filenames (input SVG and output PNG)
             name, ext = os.path.splitext(item2)
@@ -161,10 +178,20 @@ if __name__ == "__main__":
                 col = etree.SubElement(row, 'td')
                 p = etree.SubElement(col, 'p')
                 p.text = name + ' (diff:' + str(diffValue) + ') - '
-                # link to Verovio editor
-                a = etree.SubElement(p, 'a', attrib={
-                                     'href': linkToTestInEditor + item1 + '/' + name + '.mei', 'target': "_blank"})
-                a.text = 'Open this test in the Verovio Editor'
+                source_name = source_names.get(name)
+                if suite_dir is None and repo == testSuiteRepo and item1 not in (
+                    '_midi', '_musicxml'
+                ):
+                    source_name = name + '.mei'
+                if source_name:
+                    source_path = quote(f'{item1}/{source_name}')
+                    source_url = f'https://raw.githubusercontent.com/{repo}/main/{source_path}'
+                    if source_name.endswith('.mxl'):
+                        a = etree.SubElement(p, 'a', attrib={'href': source_url, 'target': '_blank'})
+                        a.text = 'Download this MusicXML test'
+                    else:
+                        a = etree.SubElement(p, 'a', attrib={'href': linkToTestInEditor + source_url, 'target': '_blank'})
+                        a.text = 'Open this test in the Verovio Editor'
                 etree.SubElement(col, 'img', attrib={
                                  'src': item1 + '/' + name + '.png', 'class': 'img-responsive'})
                 # link to show before - after

@@ -15,6 +15,7 @@
 
 #include "clef.h"
 #include "comparison.h"
+#include "doc.h"
 #include "editorial.h"
 #include "functor.h"
 #include "grpsym.h"
@@ -248,7 +249,6 @@ void ScoreDef::Reset()
     this->ResetTuning();
 
     m_drawLabels = false;
-    m_drawingWidth = 0;
     m_drawingLabelsWidth = 0;
     m_setAsDrawing = false;
 
@@ -583,9 +583,41 @@ void ScoreDef::SetRedrawFlags(int redrawFlags)
     this->Process(setStaffDefRedrawFlags);
 }
 
-void ScoreDef::SetDrawingWidth(int drawingWidth)
+int ScoreDef::CalcDrawingWidth(const Doc *doc) const
 {
-    m_drawingWidth = drawingWidth;
+    assert(doc);
+
+    char numAlteration = 0;
+
+    // key signature of the scoreDef itself
+    if (this->HasKeySigInfo()) {
+        const KeySig *keySig = this->GetKeySig();
+        assert(keySig);
+        numAlteration = (keySig->GetAccidCount() > numAlteration) ? keySig->GetAccidCount() : numAlteration;
+    }
+
+    // longest key signature of the staffDefs
+    const ListOfConstObjects &childList = this->GetList(); // make sure it's initialized
+    for (const Object *child : childList) {
+        const StaffDef *staffDef = vrv_cast<const StaffDef *>(child);
+        assert(staffDef);
+        if (!staffDef->HasKeySigInfo()) continue;
+        const KeySig *keySig = staffDef->GetKeySig();
+        assert(keySig);
+        numAlteration = (keySig->GetAccidCount() > numAlteration) ? keySig->GetAccidCount() : numAlteration;
+    }
+
+    const int unit = doc->GetDrawingUnit(100);
+    int width = 0;
+    // G-clef as default width
+    width += doc->GetGlyphWidth(SMUFL_E050_gClef, 100, false)
+        + (doc->GetLeftMargin(CLEF) + doc->GetRightMargin(CLEF)) * unit;
+    if (numAlteration > 0) {
+        width += doc->GetGlyphWidth(SMUFL_E262_accidentalSharp, 100, false) * TEMP_KEYSIG_STEP
+            + (doc->GetLeftMargin(KEYSIG) + doc->GetRightMargin(KEYSIG)) * unit;
+    }
+
+    return width;
 }
 
 void ScoreDef::SetDrawingLabelsWidth(int width)
