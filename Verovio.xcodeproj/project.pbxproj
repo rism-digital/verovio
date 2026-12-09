@@ -108,7 +108,6 @@
 		4D1693FE1E3A44F300569BF4 /* doc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EBD188539540037FD8E /* doc.cpp */; };
 		4D1693FF1E3A44F300569BF4 /* durationinterface.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EBE188539540037FD8E /* durationinterface.cpp */; };
 		4D1694001E3A44F300569BF4 /* toolkit.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EBF188539540037FD8E /* toolkit.cpp */; };
-		4D1694011E3A44F300569BF4 /* MidiEvent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7671C688F5A0086DC0E /* MidiEvent.cpp */; };
 		4D1694021E3A44F300569BF4 /* iobase.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC0188539540037FD8E /* iobase.cpp */; };
 		4D1694031E3A44F300569BF4 /* harm.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D796B5D1D78641900A15238 /* harm.cpp */; };
 		4D1694041E3A44F300569BF4 /* space.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4DB3072E1AC9ED2500EE0982 /* space.cpp */; };
@@ -141,7 +140,6 @@
 		4D1694231E3A44F300569BF4 /* pitchinterface.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086ECF188539540037FD8E /* pitchinterface.cpp */; };
 		4D1694241E3A44F300569BF4 /* positioninterface.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086ED0188539540037FD8E /* positioninterface.cpp */; };
 		4D1694251E3A44F300569BF4 /* timestamp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4DB0B0151C44129300DBDCC3 /* timestamp.cpp */; };
-		4D1694261E3A44F300569BF4 /* MidiEventList.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7681C688F5A0086DC0E /* MidiEventList.cpp */; };
 		4D1694271E3A44F300569BF4 /* iohumdrum.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4DA20ED01D0F151900706C4A /* iohumdrum.cpp */; };
 		4D1694281E3A44F300569BF4 /* rest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086ED1188539540037FD8E /* rest.cpp */; };
 		4D1694291E3A44F300569BF4 /* scoredef.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086ED2188539540037FD8E /* scoredef.cpp */; };
@@ -155,14 +153,10 @@
 		4D1694311E3A44F300569BF4 /* system.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086ED7188539540037FD8E /* system.cpp */; };
 		4D1694321E3A44F300569BF4 /* scoredefinterface.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D20B5EB1B873A1300EA9EC3 /* scoredefinterface.cpp */; };
 		4D1694331E3A44F300569BF4 /* section.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D95D4F11D6E042400B2B856 /* section.cpp */; };
-		4D1694341E3A44F300569BF4 /* MidiMessage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE76A1C688F5A0086DC0E /* MidiMessage.cpp */; };
 		4D1694351E3A44F300569BF4 /* editorial.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4DCA95D71A515D0E008AD7E9 /* editorial.cpp */; };
 		4D1694361E3A44F300569BF4 /* tempo.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4DB351121C8040B1002DD057 /* tempo.cpp */; };
 		4D1694371E3A44F300569BF4 /* tie.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086ED8188539540037FD8E /* tie.cpp */; };
-		4D1694381E3A44F300569BF4 /* MidiFile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7691C688F5A0086DC0E /* MidiFile.cpp */; };
 		4D1694391E3A44F300569BF4 /* tuplet.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086ED9188539540037FD8E /* tuplet.cpp */; };
-		4D16943A1E3A44F300569BF4 /* pugixml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7841C6A40A80086DC0E /* pugixml.cpp */; };
-		4D16943B1E3A44F300569BF4 /* Binasc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7661C688F5A0086DC0E /* Binasc.cpp */; };
 		4D16943C1E3A44F300569BF4 /* view_beam.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EDA188539540037FD8E /* view_beam.cpp */; };
 		4D16943D1E3A44F300569BF4 /* view_element.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EDC188539540037FD8E /* view_element.cpp */; };
 		4D16943E1E3A44F300569BF4 /* view_graph.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EDD188539540037FD8E /* view_graph.cpp */; };
@@ -210,25 +204,6 @@
 		4D1BD1B621908D6B000D35B2 /* halfmrpt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BD1B421908D6B000D35B2 /* halfmrpt.cpp */; };
 		4D1BD1B721908D6B000D35B2 /* halfmrpt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BD1B421908D6B000D35B2 /* halfmrpt.cpp */; };
 		4D1BD1B921908D78000D35B2 /* halfmrpt.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BD1B821908D78000D35B2 /* halfmrpt.h */; };
-		4D1BE76B1C688F5A0086DC0E /* Binasc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7661C688F5A0086DC0E /* Binasc.cpp */; };
-		4D1BE76C1C688F5A0086DC0E /* Binasc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7661C688F5A0086DC0E /* Binasc.cpp */; };
-		4D1BE76D1C688F5A0086DC0E /* MidiEvent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7671C688F5A0086DC0E /* MidiEvent.cpp */; };
-		4D1BE76E1C688F5A0086DC0E /* MidiEvent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7671C688F5A0086DC0E /* MidiEvent.cpp */; };
-		4D1BE76F1C688F5A0086DC0E /* MidiEventList.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7681C688F5A0086DC0E /* MidiEventList.cpp */; };
-		4D1BE7701C688F5A0086DC0E /* MidiEventList.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7681C688F5A0086DC0E /* MidiEventList.cpp */; };
-		4D1BE7711C688F5A0086DC0E /* MidiFile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7691C688F5A0086DC0E /* MidiFile.cpp */; };
-		4D1BE7721C688F5A0086DC0E /* MidiFile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7691C688F5A0086DC0E /* MidiFile.cpp */; };
-		4D1BE7731C688F5A0086DC0E /* MidiMessage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE76A1C688F5A0086DC0E /* MidiMessage.cpp */; };
-		4D1BE7741C688F5A0086DC0E /* MidiMessage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE76A1C688F5A0086DC0E /* MidiMessage.cpp */; };
-		4D1BE7781C6942930086DC0E /* pugiconfig.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE7761C6942930086DC0E /* pugiconfig.hpp */; };
-		4D1BE7791C6942930086DC0E /* pugixml.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE7771C6942930086DC0E /* pugixml.hpp */; };
-		4D1BE77F1C69434C0086DC0E /* Binasc.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE77A1C69434C0086DC0E /* Binasc.h */; };
-		4D1BE7801C69434C0086DC0E /* MidiEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE77B1C69434C0086DC0E /* MidiEvent.h */; };
-		4D1BE7811C69434C0086DC0E /* MidiEventList.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE77C1C69434C0086DC0E /* MidiEventList.h */; };
-		4D1BE7821C69434C0086DC0E /* MidiFile.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE77D1C69434C0086DC0E /* MidiFile.h */; };
-		4D1BE7831C69434C0086DC0E /* MidiMessage.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE77E1C69434C0086DC0E /* MidiMessage.h */; };
-		4D1BE7851C6A40A80086DC0E /* pugixml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7841C6A40A80086DC0E /* pugixml.cpp */; };
-		4D1BE7861C6A40A80086DC0E /* pugixml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7841C6A40A80086DC0E /* pugixml.cpp */; };
 		4D1D733C1A1D0390001E08F6 /* smufl.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1D733B1A1D0390001E08F6 /* smufl.h */; };
 		4D1D733E1A1D08CD001E08F6 /* glyph.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1D733D1A1D08CD001E08F6 /* glyph.h */; };
 		4D1D73401A1D08DC001E08F6 /* glyph.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1D733F1A1D08DC001E08F6 /* glyph.cpp */; };
@@ -286,12 +261,6 @@
 		4D292C212EEB0BAB00C1EB5F /* adjustossiastaffdeffunctor.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D292C1D2EEB0BAB00C1EB5F /* adjustossiastaffdeffunctor.cpp */; };
 		4D292C232EEB0BC000C1EB5F /* adjustossiastaffdeffunctor.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D292C222EEB0BC000C1EB5F /* adjustossiastaffdeffunctor.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		4D292C242EEB0BC000C1EB5F /* adjustossiastaffdeffunctor.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D292C222EEB0BC000C1EB5F /* adjustossiastaffdeffunctor.h */; };
-		4D2B23F42F56E7980088C6F4 /* TuningsImpl.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D2B23F22F56E7980088C6F4 /* TuningsImpl.h */; };
-		4D2B23F52F56E7980088C6F4 /* Tunings.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D2B23F02F56E7980088C6F4 /* Tunings.h */; };
-		4D2B23F62F56E7980088C6F4 /* TuningsConcepts.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D2B23F12F56E7980088C6F4 /* TuningsConcepts.h */; };
-		4D2B23F72F56E7980088C6F4 /* TuningsImpl.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D2B23F22F56E7980088C6F4 /* TuningsImpl.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		4D2B23F82F56E7980088C6F4 /* Tunings.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D2B23F02F56E7980088C6F4 /* Tunings.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		4D2B23F92F56E7980088C6F4 /* TuningsConcepts.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D2B23F12F56E7980088C6F4 /* TuningsConcepts.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		4D2B23FD2F56E8F40088C6F4 /* customtuning.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D2B23FC2F56E8F40088C6F4 /* customtuning.cpp */; };
 		4D2B23FE2F56E8F40088C6F4 /* customtuning.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D2B23FC2F56E8F40088C6F4 /* customtuning.cpp */; };
 		4D2B23FF2F56E8F40088C6F4 /* customtuning.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D2B23FC2F56E8F40088C6F4 /* customtuning.cpp */; };
@@ -350,13 +319,59 @@
 		4D4FCD121F54570E0009C455 /* staffdef.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D4FCD111F54570E0009C455 /* staffdef.cpp */; };
 		4D4FCD131F54570E0009C455 /* staffdef.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D4FCD111F54570E0009C455 /* staffdef.cpp */; };
 		4D4FCD141F54570E0009C455 /* staffdef.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D4FCD111F54570E0009C455 /* staffdef.cpp */; };
-		4D508C3026D4E64C00020F35 /* crc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D508C2F26D4E64C00020F35 /* crc.cpp */; };
-		4D508C3126D4E64C00020F35 /* crc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D508C2F26D4E64C00020F35 /* crc.cpp */; };
-		4D508C3226D4E64C00020F35 /* crc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D508C2F26D4E64C00020F35 /* crc.cpp */; };
-		4D508C3326D4E64C00020F35 /* crc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D508C2F26D4E64C00020F35 /* crc.cpp */; };
 		4D543E221B80AACF004B823C /* view_control.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D543E211B80AACF004B823C /* view_control.cpp */; };
 		4D5572401CF3F32A008D06A0 /* octave.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D55723F1CF3F32A008D06A0 /* octave.cpp */; };
 		4D5572441CF57B5C008D06A0 /* pedal.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D5572431CF57B5C008D06A0 /* pedal.cpp */; };
+		4D58E16030C9AA7A009EBFCA /* crc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E15F30C9AA7A009EBFCA /* crc.cpp */; };
+		4D58E16130C9AA7A009EBFCA /* crc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E15F30C9AA7A009EBFCA /* crc.cpp */; };
+		4D58E16230C9AA7A009EBFCA /* crc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E15F30C9AA7A009EBFCA /* crc.cpp */; };
+		4D58E16330C9AA7A009EBFCA /* crc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E15F30C9AA7A009EBFCA /* crc.cpp */; };
+		4D58E16930C9AAA8009EBFCA /* MidiMessage.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E16830C9AAA8009EBFCA /* MidiMessage.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D58E16A30C9AAA8009EBFCA /* Binasc.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E16430C9AAA8009EBFCA /* Binasc.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D58E16B30C9AAA8009EBFCA /* MidiEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E16530C9AAA8009EBFCA /* MidiEvent.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D58E16C30C9AAA8009EBFCA /* MidiFile.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E16730C9AAA8009EBFCA /* MidiFile.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D58E16D30C9AAA8009EBFCA /* MidiEventList.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E16630C9AAA8009EBFCA /* MidiEventList.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D58E16E30C9AAA8009EBFCA /* MidiMessage.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E16830C9AAA8009EBFCA /* MidiMessage.h */; };
+		4D58E16F30C9AAA8009EBFCA /* Binasc.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E16430C9AAA8009EBFCA /* Binasc.h */; };
+		4D58E17030C9AAA8009EBFCA /* MidiEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E16530C9AAA8009EBFCA /* MidiEvent.h */; };
+		4D58E17130C9AAA8009EBFCA /* MidiFile.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E16730C9AAA8009EBFCA /* MidiFile.h */; };
+		4D58E17230C9AAA8009EBFCA /* MidiEventList.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E16630C9AAA8009EBFCA /* MidiEventList.h */; };
+		4D58E17830C9AAC6009EBFCA /* MidiMessage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17730C9AAC6009EBFCA /* MidiMessage.cpp */; };
+		4D58E17930C9AAC6009EBFCA /* Binasc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17330C9AAC6009EBFCA /* Binasc.cpp */; };
+		4D58E17A30C9AAC6009EBFCA /* MidiEvent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17430C9AAC6009EBFCA /* MidiEvent.cpp */; };
+		4D58E17B30C9AAC6009EBFCA /* MidiFile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17630C9AAC6009EBFCA /* MidiFile.cpp */; };
+		4D58E17C30C9AAC6009EBFCA /* MidiEventList.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17530C9AAC6009EBFCA /* MidiEventList.cpp */; };
+		4D58E17D30C9AAC6009EBFCA /* MidiMessage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17730C9AAC6009EBFCA /* MidiMessage.cpp */; };
+		4D58E17E30C9AAC6009EBFCA /* Binasc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17330C9AAC6009EBFCA /* Binasc.cpp */; };
+		4D58E17F30C9AAC6009EBFCA /* MidiEvent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17430C9AAC6009EBFCA /* MidiEvent.cpp */; };
+		4D58E18030C9AAC6009EBFCA /* MidiFile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17630C9AAC6009EBFCA /* MidiFile.cpp */; };
+		4D58E18130C9AAC6009EBFCA /* MidiEventList.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17530C9AAC6009EBFCA /* MidiEventList.cpp */; };
+		4D58E18230C9AAC6009EBFCA /* MidiMessage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17730C9AAC6009EBFCA /* MidiMessage.cpp */; };
+		4D58E18330C9AAC6009EBFCA /* Binasc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17330C9AAC6009EBFCA /* Binasc.cpp */; };
+		4D58E18430C9AAC6009EBFCA /* MidiEvent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17430C9AAC6009EBFCA /* MidiEvent.cpp */; };
+		4D58E18530C9AAC6009EBFCA /* MidiFile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17630C9AAC6009EBFCA /* MidiFile.cpp */; };
+		4D58E18630C9AAC6009EBFCA /* MidiEventList.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17530C9AAC6009EBFCA /* MidiEventList.cpp */; };
+		4D58E18730C9AAC6009EBFCA /* MidiMessage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17730C9AAC6009EBFCA /* MidiMessage.cpp */; };
+		4D58E18830C9AAC6009EBFCA /* Binasc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17330C9AAC6009EBFCA /* Binasc.cpp */; };
+		4D58E18930C9AAC6009EBFCA /* MidiEvent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17430C9AAC6009EBFCA /* MidiEvent.cpp */; };
+		4D58E18A30C9AAC6009EBFCA /* MidiFile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17630C9AAC6009EBFCA /* MidiFile.cpp */; };
+		4D58E18B30C9AAC6009EBFCA /* MidiEventList.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E17530C9AAC6009EBFCA /* MidiEventList.cpp */; };
+		4D58E18F30C9AAFB009EBFCA /* Tunings.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E18C30C9AAFB009EBFCA /* Tunings.h */; };
+		4D58E19030C9AAFB009EBFCA /* TuningsConcepts.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E18D30C9AAFB009EBFCA /* TuningsConcepts.h */; };
+		4D58E19130C9AAFB009EBFCA /* TuningsImpl.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E18E30C9AAFB009EBFCA /* TuningsImpl.h */; };
+		4D58E19230C9AAFB009EBFCA /* Tunings.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E18C30C9AAFB009EBFCA /* Tunings.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D58E19330C9AAFB009EBFCA /* TuningsConcepts.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E18D30C9AAFB009EBFCA /* TuningsConcepts.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D58E19430C9AAFB009EBFCA /* TuningsImpl.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E18E30C9AAFB009EBFCA /* TuningsImpl.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D58E19630C9AB1A009EBFCA /* zip_file.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E19530C9AB1A009EBFCA /* zip_file.hpp */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D58E19730C9AB1A009EBFCA /* zip_file.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E19530C9AB1A009EBFCA /* zip_file.hpp */; };
+		4D58E19B30C9AB49009EBFCA /* pugixml.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E19930C9AB49009EBFCA /* pugixml.hpp */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D58E19C30C9AB49009EBFCA /* pugiconfig.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E19830C9AB49009EBFCA /* pugiconfig.hpp */; settings = {ATTRIBUTES = (Public, ); }; };
+		4D58E19D30C9AB49009EBFCA /* pugixml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E19A30C9AB49009EBFCA /* pugixml.cpp */; };
+		4D58E19E30C9AB49009EBFCA /* pugixml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E19A30C9AB49009EBFCA /* pugixml.cpp */; };
+		4D58E19F30C9AB49009EBFCA /* pugixml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E19A30C9AB49009EBFCA /* pugixml.cpp */; };
+		4D58E1A030C9AB49009EBFCA /* pugixml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D58E19A30C9AB49009EBFCA /* pugixml.cpp */; };
+		4D58E1A130C9AB49009EBFCA /* pugixml.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E19930C9AB49009EBFCA /* pugixml.hpp */; };
+		4D58E1A230C9AB49009EBFCA /* pugiconfig.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D58E19830C9AB49009EBFCA /* pugiconfig.hpp */; };
 		4D5FA9111E16A93F00F3B919 /* boundingbox.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D5FA9101E16A93F00F3B919 /* boundingbox.cpp */; };
 		4D6122BC1F77E1B900FC90A0 /* rend.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D6122BB1F77E1B900FC90A0 /* rend.h */; };
 		4D6122BE1F77E1E000FC90A0 /* rend.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D6122BD1F77E1E000FC90A0 /* rend.cpp */; };
@@ -413,8 +428,6 @@
 		4D71BEAB2D875DF800CE0001 /* atts_stringtab.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D71BEA72D875DF800CE0001 /* atts_stringtab.cpp */; };
 		4D71BEAC2D875DF800CE0001 /* atts_stringtab.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D71BEA62D875DF800CE0001 /* atts_stringtab.h */; };
 		4D71BEAD2D875DF800CE0001 /* atts_stringtab.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D71BEA72D875DF800CE0001 /* atts_stringtab.cpp */; };
-		4D723AF425E8DB0B0062E0A2 /* zip_file.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D723AF325E8DB0B0062E0A2 /* zip_file.hpp */; };
-		4D723AF525E8DB0B0062E0A2 /* zip_file.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D723AF325E8DB0B0062E0A2 /* zip_file.hpp */; settings = {ATTRIBUTES = (Public, ); }; };
 		4D72A5DD208A37D1009DEC1E /* mrpt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 403BEFEA206C00B400D022D5 /* mrpt.cpp */; };
 		4D72A5DE208A37D5009DEC1E /* mrpt2.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 403BEFEB206C00B400D022D5 /* mrpt2.cpp */; };
 		4D72A5DF208A37DC009DEC1E /* multirpt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 403BEFEC206C00B400D022D5 /* multirpt.cpp */; };
@@ -1498,19 +1511,6 @@
 		BB4C4BB422A932EB001F6AF0 /* view_text.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4DDBBCC41C2EBAE7001AB50A /* view_text.cpp */; };
 		BB4C4BB522A932EB001F6AF0 /* view_tuplet.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EDF188539540037FD8E /* view_tuplet.cpp */; };
 		BB4C4BB722A932F6001F6AF0 /* json.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4DB787612022F0AD00394520 /* json.hpp */; settings = {ATTRIBUTES = (Public, ); }; };
-		BB4C4BB822A932FC001F6AF0 /* Binasc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7661C688F5A0086DC0E /* Binasc.cpp */; };
-		BB4C4BB922A932FC001F6AF0 /* Binasc.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE77A1C69434C0086DC0E /* Binasc.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		BB4C4BBA22A932FC001F6AF0 /* MidiEvent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7671C688F5A0086DC0E /* MidiEvent.cpp */; };
-		BB4C4BBB22A932FC001F6AF0 /* MidiEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE77B1C69434C0086DC0E /* MidiEvent.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		BB4C4BBC22A932FC001F6AF0 /* MidiEventList.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7681C688F5A0086DC0E /* MidiEventList.cpp */; };
-		BB4C4BBD22A932FC001F6AF0 /* MidiEventList.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE77C1C69434C0086DC0E /* MidiEventList.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		BB4C4BBE22A932FC001F6AF0 /* MidiFile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7691C688F5A0086DC0E /* MidiFile.cpp */; };
-		BB4C4BBF22A932FC001F6AF0 /* MidiFile.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE77D1C69434C0086DC0E /* MidiFile.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		BB4C4BC022A932FC001F6AF0 /* MidiMessage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE76A1C688F5A0086DC0E /* MidiMessage.cpp */; };
-		BB4C4BC122A932FC001F6AF0 /* MidiMessage.h in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE77E1C69434C0086DC0E /* MidiMessage.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		BB4C4BC222A9330D001F6AF0 /* pugiconfig.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE7761C6942930086DC0E /* pugiconfig.hpp */; settings = {ATTRIBUTES = (Public, ); }; };
-		BB4C4BC322A9330D001F6AF0 /* pugixml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D1BE7841C6A40A80086DC0E /* pugixml.cpp */; };
-		BB4C4BC422A9330D001F6AF0 /* pugixml.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 4D1BE7771C6942930086DC0E /* pugixml.hpp */; settings = {ATTRIBUTES = (Public, ); }; };
 		BB4C4BCB22A941F9001F6AF0 /* data in Resources */ = {isa = PBXBuildFile; fileRef = BB4C4BCA22A941F9001F6AF0 /* data */; };
 		BBC19FBF22B37CA000100F42 /* all.h in Headers */ = {isa = PBXBuildFile; fileRef = BBC19FBE22B37CA000100F42 /* all.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		BBC19FC322B38C1400100F42 /* VerovioFramework.h in Headers */ = {isa = PBXBuildFile; fileRef = BBC19FC222B38C1400100F42 /* VerovioFramework.h */; settings = {ATTRIBUTES = (Public, ); }; };
@@ -1983,19 +1983,6 @@
 		4D1AC97B2B6A9BD000434023 /* filereader.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = filereader.h; path = include/vrv/filereader.h; sourceTree = "<group>"; };
 		4D1BD1B421908D6B000D35B2 /* halfmrpt.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = halfmrpt.cpp; path = src/halfmrpt.cpp; sourceTree = "<group>"; };
 		4D1BD1B821908D78000D35B2 /* halfmrpt.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = halfmrpt.h; path = include/vrv/halfmrpt.h; sourceTree = "<group>"; };
-		4D1BE7661C688F5A0086DC0E /* Binasc.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = Binasc.cpp; path = ../external/midifile/src/Binasc.cpp; sourceTree = "<group>"; };
-		4D1BE7671C688F5A0086DC0E /* MidiEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = MidiEvent.cpp; path = ../external/midifile/src/MidiEvent.cpp; sourceTree = "<group>"; };
-		4D1BE7681C688F5A0086DC0E /* MidiEventList.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = MidiEventList.cpp; path = ../external/midifile/src/MidiEventList.cpp; sourceTree = "<group>"; };
-		4D1BE7691C688F5A0086DC0E /* MidiFile.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = MidiFile.cpp; path = ../external/midifile/src/MidiFile.cpp; sourceTree = "<group>"; };
-		4D1BE76A1C688F5A0086DC0E /* MidiMessage.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = MidiMessage.cpp; path = ../external/midifile/src/MidiMessage.cpp; sourceTree = "<group>"; };
-		4D1BE7761C6942930086DC0E /* pugiconfig.hpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = pugiconfig.hpp; path = ../external/pugixml/src/pugiconfig.hpp; sourceTree = "<group>"; };
-		4D1BE7771C6942930086DC0E /* pugixml.hpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = pugixml.hpp; path = ../external/pugixml/src/pugixml.hpp; sourceTree = "<group>"; };
-		4D1BE77A1C69434C0086DC0E /* Binasc.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Binasc.h; path = ../external/midifile/include/Binasc.h; sourceTree = "<group>"; };
-		4D1BE77B1C69434C0086DC0E /* MidiEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = MidiEvent.h; path = ../external/midifile/include/MidiEvent.h; sourceTree = "<group>"; };
-		4D1BE77C1C69434C0086DC0E /* MidiEventList.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = MidiEventList.h; path = ../external/midifile/include/MidiEventList.h; sourceTree = "<group>"; };
-		4D1BE77D1C69434C0086DC0E /* MidiFile.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = MidiFile.h; path = ../external/midifile/include/MidiFile.h; sourceTree = "<group>"; };
-		4D1BE77E1C69434C0086DC0E /* MidiMessage.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = MidiMessage.h; path = ../external/midifile/include/MidiMessage.h; sourceTree = "<group>"; };
-		4D1BE7841C6A40A80086DC0E /* pugixml.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = pugixml.cpp; path = ../external/pugixml/src/pugixml.cpp; sourceTree = "<group>"; };
 		4D1D733B1A1D0390001E08F6 /* smufl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; name = smufl.h; path = include/vrv/smufl.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
 		4D1D733D1A1D08CD001E08F6 /* glyph.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = glyph.h; path = include/vrv/glyph.h; sourceTree = "<group>"; };
 		4D1D733F1A1D08DC001E08F6 /* glyph.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = glyph.cpp; path = src/glyph.cpp; sourceTree = "<group>"; };
@@ -2021,9 +2008,6 @@
 		4D27E13627F582BB00D64FBD /* docselection.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = docselection.cpp; path = src/docselection.cpp; sourceTree = "<group>"; };
 		4D292C1D2EEB0BAB00C1EB5F /* adjustossiastaffdeffunctor.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = adjustossiastaffdeffunctor.cpp; path = src/adjustossiastaffdeffunctor.cpp; sourceTree = "<group>"; };
 		4D292C222EEB0BC000C1EB5F /* adjustossiastaffdeffunctor.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = adjustossiastaffdeffunctor.h; path = include/vrv/adjustossiastaffdeffunctor.h; sourceTree = "<group>"; };
-		4D2B23F02F56E7980088C6F4 /* Tunings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Tunings.h; sourceTree = "<group>"; };
-		4D2B23F12F56E7980088C6F4 /* TuningsConcepts.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TuningsConcepts.h; sourceTree = "<group>"; };
-		4D2B23F22F56E7980088C6F4 /* TuningsImpl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TuningsImpl.h; sourceTree = "<group>"; };
 		4D2B23FC2F56E8F40088C6F4 /* customtuning.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = customtuning.cpp; path = src/customtuning.cpp; sourceTree = "<group>"; };
 		4D2B24012F56E9090088C6F4 /* customtuning.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = customtuning.h; path = include/vrv/customtuning.h; sourceTree = "<group>"; };
 		4D2BB85130B305F3006260A8 /* midibuilder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = midibuilder.h; path = include/vrv/midibuilder.h; sourceTree = "<group>"; };
@@ -2045,12 +2029,29 @@
 		4D4FCD0B1F5455FF0009C455 /* staffgrp.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = staffgrp.cpp; path = src/staffgrp.cpp; sourceTree = "<group>"; };
 		4D4FCD0F1F5457020009C455 /* staffdef.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = staffdef.h; path = include/vrv/staffdef.h; sourceTree = "<group>"; };
 		4D4FCD111F54570E0009C455 /* staffdef.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = staffdef.cpp; path = src/staffdef.cpp; sourceTree = "<group>"; };
-		4D508C2F26D4E64C00020F35 /* crc.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = crc.cpp; path = ../external/crc/crc.cpp; sourceTree = "<group>"; };
 		4D543E211B80AACF004B823C /* view_control.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = view_control.cpp; path = src/view_control.cpp; sourceTree = "<group>"; };
 		4D55723F1CF3F32A008D06A0 /* octave.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = octave.cpp; path = src/octave.cpp; sourceTree = "<group>"; };
 		4D5572411CF3F33C008D06A0 /* octave.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = octave.h; path = include/vrv/octave.h; sourceTree = "<group>"; };
 		4D5572421CF57B4C008D06A0 /* pedal.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pedal.h; path = include/vrv/pedal.h; sourceTree = "<group>"; };
 		4D5572431CF57B5C008D06A0 /* pedal.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = pedal.cpp; path = src/pedal.cpp; sourceTree = "<group>"; };
+		4D58E15F30C9AA7A009EBFCA /* crc.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = crc.cpp; path = external/crc/crc.cpp; sourceTree = "<group>"; };
+		4D58E16430C9AAA8009EBFCA /* Binasc.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Binasc.h; path = external/midifile/include/Binasc.h; sourceTree = "<group>"; };
+		4D58E16530C9AAA8009EBFCA /* MidiEvent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = MidiEvent.h; path = external/midifile/include/MidiEvent.h; sourceTree = "<group>"; };
+		4D58E16630C9AAA8009EBFCA /* MidiEventList.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = MidiEventList.h; path = external/midifile/include/MidiEventList.h; sourceTree = "<group>"; };
+		4D58E16730C9AAA8009EBFCA /* MidiFile.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = MidiFile.h; path = external/midifile/include/MidiFile.h; sourceTree = "<group>"; };
+		4D58E16830C9AAA8009EBFCA /* MidiMessage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = MidiMessage.h; path = external/midifile/include/MidiMessage.h; sourceTree = "<group>"; };
+		4D58E17330C9AAC6009EBFCA /* Binasc.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = Binasc.cpp; path = external/midifile/src/Binasc.cpp; sourceTree = "<group>"; };
+		4D58E17430C9AAC6009EBFCA /* MidiEvent.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MidiEvent.cpp; path = external/midifile/src/MidiEvent.cpp; sourceTree = "<group>"; };
+		4D58E17530C9AAC6009EBFCA /* MidiEventList.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MidiEventList.cpp; path = external/midifile/src/MidiEventList.cpp; sourceTree = "<group>"; };
+		4D58E17630C9AAC6009EBFCA /* MidiFile.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MidiFile.cpp; path = external/midifile/src/MidiFile.cpp; sourceTree = "<group>"; };
+		4D58E17730C9AAC6009EBFCA /* MidiMessage.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MidiMessage.cpp; path = external/midifile/src/MidiMessage.cpp; sourceTree = "<group>"; };
+		4D58E18C30C9AAFB009EBFCA /* Tunings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Tunings.h; path = "external/tuning-library/include/Tunings.h"; sourceTree = "<group>"; };
+		4D58E18D30C9AAFB009EBFCA /* TuningsConcepts.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = TuningsConcepts.h; path = "external/tuning-library/include/TuningsConcepts.h"; sourceTree = "<group>"; };
+		4D58E18E30C9AAFB009EBFCA /* TuningsImpl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = TuningsImpl.h; path = "external/tuning-library/include/TuningsImpl.h"; sourceTree = "<group>"; };
+		4D58E19530C9AB1A009EBFCA /* zip_file.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = zip_file.hpp; path = "external/miniz-cpp/zip_file.hpp"; sourceTree = "<group>"; };
+		4D58E19830C9AB49009EBFCA /* pugiconfig.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = pugiconfig.hpp; path = external/pugixml/src/pugiconfig.hpp; sourceTree = "<group>"; };
+		4D58E19930C9AB49009EBFCA /* pugixml.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = pugixml.hpp; path = external/pugixml/src/pugixml.hpp; sourceTree = "<group>"; };
+		4D58E19A30C9AB49009EBFCA /* pugixml.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = pugixml.cpp; path = external/pugixml/src/pugixml.cpp; sourceTree = "<group>"; };
 		4D5FA90F1E16A85800F3B919 /* boundingbox.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = boundingbox.h; path = include/vrv/boundingbox.h; sourceTree = "<group>"; };
 		4D5FA9101E16A93F00F3B919 /* boundingbox.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = boundingbox.cpp; path = src/boundingbox.cpp; sourceTree = "<group>"; };
 		4D6122BB1F77E1B900FC90A0 /* rend.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = rend.h; path = include/vrv/rend.h; sourceTree = "<group>"; };
@@ -2075,7 +2076,6 @@
 		4D6DF9F620E1072B00C12BBD /* subst.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = subst.h; path = include/vrv/subst.h; sourceTree = "<group>"; };
 		4D71BEA62D875DF800CE0001 /* atts_stringtab.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = atts_stringtab.h; path = libmei/dist/atts_stringtab.h; sourceTree = "<group>"; };
 		4D71BEA72D875DF800CE0001 /* atts_stringtab.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = atts_stringtab.cpp; path = libmei/dist/atts_stringtab.cpp; sourceTree = "<group>"; };
-		4D723AF325E8DB0B0062E0A2 /* zip_file.hpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = zip_file.hpp; path = "../external/miniz-cpp/zip_file.hpp"; sourceTree = "<group>"; };
 		4D763EC51987D04D003FCAB5 /* metersig.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = metersig.cpp; path = src/metersig.cpp; sourceTree = "<group>"; };
 		4D763EC81987D067003FCAB5 /* metersig.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = metersig.h; path = include/vrv/metersig.h; sourceTree = "<group>"; };
 		4D766EF220ACAD3F006875D8 /* syllable.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = syllable.h; path = include/vrv/syllable.h; sourceTree = "<group>"; };
@@ -2596,16 +2596,16 @@
 		4D1BE7751C688F6F0086DC0E /* midi */ = {
 			isa = PBXGroup;
 			children = (
-				4D1BE7661C688F5A0086DC0E /* Binasc.cpp */,
-				4D1BE77A1C69434C0086DC0E /* Binasc.h */,
-				4D1BE7671C688F5A0086DC0E /* MidiEvent.cpp */,
-				4D1BE77B1C69434C0086DC0E /* MidiEvent.h */,
-				4D1BE7681C688F5A0086DC0E /* MidiEventList.cpp */,
-				4D1BE77C1C69434C0086DC0E /* MidiEventList.h */,
-				4D1BE7691C688F5A0086DC0E /* MidiFile.cpp */,
-				4D1BE77D1C69434C0086DC0E /* MidiFile.h */,
-				4D1BE76A1C688F5A0086DC0E /* MidiMessage.cpp */,
-				4D1BE77E1C69434C0086DC0E /* MidiMessage.h */,
+				4D58E17330C9AAC6009EBFCA /* Binasc.cpp */,
+				4D58E16430C9AAA8009EBFCA /* Binasc.h */,
+				4D58E17430C9AAC6009EBFCA /* MidiEvent.cpp */,
+				4D58E16530C9AAA8009EBFCA /* MidiEvent.h */,
+				4D58E17530C9AAC6009EBFCA /* MidiEventList.cpp */,
+				4D58E16630C9AAA8009EBFCA /* MidiEventList.h */,
+				4D58E17630C9AAC6009EBFCA /* MidiFile.cpp */,
+				4D58E16730C9AAA8009EBFCA /* MidiFile.h */,
+				4D58E17730C9AAC6009EBFCA /* MidiMessage.cpp */,
+				4D58E16830C9AAA8009EBFCA /* MidiMessage.h */,
 			);
 			name = midi;
 			sourceTree = "<group>";
@@ -2613,9 +2613,9 @@
 		4D22C42118891D7300D0831F /* pugixml */ = {
 			isa = PBXGroup;
 			children = (
-				4D1BE7761C6942930086DC0E /* pugiconfig.hpp */,
-				4D1BE7841C6A40A80086DC0E /* pugixml.cpp */,
-				4D1BE7771C6942930086DC0E /* pugixml.hpp */,
+				4D58E19830C9AB49009EBFCA /* pugiconfig.hpp */,
+				4D58E19930C9AB49009EBFCA /* pugixml.hpp */,
+				4D58E19A30C9AB49009EBFCA /* pugixml.cpp */,
 			);
 			name = pugixml;
 			sourceTree = "<group>";
@@ -2623,12 +2623,11 @@
 		4D2B23F32F56E7980088C6F4 /* tuning-library */ = {
 			isa = PBXGroup;
 			children = (
-				4D2B23F02F56E7980088C6F4 /* Tunings.h */,
-				4D2B23F12F56E7980088C6F4 /* TuningsConcepts.h */,
-				4D2B23F22F56E7980088C6F4 /* TuningsImpl.h */,
+				4D58E18C30C9AAFB009EBFCA /* Tunings.h */,
+				4D58E18D30C9AAFB009EBFCA /* TuningsConcepts.h */,
+				4D58E18E30C9AAFB009EBFCA /* TuningsImpl.h */,
 			);
 			name = "tuning-library";
-			path = "../external/tuning-library/include";
 			sourceTree = "<group>";
 		};
 		4D3080F9203DA03600BC44F6 /* editorialelements */ = {
@@ -2681,7 +2680,7 @@
 		4D508C2E26D4E3A000020F35 /* crc */ = {
 			isa = PBXGroup;
 			children = (
-				4D508C2F26D4E64C00020F35 /* crc.cpp */,
+				4D58E15F30C9AA7A009EBFCA /* crc.cpp */,
 				4DCB7AA226D3C9600047F01D /* crc.h */,
 			);
 			name = crc;
@@ -2690,7 +2689,7 @@
 		4D723AF225E8DAB40062E0A2 /* zip */ = {
 			isa = PBXGroup;
 			children = (
-				4D723AF325E8DB0B0062E0A2 /* zip_file.hpp */,
+				4D58E19530C9AB1A009EBFCA /* zip_file.hpp */,
 			);
 			name = zip;
 			sourceTree = "<group>";
@@ -2727,7 +2726,7 @@
 			name = tools;
 			sourceTree = "<group>";
 		};
-		4D90E60430B577C300536E76 /* externals */ = {
+		4D90E60430B577C300536E76 /* external */ = {
 			isa = PBXGroup;
 			children = (
 				4D508C2E26D4E3A000020F35 /* crc */,
@@ -2737,7 +2736,7 @@
 				4D2B23F32F56E7980088C6F4 /* tuning-library */,
 				4D723AF225E8DAB40062E0A2 /* zip */,
 			);
-			path = externals;
+			name = external;
 			sourceTree = "<group>";
 		};
 		4D95D4F31D717CD600B2B856 /* systemelements */ = {
@@ -3048,7 +3047,7 @@
 				8F086F351885397A0037FD8E /* source */,
 				40CA06431E351112009CFDD7 /* humdrum */,
 				F10000060000000000000000 /* runtime-fonts */,
-				4D90E60430B577C300536E76 /* externals */,
+				4D90E60430B577C300536E76 /* external */,
 				BB4C4A5322A930A3001F6AF0 /* VerovioFramework */,
 				8F086EAA188534680037FD8E /* Products */,
 			);
@@ -3538,7 +3537,6 @@
 				4D6331F31F46D2B400A0D6BF /* arpeg.h in Headers */,
 				4DB3D8D81F83D13900B5FC2B /* trill.h in Headers */,
 				E70E2AA029F262A200DB3044 /* miscfunctor.h in Headers */,
-				4D1BE7801C69434C0086DC0E /* MidiEvent.h in Headers */,
 				4DB3D8C11F83D0E100B5FC2B /* systemelement.h in Headers */,
 				8F59293918854BF800FE51AD /* clef.h in Headers */,
 				4DA0EADB22BB77AF00A7EBEB /* editortoolkit_neume.h in Headers */,
@@ -3603,6 +3601,11 @@
 				B464F4932C6D665300A778D2 /* scoringupfunctor.h in Headers */,
 				E741ACFF299A3D3400854426 /* calcslurdirectionfunctor.h in Headers */,
 				4DEF8A6221B7AACC0093A76B /* f.h in Headers */,
+				4D58E16E30C9AAA8009EBFCA /* MidiMessage.h in Headers */,
+				4D58E16F30C9AAA8009EBFCA /* Binasc.h in Headers */,
+				4D58E17030C9AAA8009EBFCA /* MidiEvent.h in Headers */,
+				4D58E17130C9AAA8009EBFCA /* MidiFile.h in Headers */,
+				4D58E17230C9AAA8009EBFCA /* MidiEventList.h in Headers */,
 				4DACC9DE2990F29A00B55913 /* atts_performance.h in Headers */,
 				4DB3D8B71F83D0A300B5FC2B /* label.h in Headers */,
 				4DACC97E2990F29A00B55913 /* atts_figtable.h in Headers */,
@@ -3649,7 +3652,6 @@
 				E7876F1529C07EF2002147DC /* adjustsylspacingfunctor.h in Headers */,
 				8F59294B18854BF800FE51AD /* object.h in Headers */,
 				4DACC9B42990F29A00B55913 /* atts_pagebased.h in Headers */,
-				4D1BE7831C69434C0086DC0E /* MidiMessage.h in Headers */,
 				4D90E60730B5E90700536E76 /* iomusxmloutput.h in Headers */,
 				E7F39C5E29A62B260055DBE0 /* adjustclefchangesfunctor.h in Headers */,
 				E74A806628BC97D5005274E7 /* findfunctor.h in Headers */,
@@ -3658,7 +3660,6 @@
 				8F59294C18854BF800FE51AD /* page.h in Headers */,
 				BD87768727CE8A21005B97EA /* layerdef.h in Headers */,
 				4DACC99E2990F29A00B55913 /* atts_shared.h in Headers */,
-				4D1BE77F1C69434C0086DC0E /* Binasc.h in Headers */,
 				4DB3D8EA1F83D17700B5FC2B /* ligature.h in Headers */,
 				E7A03CD129D6172C00C02941 /* adjusttupletsyfunctor.h in Headers */,
 				4DACC9E02990F29A00B55913 /* attconverter.h in Headers */,
@@ -3677,11 +3678,16 @@
 				E7A1640A29AF344B0099BD6A /* adjustharmgrpsspacingfunctor.h in Headers */,
 				E7770F8329D0D9F600A9BECF /* adjustslursfunctor.h in Headers */,
 				4DB3D8F11F83D1AA00B5FC2B /* fig.h in Headers */,
+				4D58E1A130C9AB49009EBFCA /* pugixml.hpp in Headers */,
+				4D58E1A230C9AB49009EBFCA /* pugiconfig.hpp in Headers */,
 				BD96F7D22C04B2B2001CFF6F /* quilisma.h in Headers */,
 				4DBDD67B2939E1D7009EC466 /* symboltable.h in Headers */,
 				4DACC9402990ED2600B55913 /* libmei.h in Headers */,
 				4D89F90C201771A700A4D336 /* num.h in Headers */,
 				4D292C242EEB0BC000C1EB5F /* adjustossiastaffdeffunctor.h in Headers */,
+				4D58E18F30C9AAFB009EBFCA /* Tunings.h in Headers */,
+				4D58E19030C9AAFB009EBFCA /* TuningsConcepts.h in Headers */,
+				4D58E19130C9AAFB009EBFCA /* TuningsImpl.h in Headers */,
 				4DA0EAE322BB77AF00A7EBEB /* surface.h in Headers */,
 				4DACC9E62990F29A00B55913 /* atttypes.h in Headers */,
 				4D4CDEA72C079026005621E9 /* adjustneumexfunctor.h in Headers */,
@@ -3691,13 +3697,11 @@
 				4DACC9DC2990F29A00B55913 /* atts_header.h in Headers */,
 				4D2073FE22A3BCEC00E0765F /* tabdursym.h in Headers */,
 				4DACCA002990F29A00B55913 /* atts_facsimile.h in Headers */,
-				4D723AF425E8DB0B0062E0A2 /* zip_file.hpp in Headers */,
 				4DEC4DDC21C8295700D1D273 /* choice.h in Headers */,
 				36E0442E2347A9290054F141 /* expansionmap.h in Headers */,
 				8F59294D18854BF800FE51AD /* pitchinterface.h in Headers */,
 				E722106328F8569F002CD6E9 /* findlayerelementsfunctor.h in Headers */,
 				4DA0EAD722BB77AF00A7EBEB /* editortoolkit_cmn.h in Headers */,
-				4D1BE7781C6942930086DC0E /* pugiconfig.hpp in Headers */,
 				4DACC9B22990F29A00B55913 /* atts_cmnornaments.h in Headers */,
 				4DC12A891F74111E000440E9 /* pgfoot.h in Headers */,
 				4DB3D8C91F83D10300B5FC2B /* dir.h in Headers */,
@@ -3742,15 +3746,11 @@
 				8F59295718854BF800FE51AD /* tuplet.h in Headers */,
 				4DEC4DD521C8295700D1D273 /* orig.h in Headers */,
 				4D766F0720ACAD74006875D8 /* neume.h in Headers */,
-				4D1BE7811C69434C0086DC0E /* MidiEventList.h in Headers */,
 				8F59295818854BF800FE51AD /* view.h in Headers */,
 				8F59295918854BF800FE51AD /* vrv.h in Headers */,
 				8F59295A18854BF800FE51AD /* vrvdef.h in Headers */,
 				E7E1698329A8988E00FFF482 /* adjustlayersfunctor.h in Headers */,
 				4DB3D89B1F7C326A00B5FC2B /* lb.h in Headers */,
-				4D2B23F42F56E7980088C6F4 /* TuningsImpl.h in Headers */,
-				4D2B23F52F56E7980088C6F4 /* Tunings.h in Headers */,
-				4D2B23F62F56E7980088C6F4 /* TuningsConcepts.h in Headers */,
 				4D22C41C18890E9900D0831F /* mrest.h in Headers */,
 				4DB3D8FF1F83D20800B5FC2B /* options.h in Headers */,
 				E797C461298EC2E600CAD67E /* calcalignmentpitchposfunctor.h in Headers */,
@@ -3762,8 +3762,8 @@
 				E7C3AED629550190002DE5AB /* preparedatafunctor.h in Headers */,
 				4D6122BC1F77E1B900FC90A0 /* rend.h in Headers */,
 				4DB3D8F81F83D1E800B5FC2B /* comparison.h in Headers */,
+				4D58E19730C9AB1A009EBFCA /* zip_file.hpp in Headers */,
 				4D4FCD101F5457020009C455 /* staffdef.h in Headers */,
-				4D1BE7791C6942930086DC0E /* pugixml.hpp in Headers */,
 				400FEDD4206FA74A000D3233 /* gracegrp.h in Headers */,
 				4DF440751D39567A00152B7E /* ending.h in Headers */,
 				4D1EB6A62A2A40CB00AF2F98 /* textlayoutelement.h in Headers */,
@@ -3783,7 +3783,6 @@
 				4DE9150600000000004F9EDA /* episema.h in Headers */,
 				4DACC9F02990F29A00B55913 /* atts_critapp.h in Headers */,
 				4DC3B9EA239E2B22007F185E /* transposition.h in Headers */,
-				4D1BE7821C69434C0086DC0E /* MidiFile.h in Headers */,
 				4DACC9B62990F29A00B55913 /* atts_edittrans.h in Headers */,
 				4DEC4DD221C8295700D1D273 /* supplied.h in Headers */,
 				4DAD090B2D1EA236006095DC /* cpmark.h in Headers */,
@@ -3847,12 +3846,10 @@
 				BB4C4BAA22A932EB001F6AF0 /* view.h in Headers */,
 				4DACC9DD2990F29A00B55913 /* atts_header.h in Headers */,
 				4D2BB85330B305F3006260A8 /* midibuilder.h in Headers */,
-				BB4C4BC422A9330D001F6AF0 /* pugixml.hpp in Headers */,
 				4DACC9F52990F29A00B55913 /* atts_visual.h in Headers */,
 				BBC19FC322B38C1400100F42 /* VerovioFramework.h in Headers */,
 				4D3505F530C83E9000849B89 /* clipboard.h in Headers */,
 				4D1EB6AF2A2A7C6400AF2F98 /* div.h in Headers */,
-				BB4C4BC222A9330D001F6AF0 /* pugiconfig.hpp in Headers */,
 				4DACC9F12990F29A00B55913 /* atts_critapp.h in Headers */,
 				4D81351C2322C2CC00F59C01 /* keyaccid.h in Headers */,
 				E7265E6F29DC6FD300D11F41 /* castofffunctor.h in Headers */,
@@ -3891,21 +3888,19 @@
 				4DA0EADE22BB77AF00A7EBEB /* zone.h in Headers */,
 				BB4C4A9122A9328F001F6AF0 /* boundingbox.h in Headers */,
 				BD2E4D9A2875882100B04350 /* stem.h in Headers */,
+				4D58E19B30C9AB49009EBFCA /* pugixml.hpp in Headers */,
+				4D58E19C30C9AB49009EBFCA /* pugiconfig.hpp in Headers */,
 				4DACC9412990ED2600B55913 /* libmei.h in Headers */,
 				BB4C4B1422A932C8001F6AF0 /* section.h in Headers */,
 				BB4C4B8022A932DF001F6AF0 /* fb.h in Headers */,
 				BB4C4AF622A932BC001F6AF0 /* ref.h in Headers */,
 				BD96F7DB2C04B2F2001CFF6F /* oriscus.h in Headers */,
 				BB4C4B6022A932D7001F6AF0 /* mrest.h in Headers */,
-				4D723AF525E8DB0B0062E0A2 /* zip_file.hpp in Headers */,
 				E765675A28BBFBA400BC6490 /* functorinterface.h in Headers */,
 				E722106428F8569F002CD6E9 /* findlayerelementsfunctor.h in Headers */,
 				E7F1C36529F033FC007E12C1 /* savefunctor.h in Headers */,
 				BDC366DB2576AFA400E4D826 /* grpsym.h in Headers */,
 				BB4C4B0622A932C3001F6AF0 /* pgfoot.h in Headers */,
-				4D2B23F72F56E7980088C6F4 /* TuningsImpl.h in Headers */,
-				4D2B23F82F56E7980088C6F4 /* Tunings.h in Headers */,
-				4D2B23F92F56E7980088C6F4 /* TuningsConcepts.h in Headers */,
 				BB4C4AFA22A932BC001F6AF0 /* restore.h in Headers */,
 				BB4C4B2422A932CF001F6AF0 /* dynam.h in Headers */,
 				BB4C4AD022A932B6001F6AF0 /* scoreorpartelement.h in Headers */,
@@ -4025,7 +4020,6 @@
 				BB4C4AEA22A932BC001F6AF0 /* del.h in Headers */,
 				BB4C4B3422A932CF001F6AF0 /* tempo.h in Headers */,
 				4DACC9E12990F29A00B55913 /* attconverter.h in Headers */,
-				BB4C4BBF22A932FC001F6AF0 /* MidiFile.h in Headers */,
 				BB4C4B7422A932D7001F6AF0 /* space.h in Headers */,
 				4D2E758C22BC2B5B004C51F0 /* tabgrp.h in Headers */,
 				E7F39C5F29A62B270055DBE0 /* adjustclefchangesfunctor.h in Headers */,
@@ -4058,12 +4052,16 @@
 				402492BE232E6FCB0017BB75 /* gracegrp.h in Headers */,
 				BB4C4B7822A932D7001F6AF0 /* syllable.h in Headers */,
 				BB4C4B6A22A932D7001F6AF0 /* nc.h in Headers */,
+				4D58E16930C9AAA8009EBFCA /* MidiMessage.h in Headers */,
+				4D58E16A30C9AAA8009EBFCA /* Binasc.h in Headers */,
+				4D58E16B30C9AAA8009EBFCA /* MidiEvent.h in Headers */,
+				4D58E16C30C9AAA8009EBFCA /* MidiFile.h in Headers */,
+				4D58E16D30C9AAA8009EBFCA /* MidiEventList.h in Headers */,
 				BB4C4ADC22A932BC001F6AF0 /* abbr.h in Headers */,
 				406916DF23833795009E6B04 /* mspace.h in Headers */,
 				BB4C4AB622A932A6001F6AF0 /* iomei.h in Headers */,
 				BB4C4AB222A932A6001F6AF0 /* iodarms.h in Headers */,
 				BB4C4A5B22A9318E001F6AF0 /* humlib.h in Headers */,
-				BB4C4BB922A932FC001F6AF0 /* Binasc.h in Headers */,
 				BB4C4B5A22A932D7001F6AF0 /* ligature.h in Headers */,
 				BB4C4A9222A9328F001F6AF0 /* comparison.h in Headers */,
 				BB4C4AE422A932BC001F6AF0 /* choice.h in Headers */,
@@ -4105,12 +4103,12 @@
 				6D7647A02FA66BDD004F9EDA /* iogabc.h in Headers */,
 				4DE0B9A22988070C00D4C939 /* interface.h in Headers */,
 				4DC3B9EB239E2B23007F185E /* transposition.h in Headers */,
-				BB4C4BC122A932FC001F6AF0 /* MidiMessage.h in Headers */,
 				BB4C4B9222A932DF001F6AF0 /* textelement.h in Headers */,
 				4D1788C32CB8FD0100FE9043 /* fraction.h in Headers */,
 				BB4C4B5C22A932D7001F6AF0 /* mensur.h in Headers */,
 				4D79641E26C152400026288B /* pageelement.h in Headers */,
 				4D1A0BBC2FD1517B004AE805 /* cursor.h in Headers */,
+				4D58E19630C9AB1A009EBFCA /* zip_file.hpp in Headers */,
 				BB4C4AEC22A932BC001F6AF0 /* editorial.h in Headers */,
 				E75EA9FB29CC3A6C003A97A7 /* calcarticfunctor.h in Headers */,
 				E7770F8429D0D9F700A9BECF /* adjustslursfunctor.h in Headers */,
@@ -4134,9 +4132,7 @@
 				BB4C4B1022A932C8001F6AF0 /* ending.h in Headers */,
 				4DACC9BF2990F29A00B55913 /* atts_midi.h in Headers */,
 				E78F204829D98CFD00CD5910 /* adjustxrelfortranscriptionfunctor.h in Headers */,
-				BB4C4BBD22A932FC001F6AF0 /* MidiEventList.h in Headers */,
 				E763EF4029E939C00029E56D /* convertfunctor.h in Headers */,
-				BB4C4BBB22A932FC001F6AF0 /* MidiEvent.h in Headers */,
 				BB4C4B4A22A932D7001F6AF0 /* clef.h in Headers */,
 				BB4C4B4222A932D7001F6AF0 /* beam.h in Headers */,
 				4DACC9B52990F29A00B55913 /* atts_pagebased.h in Headers */,
@@ -4152,6 +4148,9 @@
 				E79C87C8269440810098FE85 /* lv.h in Headers */,
 				4D1AC97D2B6A9BD000434023 /* filereader.h in Headers */,
 				BB4C4B5822A932D7001F6AF0 /* layerelement.h in Headers */,
+				4D58E19230C9AAFB009EBFCA /* Tunings.h in Headers */,
+				4D58E19330C9AAFB009EBFCA /* TuningsConcepts.h in Headers */,
+				4D58E19430C9AAFB009EBFCA /* TuningsImpl.h in Headers */,
 				BB4C4B9422A932E5001F6AF0 /* areaposinterface.h in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -4360,7 +4359,6 @@
 				BD96F7D72C04B2EE001CFF6F /* oriscus.cpp in Sources */,
 				4DEC4D9F21C81E9400D1D273 /* orig.cpp in Sources */,
 				E722106828F85981002CD6E9 /* findlayerelementsfunctor.cpp in Sources */,
-				4D1694011E3A44F300569BF4 /* MidiEvent.cpp in Sources */,
 				4DA0EAEF22BB77C300A7EBEB /* editortoolkit_cmn.cpp in Sources */,
 				4D1694021E3A44F300569BF4 /* iobase.cpp in Sources */,
 				4D1694031E3A44F300569BF4 /* harm.cpp in Sources */,
@@ -4390,6 +4388,11 @@
 				4DF21D1322B3D17D009821DE /* ioabc.cpp in Sources */,
 				E74A806B28BC98B1005274E7 /* functorinterface.cpp in Sources */,
 				4DD7C10127A5650600B9C017 /* timemap.cpp in Sources */,
+				4D58E17830C9AAC6009EBFCA /* MidiMessage.cpp in Sources */,
+				4D58E17930C9AAC6009EBFCA /* Binasc.cpp in Sources */,
+				4D58E17A30C9AAC6009EBFCA /* MidiEvent.cpp in Sources */,
+				4D58E17B30C9AAC6009EBFCA /* MidiFile.cpp in Sources */,
+				4D58E17C30C9AAC6009EBFCA /* MidiEventList.cpp in Sources */,
 				4D1694081E3A44F300569BF4 /* iopae.cpp in Sources */,
 				E78833612994EC7C00D44B01 /* calcchordnoteheadsfunctor.cpp in Sources */,
 				4D4CDEA92C07902C005621E9 /* adjustneumexfunctor.cpp in Sources */,
@@ -4450,7 +4453,6 @@
 				4D72A5DE208A37D5009DEC1E /* mrpt2.cpp in Sources */,
 				E7C3AEDB295501C9002DE5AB /* preparedatafunctor.cpp in Sources */,
 				4DEC4D9321C81E0B00D1D273 /* del.cpp in Sources */,
-				4D508C3126D4E64C00020F35 /* crc.cpp in Sources */,
 				4D16941C1E3A44F300569BF4 /* ending.cpp in Sources */,
 				4DEC4DB721C8270100D1D273 /* unclear.cpp in Sources */,
 				4D16941D1E3A44F300569BF4 /* dir.cpp in Sources */,
@@ -4475,8 +4477,8 @@
 				4D1694241E3A44F300569BF4 /* positioninterface.cpp in Sources */,
 				4D6479392C98825900CD9539 /* iocmme.cpp in Sources */,
 				4D1694251E3A44F300569BF4 /* timestamp.cpp in Sources */,
-				4D1694261E3A44F300569BF4 /* MidiEventList.cpp in Sources */,
 				4DA0EAC822BB779400A7EBEB /* facsimile.cpp in Sources */,
+				4D58E19E30C9AB49009EBFCA /* pugixml.cpp in Sources */,
 				4D677B5E2D9D7224006A2EF7 /* scoringupfunctor.cpp in Sources */,
 				4D1A0BBF2FD1518E004AE805 /* cursor.cpp in Sources */,
 				4D1694271E3A44F300569BF4 /* iohumdrum.cpp in Sources */,
@@ -4522,14 +4524,12 @@
 				4D4C26EE1EF7E75400681770 /* label.cpp in Sources */,
 				4D1694331E3A44F300569BF4 /* section.cpp in Sources */,
 				4DACC9FD2990F29A00B55913 /* atts_fingering.cpp in Sources */,
-				4D1694341E3A44F300569BF4 /* MidiMessage.cpp in Sources */,
 				E79ADDC826BD645B00527E4B /* runtimeclock.cpp in Sources */,
 				4D1694351E3A44F300569BF4 /* editorial.cpp in Sources */,
 				4D1694361E3A44F300569BF4 /* tempo.cpp in Sources */,
 				4DA0EACC22BB779400A7EBEB /* zone.cpp in Sources */,
 				E7E9C11629B0A20300CFCE2F /* adjustaccidxfunctor.cpp in Sources */,
 				4D1694371E3A44F300569BF4 /* tie.cpp in Sources */,
-				4D1694381E3A44F300569BF4 /* MidiFile.cpp in Sources */,
 				4D2073FC22A3BCE000E0765F /* tabgrp.cpp in Sources */,
 				4DACC9D52990F29A00B55913 /* atts_pagebased.cpp in Sources */,
 				4DB3D8CE1F83D11500B5FC2B /* mordent.cpp in Sources */,
@@ -4539,10 +4539,8 @@
 				4D72A5E0208A37F0009DEC1E /* mnum.cpp in Sources */,
 				4D4FCD0D1F5455FF0009C455 /* staffgrp.cpp in Sources */,
 				4DD49C682BECC096006D1C2E /* adjustyrelfortranscriptionfunctor.cpp in Sources */,
-				4D16943A1E3A44F300569BF4 /* pugixml.cpp in Sources */,
 				403BEFF5206C00E900D022D5 /* multirest.cpp in Sources */,
 				4DA0EAEB22BB77C300A7EBEB /* editortoolkit_neume.cpp in Sources */,
-				4D16943B1E3A44F300569BF4 /* Binasc.cpp in Sources */,
 				4D3C3F0D294B89AF009993E6 /* ornam.cpp in Sources */,
 				4DACC9972990F29A00B55913 /* atts_facsimile.cpp in Sources */,
 				E7231E0629B64B33000A2BF3 /* adjustxoverflowfunctor.cpp in Sources */,
@@ -4554,6 +4552,7 @@
 				4D6479412C9C0F4200CD9539 /* genericlayerelement.cpp in Sources */,
 				4D16943D1E3A44F300569BF4 /* view_element.cpp in Sources */,
 				4DACC9AB2990F29A00B55913 /* attmodule.cpp in Sources */,
+				4D58E16330C9AA7A009EBFCA /* crc.cpp in Sources */,
 				4DF9DB302F32319C0003112D /* editortoolkit_shared.cpp in Sources */,
 				4D16943E1E3A44F300569BF4 /* view_graph.cpp in Sources */,
 				4D16943F1E3A44F300569BF4 /* view_page.cpp in Sources */,
@@ -4644,7 +4643,6 @@
 				8F086EE2188539540037FD8E /* verticalaligner.cpp in Sources */,
 				4DD387AB3080153600EBFD29 /* score.cpp in Sources */,
 				4DEC4D9621C81E3B00D1D273 /* expan.cpp in Sources */,
-				4D508C3026D4E64C00020F35 /* crc.cpp in Sources */,
 				8F086EE4188539540037FD8E /* barline.cpp in Sources */,
 				E7E9C11529B0A1FF00CFCE2F /* adjustaccidxfunctor.cpp in Sources */,
 				4DF9DB312F32319C0003112D /* editortoolkit_shared.cpp in Sources */,
@@ -4654,6 +4652,11 @@
 				8F086EE6188539540037FD8E /* beam.cpp in Sources */,
 				4DAA46681DA2B3E600FF1E1A /* artic.cpp in Sources */,
 				E79ADDC726BD645B00527E4B /* runtimeclock.cpp in Sources */,
+				4D58E18730C9AAC6009EBFCA /* MidiMessage.cpp in Sources */,
+				4D58E18830C9AAC6009EBFCA /* Binasc.cpp in Sources */,
+				4D58E18930C9AAC6009EBFCA /* MidiEvent.cpp in Sources */,
+				4D58E18A30C9AAC6009EBFCA /* MidiFile.cpp in Sources */,
+				4D58E18B30C9AAC6009EBFCA /* MidiEventList.cpp in Sources */,
 				40E1CEDE205060E20007C8AF /* labelabbr.cpp in Sources */,
 				E7883368299500D600D44B01 /* calcspanningbeamspansfunctor.cpp in Sources */,
 				4D674B46255F40B7008AEF4C /* plica.cpp in Sources */,
@@ -4687,7 +4690,6 @@
 				40C2E41E2052A6E00003625F /* sb.cpp in Sources */,
 				E79320672991453C00D80975 /* calcstemfunctor.cpp in Sources */,
 				E738715F29CAFA9500982DE5 /* calcligatureorneumeposfunctor.cpp in Sources */,
-				4D1BE76D1C688F5A0086DC0E /* MidiEvent.cpp in Sources */,
 				E75EA9FD29CC3A88003A97A7 /* calcarticfunctor.cpp in Sources */,
 				35FDEBD124B6DC5B00AC1696 /* fing.cpp in Sources */,
 				8F086EEC188539540037FD8E /* iobase.cpp in Sources */,
@@ -4779,10 +4781,10 @@
 				8F086EFB188539540037FD8E /* pitchinterface.cpp in Sources */,
 				BDEF9EC726725234008A3A47 /* caesura.cpp in Sources */,
 				8F086EFC188539540037FD8E /* positioninterface.cpp in Sources */,
+				4D58E19F30C9AB49009EBFCA /* pugixml.cpp in Sources */,
 				4DACC9E22990F29A00B55913 /* atts_midi.cpp in Sources */,
 				4DB0B0161C44129300DBDCC3 /* timestamp.cpp in Sources */,
 				4DEC4D9221C81E0B00D1D273 /* del.cpp in Sources */,
-				4D1BE76F1C688F5A0086DC0E /* MidiEventList.cpp in Sources */,
 				E73E862B2A069C9C0089DF74 /* transposefunctor.cpp in Sources */,
 				4DA20ED11D0F151900706C4A /* iohumdrum.cpp in Sources */,
 				8F086EFD188539540037FD8E /* rest.cpp in Sources */,
@@ -4816,7 +4818,6 @@
 				4DACC99A2990F29A00B55913 /* atts_header.cpp in Sources */,
 				4D95D4F21D6E042400B2B856 /* section.cpp in Sources */,
 				4D20741222A708C600E0765F /* view_tab.cpp in Sources */,
-				4D1BE7731C688F5A0086DC0E /* MidiMessage.cpp in Sources */,
 				4DCA95D81A515D0E008AD7E9 /* editorial.cpp in Sources */,
 				4D6331FB1F46DD3A00A0D6BF /* plistinterface.cpp in Sources */,
 				4DB351151C8040B1002DD057 /* tempo.cpp in Sources */,
@@ -4830,15 +4831,12 @@
 				403BEFEE206C00B500D022D5 /* mrpt.cpp in Sources */,
 				4DD49C662BECC073006D1C2E /* adjustyrelfortranscriptionfunctor.cpp in Sources */,
 				8F086F04188539540037FD8E /* tie.cpp in Sources */,
-				4D1BE7711C688F5A0086DC0E /* MidiFile.cpp in Sources */,
 				4D89F9122018A93300A4D336 /* svg.cpp in Sources */,
 				8F086F05188539540037FD8E /* tuplet.cpp in Sources */,
-				4D1BE7851C6A40A80086DC0E /* pugixml.cpp in Sources */,
 				4DACC9962990F29A00B55913 /* atts_facsimile.cpp in Sources */,
 				4DACC9A22990F29A00B55913 /* atts_cmnornaments.cpp in Sources */,
 				E7D338A0293E05F300C40B81 /* setscoredeffunctor.cpp in Sources */,
 				E7A3790D29BB41F600E3BA98 /* adjustxposfunctor.cpp in Sources */,
-				4D1BE76B1C688F5A0086DC0E /* Binasc.cpp in Sources */,
 				4D79642126C167100026288B /* pagemilestone.cpp in Sources */,
 				4D2073FB22A3BCE000E0765F /* tabgrp.cpp in Sources */,
 				4DEC4DBA21C8288900D1D273 /* choice.cpp in Sources */,
@@ -4864,6 +4862,7 @@
 				8F086F0C188539540037FD8E /* view.cpp in Sources */,
 				4DA0EAF222BB77C300A7EBEB /* facsimileinterface.cpp in Sources */,
 				8F086F0D188539540037FD8E /* vrv.cpp in Sources */,
+				4D58E16030C9AA7A009EBFCA /* crc.cpp in Sources */,
 				409B3DDB1F2D1C550098A265 /* btrem.cpp in Sources */,
 				E71EF3C92975ED4700D36264 /* resetfunctor.cpp in Sources */,
 				4D2BB85730B3060D006260A8 /* midibuilder.cpp in Sources */,
@@ -5011,7 +5010,6 @@
 				4D1788C72CB8FD7300FE9043 /* fraction.cpp in Sources */,
 				4DF092A72497711800239195 /* phrase.cpp in Sources */,
 				4D20741422A708C600E0765F /* view_tab.cpp in Sources */,
-				4D1BE7861C6A40A80086DC0E /* pugixml.cpp in Sources */,
 				E75EA9FF29CC3A8B003A97A7 /* calcarticfunctor.cpp in Sources */,
 				400FEDD5206FA74D000D3233 /* gracegrp.cpp in Sources */,
 				4D00A28C2ED2E32700EFA853 /* offsetinterface.cpp in Sources */,
@@ -5024,6 +5022,11 @@
 				4D8135202322C41800F59C01 /* keyaccid.cpp in Sources */,
 				4D71BEAD2D875DF800CE0001 /* atts_stringtab.cpp in Sources */,
 				4D4FCD141F54570E0009C455 /* staffdef.cpp in Sources */,
+				4D58E18230C9AAC6009EBFCA /* MidiMessage.cpp in Sources */,
+				4D58E18330C9AAC6009EBFCA /* Binasc.cpp in Sources */,
+				4D58E18430C9AAC6009EBFCA /* MidiEvent.cpp in Sources */,
+				4D58E18530C9AAC6009EBFCA /* MidiFile.cpp in Sources */,
+				4D58E18630C9AAC6009EBFCA /* MidiEventList.cpp in Sources */,
 				4DEC4D7C21C8048700D1D273 /* abbr.cpp in Sources */,
 				403BEFF9206C00FF00D022D5 /* beatrpt.cpp in Sources */,
 				E74A806928BC9843005274E7 /* functorinterface.cpp in Sources */,
@@ -5052,12 +5055,10 @@
 				BD2E4D972875880500B04350 /* stem.cpp in Sources */,
 				8F3DD34418854B2E0051330C /* keysig.cpp in Sources */,
 				4D3505F830C83EA000849B89 /* clipboard.cpp in Sources */,
-				4D1BE7741C688F5A0086DC0E /* MidiMessage.cpp in Sources */,
 				4DB3D8C01F83D0DF00B5FC2B /* systemelement.cpp in Sources */,
 				4DACC97C2990F29A00B55913 /* atts_visual.cpp in Sources */,
 				4DB3D8DA1F83D13D00B5FC2B /* turn.cpp in Sources */,
 				4DF28A001A7545E500BA9F7D /* timeinterface.cpp in Sources */,
-				4D1BE76E1C688F5A0086DC0E /* MidiEvent.cpp in Sources */,
 				4DD387AC3080153600EBFD29 /* score.cpp in Sources */,
 				4DA60EE71B6307B9006E2DFC /* textdirinterface.cpp in Sources */,
 				4D90E60A30B5E92400536E76 /* iomusxmloutput.cpp in Sources */,
@@ -5093,7 +5094,6 @@
 				4DB3D8FD1F83D1FD00B5FC2B /* horizontalaligner.cpp in Sources */,
 				E7C3AED9295501A5002DE5AB /* preparedatafunctor.cpp in Sources */,
 				403BEFF2206C00D700D022D5 /* mrpt2.cpp in Sources */,
-				4D508C3226D4E64C00020F35 /* crc.cpp in Sources */,
 				8F3DD34E18854B2E0051330C /* pitchinterface.cpp in Sources */,
 				E7D3389D293E05A800C40B81 /* setscoredeffunctor.cpp in Sources */,
 				4DA1448B1C2AB28700CB7CEE /* textelement.cpp in Sources */,
@@ -5113,11 +5113,11 @@
 				4D64793A2C98825A00CD9539 /* iocmme.cpp in Sources */,
 				4D1694741E3A455200569BF4 /* humlib.cpp in Sources */,
 				6D7647A32FA66C68004F9EDA /* iogabc.cpp in Sources */,
+				4D58E1A030C9AB49009EBFCA /* pugixml.cpp in Sources */,
 				4DB3D8C31F83D0EF00B5FC2B /* anchoredtext.cpp in Sources */,
 				4DB3D8E71F83D16A00B5FC2B /* ftrem.cpp in Sources */,
 				4DA0EAF422BB77C300A7EBEB /* facsimileinterface.cpp in Sources */,
 				8F3DD35818854B2E0051330C /* tie.cpp in Sources */,
-				4D1BE7721C688F5A0086DC0E /* MidiFile.cpp in Sources */,
 				4DA0EAC922BB779400A7EBEB /* facsimile.cpp in Sources */,
 				4DEC4DAC21C81EEC00D1D273 /* restore.cpp in Sources */,
 				E7A3790F29BB420400E3BA98 /* adjustxposfunctor.cpp in Sources */,
@@ -5189,6 +5189,7 @@
 				E7BCFFB5281297980012513D /* resources.cpp in Sources */,
 				4D6479422C9C0F4300CD9539 /* genericlayerelement.cpp in Sources */,
 				4DACC9EE2990F29A00B55913 /* atts_shared.cpp in Sources */,
+				4D58E16130C9AA7A009EBFCA /* crc.cpp in Sources */,
 				4DF9DB2F2F32319C0003112D /* editortoolkit_shared.cpp in Sources */,
 				8F3DD32018854AFB0051330C /* devicecontext.cpp in Sources */,
 				4DACC9AC2990F29A00B55913 /* attmodule.cpp in Sources */,
@@ -5217,7 +5218,6 @@
 				4D763EC71987D04E003FCAB5 /* metersig.cpp in Sources */,
 				4DACC9CA2990F29A00B55913 /* attconverter.cpp in Sources */,
 				E788336A299500DC00D44B01 /* calcspanningbeamspansfunctor.cpp in Sources */,
-				4D1BE7701C688F5A0086DC0E /* MidiEventList.cpp in Sources */,
 				E778BDB329D5BD6600672D51 /* adjuststaffoverlapfunctor.cpp in Sources */,
 				4DFB3E8723ABDFC200D688C7 /* pitchinflection.cpp in Sources */,
 				4DD11DC42240E78B00A405D8 /* c_wrapper.cpp in Sources */,
@@ -5227,7 +5227,6 @@
 				4D766F0520ACAD6E006875D8 /* view_neume.cpp in Sources */,
 				4DEC4DA421C81EB300D1D273 /* rdg.cpp in Sources */,
 				E7E1699029A8BA5B00FFF482 /* adjustgracexposfunctor.cpp in Sources */,
-				4D1BE76C1C688F5A0086DC0E /* Binasc.cpp in Sources */,
 				4D9A9C1A199F561200028D93 /* verse.cpp in Sources */,
 				A7C500000000000000000013 /* volta.cpp in Sources */,
 				B8C600000000000000000013 /* refrain.cpp in Sources */,
@@ -5303,12 +5302,10 @@
 				4DACC98B2990F29A00B55913 /* atts_mei.cpp in Sources */,
 				E787035A299CF07700156DC4 /* adjustarpegfunctor.cpp in Sources */,
 				E76046C128D4829000C36204 /* calcledgerlinesfunctor.cpp in Sources */,
-				BB4C4BBA22A932FC001F6AF0 /* MidiEvent.cpp in Sources */,
 				BD36AF582E491B9600A8F59E /* ossia.cpp in Sources */,
 				BB4C4B8B22A932DF001F6AF0 /* rend.cpp in Sources */,
 				E7876F1B29C07F23002147DC /* adjustsylspacingfunctor.cpp in Sources */,
 				BB4C4B9522A932E5001F6AF0 /* drawinginterface.cpp in Sources */,
-				BB4C4BBC22A932FC001F6AF0 /* MidiEventList.cpp in Sources */,
 				4DACC99D2990F29A00B55913 /* atts_header.cpp in Sources */,
 				4DACC9A52990F29A00B55913 /* atts_cmnornaments.cpp in Sources */,
 				BD96F7D92C04B2EF001CFF6F /* oriscus.cpp in Sources */,
@@ -5344,6 +5341,11 @@
 				4DD7C0FD27A55CEA00B9C017 /* timemap.cpp in Sources */,
 				E78833632994EC7E00D44B01 /* calcchordnoteheadsfunctor.cpp in Sources */,
 				BB4C4B2322A932CF001F6AF0 /* dynam.cpp in Sources */,
+				4D58E17D30C9AAC6009EBFCA /* MidiMessage.cpp in Sources */,
+				4D58E17E30C9AAC6009EBFCA /* Binasc.cpp in Sources */,
+				4D58E17F30C9AAC6009EBFCA /* MidiEvent.cpp in Sources */,
+				4D58E18030C9AAC6009EBFCA /* MidiFile.cpp in Sources */,
+				4D58E18130C9AAC6009EBFCA /* MidiEventList.cpp in Sources */,
 				BB4C4B6522A932D7001F6AF0 /* multirest.cpp in Sources */,
 				4D4CDEAB2C07902F005621E9 /* adjustneumexfunctor.cpp in Sources */,
 				BB4C4AB322A932A6001F6AF0 /* iohumdrum.cpp in Sources */,
@@ -5403,7 +5405,6 @@
 				BB4C4B6722A932D7001F6AF0 /* multirpt.cpp in Sources */,
 				E7C3AEDA295501A5002DE5AB /* preparedatafunctor.cpp in Sources */,
 				E7A1640F29AF347F0099BD6A /* adjustharmgrpsspacingfunctor.cpp in Sources */,
-				4D508C3326D4E64C00020F35 /* crc.cpp in Sources */,
 				BB4C4A9A22A9328F001F6AF0 /* object.cpp in Sources */,
 				BB4C4B4722A932D7001F6AF0 /* chord.cpp in Sources */,
 				E7D3389E293E05A800C40B81 /* setscoredeffunctor.cpp in Sources */,
@@ -5430,10 +5431,10 @@
 				BB4C4B6122A932D7001F6AF0 /* mrpt.cpp in Sources */,
 				BB4C4AE722A932BC001F6AF0 /* damage.cpp in Sources */,
 				4DA0EACA22BB779400A7EBEB /* facsimile.cpp in Sources */,
+				4D58E19D30C9AB49009EBFCA /* pugixml.cpp in Sources */,
 				4D64793B2C98825A00CD9539 /* iocmme.cpp in Sources */,
 				BB4C4B4B22A932D7001F6AF0 /* custos.cpp in Sources */,
 				6D7647A22FA66C68004F9EDA /* iogabc.cpp in Sources */,
-				BB4C4BB822A932FC001F6AF0 /* Binasc.cpp in Sources */,
 				BB4C4B7B22A932D7001F6AF0 /* tuplet.cpp in Sources */,
 				4DBDD6752939E1BD009EC466 /* symboldef.cpp in Sources */,
 				BDEF9ECA26725234008A3A47 /* caesura.cpp in Sources */,
@@ -5506,7 +5507,7 @@
 				BB4C4ABB22A932B6001F6AF0 /* instrdef.cpp in Sources */,
 				BB4C4AB722A932A6001F6AF0 /* iomusxml.cpp in Sources */,
 				4DACC9EF2990F29A00B55913 /* atts_shared.cpp in Sources */,
-				BB4C4BC322A9330D001F6AF0 /* pugixml.cpp in Sources */,
+				4D58E16230C9AA7A009EBFCA /* crc.cpp in Sources */,
 				4D6479432C9C0F4400CD9539 /* genericlayerelement.cpp in Sources */,
 				4DACC9AD2990F29A00B55913 /* attmodule.cpp in Sources */,
 				4DF9DB2E2F32319C0003112D /* editortoolkit_shared.cpp in Sources */,
@@ -5515,7 +5516,6 @@
 				BDA81C27268B38A10065B802 /* metersiggrp.cpp in Sources */,
 				4D79643C26C6B3520026288B /* featureextractor.cpp in Sources */,
 				4DACC9D32990F29A00B55913 /* atts_mensural.cpp in Sources */,
-				BB4C4BC022A932FC001F6AF0 /* MidiMessage.cpp in Sources */,
 				E76A9D4D29A74E630044682D /* adjustdotsfunctor.cpp in Sources */,
 				BB4C4AED22A932BC001F6AF0 /* expan.cpp in Sources */,
 				4D2BB85530B3060D006260A8 /* midibuilder.cpp in Sources */,
@@ -5551,7 +5551,6 @@
 				BB4C4B1B22A932CF001F6AF0 /* arpeg.cpp in Sources */,
 				BB4C4AF922A932BC001F6AF0 /* restore.cpp in Sources */,
 				BB4C4AFD22A932BC001F6AF0 /* subst.cpp in Sources */,
-				BB4C4BBE22A932FC001F6AF0 /* MidiFile.cpp in Sources */,
 				4D674B49255F40B7008AEF4C /* plica.cpp in Sources */,
 				4DFD82FE2A38398200A3E20B /* repeatmark.cpp in Sources */,
 				BB4C4A9C22A9328F001F6AF0 /* options.cpp in Sources */,
