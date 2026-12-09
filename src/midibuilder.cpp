@@ -35,7 +35,6 @@
 #include "scoreorpartelement.h"
 #include "staffdef.h"
 #include "staffgrp.h"
-#include "tempo.h"
 #include "vrv.h"
 
 //----------------------------------------------------------------------------
@@ -118,22 +117,11 @@ void MIDIBuilder::Build(Doc &doc)
         LogWarning("Calculation of the timemap failed, MIDI cannot be exported.");
     }
 
-    double tempo = MIDI_TEMPO;
-    std::set<int> tempoEventTicks; // track the ticks of added tempo events
+    // Emit tempo events from the timemap's measure tempos and deduplicate them across tracks.
+    std::set<int> tempoEventTicks;
 
-    // set MIDI tempo
     ScoreDef *scoreDef = doc.GetFirstVisibleScoreOrPart()->GetScoreDef();
     assert(scoreDef);
-    if (scoreDef->HasMidiBpm()) {
-        tempo = scoreDef->GetMidiBpm();
-        tempoEventTicks.insert(0);
-        this->AddTempo(0, 0, tempo);
-    }
-    else if (scoreDef->HasMm()) {
-        tempo = Tempo::CalcTempo(scoreDef);
-        tempoEventTicks.insert(0);
-        this->AddTempo(0, 0, tempo);
-    }
 
     // set MIDI tuning
     const std::string midiTuningFile = doc.GetOptions()->m_midiTuningFile.GetStrValue();
@@ -169,7 +157,6 @@ void MIDIBuilder::Build(Doc &doc)
 
     // Capture information for MIDI generation, i.e. from control elements
     InitMIDIFunctor initMIDI;
-    initMIDI.SetCurrentTempo(tempo);
     doc.Process(initMIDI);
 
     // We need to populate processing lists for processing the document by Layer (by Verse will not be used)
@@ -275,7 +262,6 @@ void MIDIBuilder::Build(Doc &doc)
             generateMIDI.SetLayerN(layers.first);
             generateMIDI.SetTempoEventTicks(tempoEventTicks);
             generateMIDI.SetTransSemi(transSemi);
-            generateMIDI.SetCurrentTempo(tempo);
             generateMIDI.SetOctaves(initMIDI.GetOctaves());
             generateMIDI.SetNoCue(doc.GetOptions()->m_midiNoCue.GetValue());
             generateMIDI.SetControlEvents(controlEvents);
