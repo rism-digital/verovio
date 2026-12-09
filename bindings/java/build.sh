@@ -26,7 +26,7 @@ FILES="$SRCFILES \
  ../../external/woff2/src/verovio-woff2.cc \
  target/verovio-brotli.o"
 
-CXXOPTS="-g -fpic -std=c++20 -DBROTLI_STATIC -DHB_LEAN -DHB_MINI -DHB_OPTIMIZE_SIZE_MORE -DHB_CONFIG_OVERRIDE_H=\"verovio-hb-config.h\" -I../../include -I../../include/vrv -I../../include/hum -I../../libmei/addons -I../../libmei/dist -I../../external/crc -I../../external/nlohmann -I../../external/midifile/include -I../../external/miniz-cpp -I../../external/pugixml/src -I../../external/tuning-library/include -I../../external/harfbuzz/src -I../../external/woff2/include -I../../external/brotli/c/include -I/opt/local/include/ "
+CXXOPTS="-g -fpic -std=c++20 -DBROTLI_STATIC -DHB_LEAN -DHB_MINI -DHB_OPTIMIZE_SIZE_MORE -DHB_CONFIG_OVERRIDE_H=\"verovio-hb-config.h\" -I../../include -I../../include/vrv -I../../include/hum -I../../libmei/addons -I../../libmei/dist -I../../external/crc -I../../external/json -I../../external/midifile/include -I../../external/miniz-cpp -I../../external/pugixml/src -I../../external/tuning-library/include -I../../external/harfbuzz/src -I../../external/woff2/include -I../../external/brotli/c/include -I/opt/local/include/ "
 
 PATHS=""
 unamestr=$(uname)

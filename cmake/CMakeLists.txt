@@ -60,7 +60,7 @@ include_directories(
     ../libmei/dist
     ../libmei/addons
     ../external/crc
-    ../external/nlohmann
+    ../external/json
     ../external/midifile/include
     ../external/miniz-cpp
     ../external/pugixml/src
@@ -211,7 +211,7 @@ file(GLOB external_HEADERS
     "../external/crc/*.h"
     "../external/midifile/include/*.h"
     "../external/miniz-cpp/*.hpp"
-    "../external/nlohmann/json.hpp"
+    "../external/json/json.hpp"
     "../external/pugixml/src/*.hpp"
     "../external/tuning-library/include/*.h"
 )

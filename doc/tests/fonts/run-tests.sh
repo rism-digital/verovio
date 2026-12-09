@@ -19,7 +19,7 @@ cmake --build "$build/cli" --parallel
 
 includes=""
 for dir in include include/hum include/vrv libmei/dist libmei/addons external/crc \
-    external/midifile/include external/miniz-cpp external/nlohmann external/pugixml/src external/tuning-library/include; do
+    external/midifile/include external/miniz-cpp external/json external/pugixml/src external/tuning-library/include; do
     includes="$includes -I$root/$dir"
 done
 c++ -std=c++20 -O2 $includes registration.cpp -L"$build/lib" -lverovio -Wl,-rpath,"$build/lib" \

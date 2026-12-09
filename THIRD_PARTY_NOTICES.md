@@ -25,7 +25,7 @@ beside each library. humlib is maintained in `include/hum` and `src/hum`.
 | Component | Version | License | Local license |
 | --- | --- | --- | --- |
 | CRC implementation by Michael Barr | not versioned | Public domain | Notice in `external/crc/crc.h` and `external/crc/crc.cpp` |
-| nlohmann/json | 3.12.0 (`55f93686c01528224f448c19128836e7df245f72`) | MIT | `external/nlohmann/LICENSE.MIT` |
+| nlohmann/json | 3.12.0 (`55f93686c01528224f448c19128836e7df245f72`) | MIT | `external/json/LICENSE.MIT` |
 | midifile | `51eec11fe4f8e05bf4ce36ccc7d7e179f174291a` | BSD 2-Clause | `external/midifile/LICENSE.txt` |
 | miniz-cpp | `62ec5c46c276d1880ba3b5a121d5a5dc24667b9e` (with miniz 2.2.0) | MIT (miniz: MIT and public domain) | Notices in `external/miniz-cpp/zip_file.hpp` |
 | pugixml | 1.16 (`974e736f2dc5c7e47c5abfa3f071ee6bc168f5af`) | MIT | `external/pugixml/LICENSE.md` |

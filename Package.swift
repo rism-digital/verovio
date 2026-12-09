@@ -48,7 +48,7 @@ let package = Package(
                 .headerSearchPath("libmei/dist"),
                 .headerSearchPath("libmei/addons"),
                 .headerSearchPath("external/crc"),
-                .headerSearchPath("external/nlohmann"),
+                .headerSearchPath("external/json"),
                 .headerSearchPath("external/midifile/include"),
                 .headerSearchPath("external/miniz-cpp"),
                 .headerSearchPath("external/pugixml/src"),
