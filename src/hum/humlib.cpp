@@ -1,7 +1,7 @@
 //
 // Programmer:    Craig Stuart Sapp <craig@ccrma.stanford.edu>
 // Creation Date: Sat Aug  8 12:24:49 PDT 2015
-// Last Modified: Wed Dec  9 19:44:49 CET 2026
+// Last Modified: Wed Dec  9 20:12:47 CET 2026
 // Filename:      min/humlib.cpp
 // URL:           https://github.com/craigsapp/humlib/blob/master/min/humlib.cpp
 // Syntax:        C++11
@@ -145740,52 +145740,36 @@ void Tool_text::processPlineSpine(HTp tspine, int vth, int vsize) {
 	}
 
 	string verse = getParamListTwo(plines, "*v:");
-	string label = "";
-	static string lastlabel = "";
-
-	if (m_showVerseQ) {
-		if (!verse.empty()) {
-			if (!m_refrainOnlyQ) {
-				label = "VERSE ";
-				label += verse;
-			}
-		}
-
-		string refrain = getParamListTwo(plines, "*rline:");
-		// if (!refrain.empty()) {
-		if (!refrain.empty() && (verse.empty() || m_refrainOnlyQ)) {
-			label = "REFRAIN";
-		}
-
-		if (verse.empty() && refrain.empty()) {
-			if (!m_refrainOnlyQ) {
-				label = "VERSE";
-			}
-		}
-	}
-
-	if (label != lastlabel) {
-		m_output << "\n!!   <td class=\"verse\" colspan=\"4\">"
-		         << label
-		         << "</td>";
-	}
-
+	string lastlabel;
 	HumRegex hre;
 
 	for (int i=1; i<(int)plines.size(); i++) {
-
 		string plinelabel = getPlineLabel(plines[i]);
-
-		if (m_repeatsQ) {
-			if (hre.search(plinelabel, "r$")) {
-				continue;
-			}
+		if (m_repeatsQ && hre.search(plinelabel, "r$")) {
+			continue;
 		}
 
+		if (m_showVerseQ) {
+			bool refrain = false;
+			for (HTp token : plines[i]) {
+				if (token->compare(0, 7, "*rline:") == 0) {
+					refrain = true;
+					break;
+				}
+			}
+			string label = refrain ? "REFRAIN" : "VERSE";
+			if (!refrain && !verse.empty()) {
+				label += " " + verse;
+			}
+			if (label != lastlabel) {
+				int colspan = m_rawQ ? 1 : (m_countQ ? 5 : 4);
+				m_output << "\n!! <tr><td class=\"verse\" colspan=\""
+				         << colspan << "\">" << label << "</td></tr>";
+				lastlabel = label;
+			}
+		}
 		zprintPlineRow(plines[i]);
 	}
-
-	lastlabel = label;
 }
 
 
