@@ -14,7 +14,7 @@
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 namespace vrv {
 
@@ -54,16 +54,16 @@ public:
      */
     std::list<const Note *> m_previousNotes;
 
-    jsonxx::Array m_pitchesChromatic;
-    jsonxx::Array m_pitchesChromaticWithDuration;
-    jsonxx::Array m_pitchesDiatonic;
-    jsonxx::Array m_pitchesIds;
+    nlohmann::json m_pitchesChromatic;
+    nlohmann::json m_pitchesChromaticWithDuration;
+    nlohmann::json m_pitchesDiatonic;
+    nlohmann::json m_pitchesIds;
 
-    jsonxx::Array m_intervalsChromatic;
-    jsonxx::Array m_intervalsDiatonic;
-    jsonxx::Array m_intervalGrossContour;
-    jsonxx::Array m_intervalRefinedContour;
-    jsonxx::Array m_intervalsIds;
+    nlohmann::json m_intervalsChromatic;
+    nlohmann::json m_intervalsDiatonic;
+    nlohmann::json m_intervalGrossContour;
+    nlohmann::json m_intervalRefinedContour;
+    nlohmann::json m_intervalsIds;
 
 private:
 };

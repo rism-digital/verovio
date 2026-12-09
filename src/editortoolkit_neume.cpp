@@ -51,36 +51,42 @@ namespace vrv {
 
 bool EditorToolkitNeume::ParseEditorAction(const std::string &json_editorAction)
 {
-    jsonxx::Object json;
-    m_editStatus.reset();
-
-    // Read JSON actions
-    if (!json.parse(json_editorAction)) {
+    const nlohmann::json json = nlohmann::json::parse(json_editorAction, nullptr, false);
+    if (!json.is_object()) {
         LogError("Cannot parse JSON std::string.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Cannot parse JSON from std::string " + json_editorAction);
+        m_editStatus.clear();
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Cannot parse JSON from std::string " + json_editorAction;
         return false;
     }
 
-    if (!json.has<jsonxx::String>("action")
-        || (!json.has<jsonxx::Object>("param") && !json.has<jsonxx::Array>("param"))) {
+    return this->ApplyEditorAction(json);
+}
+
+bool EditorToolkitNeume::ApplyEditorAction(const nlohmann::json &json)
+{
+    m_editStatus.clear();
+
+    const nlohmann::json::const_iterator parameter = json.find("param");
+    if (!(json.contains("action") && json.at("action").is_string()) || parameter == json.end()
+        || (!parameter->is_object() && !parameter->is_array())) {
         LogWarning("Incorrectly formatted JSON action");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "JSON action incorrectly formatted.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "JSON action incorrectly formatted.";
         return false;
     }
 
-    std::string action = json.get<jsonxx::String>("action");
+    std::string action = json.at("action").get<std::string>();
 
-    if (action != "chain" && json.has<jsonxx::Array>("param")) {
+    if (action != "chain" && parameter->is_array()) {
         LogWarning("Only 'chain' uses 'param' as an array.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "'param' can only be an array for a chain action.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "'param' can only be an array for a chain action.";
         return false;
     }
     if (action == "addSyl") {
         std::string elementId, sylText;
-        if (this->ParseAddSylAction(json.get<jsonxx::Object>("param"), &elementId, &sylText)) {
+        if (this->ParseAddSylAction(parameter.value(), &elementId, &sylText)) {
             return this->AddSyl(elementId, sylText);
         }
         LogWarning("Could not parse the addSyl action");
@@ -88,7 +94,7 @@ bool EditorToolkitNeume::ParseEditorAction(const std::string &json_editorAction)
     else if (action == "drag") {
         std::string elementId;
         int x, y;
-        if (this->ParseDragAction(json.get<jsonxx::Object>("param"), &elementId, &x, &y)) {
+        if (this->ParseDragAction(parameter.value(), &elementId, &x, &y)) {
             return this->Drag(elementId, x, y);
         }
         LogWarning("Could not parse the drag action");
@@ -97,71 +103,70 @@ bool EditorToolkitNeume::ParseEditorAction(const std::string &json_editorAction)
         std::string elementType, startId, endId, staffId;
         int ulx = 0, uly = 0, lrx = 0, lry = 0;
         std::vector<std::pair<std::string, std::string>> attributes;
-        if (this->ParseInsertAction(
-                json.get<jsonxx::Object>("param"), &elementType, &staffId, &ulx, &uly, &lrx, &lry, &attributes)) {
+        if (this->ParseInsertAction(parameter.value(), &elementType, &staffId, &ulx, &uly, &lrx, &lry, &attributes)) {
             return this->Insert(elementType, staffId, ulx, uly, lrx, lry, attributes);
         }
         LogWarning("Could not parse the insert action");
     }
     else if (action == "insertToSyllable") {
         std::string elementId;
-        if (this->ParseInsertToSyllableAction(json.get<jsonxx::Object>("param"), &elementId)) {
+        if (this->ParseInsertToSyllableAction(parameter.value(), &elementId)) {
             return this->InsertToSyllable(elementId);
         }
         LogWarning("Could not parse the insert action");
     }
     else if (action == "moveOutsideSyllable") {
         std::string elementId;
-        if (this->ParseMoveOutsideSyllableAction(json.get<jsonxx::Object>("param"), &elementId)) {
+        if (this->ParseMoveOutsideSyllableAction(parameter.value(), &elementId)) {
             return this->MoveOutsideSyllable(elementId);
         }
         LogWarning("Could not parse the insert action");
     }
     else if (action == "displaceClefOctave") {
         std::string elementId, direction;
-        if (this->ParseDisplaceClefAction(json.get<jsonxx::Object>("param"), &elementId, &direction)) {
+        if (this->ParseDisplaceClefAction(parameter.value(), &elementId, &direction)) {
             return this->DisplaceClefOctave(elementId, direction);
         }
         LogWarning("Could not parse the displace clef octave action");
     }
     else if (action == "set") {
         std::string elementId, attrType, attrValue;
-        if (this->ParseSetAction(json.get<jsonxx::Object>("param"), &elementId, &attrType, &attrValue)) {
+        if (this->ParseSetAction(parameter.value(), &elementId, &attrType, &attrValue)) {
             return this->Set(elementId, attrType, attrValue);
         }
         LogWarning("Could not parse the set action");
     }
     else if (action == "setText") {
         std::string elementId, text;
-        if (this->ParseSetTextAction(json.get<jsonxx::Object>("param"), &elementId, &text)) {
+        if (this->ParseSetTextAction(parameter.value(), &elementId, &text)) {
             return this->SetText(elementId, text);
         }
         LogWarning("Could not parse the set text action");
     }
     else if (action == "setClef") {
         std::string elementId, shape;
-        if (this->ParseSetClefAction(json.get<jsonxx::Object>("param"), &elementId, &shape)) {
+        if (this->ParseSetClefAction(parameter.value(), &elementId, &shape)) {
             return this->SetClef(elementId, shape);
         }
         LogWarning("Could not parse the set clef action");
     }
     else if (action == "setLiquescent") {
         std::string elementId, curve;
-        if (this->ParseSetLiquescentAction(json.get<jsonxx::Object>("param"), &elementId, &curve)) {
+        if (this->ParseSetLiquescentAction(parameter.value(), &elementId, &curve)) {
             return this->SetLiquescent(elementId, curve);
         }
         LogWarning("Could not parse the set liquescent action");
     }
     else if (action == "setAquitanianElement") {
         std::string elementId, shape;
-        if (this->ParseSetAquitanianElementAction(json.get<jsonxx::Object>("param"), &elementId, &shape)) {
+        if (this->ParseSetAquitanianElementAction(parameter.value(), &elementId, &shape)) {
             return this->SetAquitanianElement(elementId, shape);
         }
         LogWarning("Could not parse the set aquitanian element action");
     }
     else if (action == "remove") {
         std::string elementId;
-        if (this->ParseRemoveAction(json.get<jsonxx::Object>("param"), &elementId)) {
+        if (this->ParseRemoveAction(parameter.value(), &elementId)) {
             return this->Remove(elementId);
         }
         LogWarning("Could not parse the remove action");
@@ -169,7 +174,7 @@ bool EditorToolkitNeume::ParseEditorAction(const std::string &json_editorAction)
     else if (action == "resize") {
         std::string elementId;
         int ulx, uly, lrx, lry;
-        if (this->ParseResizeAction(json.get<jsonxx::Object>("param"), &elementId, &ulx, &uly, &lrx, &lry)) {
+        if (this->ParseResizeAction(parameter.value(), &elementId, &ulx, &uly, &lrx, &lry)) {
             return this->Resize(elementId, ulx, uly, lrx, lry);
         }
         LogWarning("Could not parse the resize action");
@@ -178,49 +183,48 @@ bool EditorToolkitNeume::ParseEditorAction(const std::string &json_editorAction)
         std::string elementId;
         int ulx, uly, lrx, lry;
         float rotate;
-        if (this->ParseResizeRotateAction(
-                json.get<jsonxx::Object>("param"), &elementId, &ulx, &uly, &lrx, &lry, &rotate)) {
+        if (this->ParseResizeRotateAction(parameter.value(), &elementId, &ulx, &uly, &lrx, &lry, &rotate)) {
             return this->Resize(elementId, ulx, uly, lrx, lry, rotate);
         }
     }
     else if (action == "chain") {
-        if (!json.has<jsonxx::Array>("param")) {
+        if (!(json.contains("param") && parameter.value().is_array())) {
             LogError("Incorrectly formatted JSON action");
             return false;
         }
-        return this->Chain(json.get<jsonxx::Array>("param"));
+        return this->Chain(parameter.value());
     }
     else if (action == "group") {
         std::string groupType;
         std::vector<std::string> elementIds;
-        if (this->ParseGroupAction(json.get<jsonxx::Object>("param"), &groupType, &elementIds)) {
+        if (this->ParseGroupAction(parameter.value(), &groupType, &elementIds)) {
             return this->Group(groupType, elementIds);
         }
     }
     else if (action == "ungroup") {
         std::string groupType;
         std::vector<std::string> elementIds;
-        if (this->ParseUngroupAction(json.get<jsonxx::Object>("param"), &groupType, &elementIds)) {
+        if (this->ParseUngroupAction(parameter.value(), &groupType, &elementIds)) {
             return this->Ungroup(groupType, elementIds);
         }
     }
     else if (action == "splitNeume") {
         std::string elementId;
         std::string ncId;
-        if (this->ParseSplitNeumeAction(json.get<jsonxx::Object>("param"), &elementId, &ncId)) {
+        if (this->ParseSplitNeumeAction(parameter.value(), &elementId, &ncId)) {
             return this->SplitNeume(elementId, ncId);
         }
     }
     else if (action == "matchHeight") {
         std::string elementId;
-        if (this->ParseMatchHeightAction(json.get<jsonxx::Object>("param"), &elementId)) {
+        if (this->ParseMatchHeightAction(parameter.value(), &elementId)) {
             return this->MatchHeight(elementId);
         }
         LogWarning("Could not parse the insert action");
     }
     else if (action == "merge") {
         std::vector<std::string> elementIds;
-        if (this->ParseMergeAction(json.get<jsonxx::Object>("param"), &elementIds)) {
+        if (this->ParseMergeAction(parameter.value(), &elementIds)) {
             return this->Merge(elementIds);
         }
         LogWarning("Could not parse merge action");
@@ -228,7 +232,7 @@ bool EditorToolkitNeume::ParseEditorAction(const std::string &json_editorAction)
     else if (action == "split") {
         std::string elementId;
         int x;
-        if (this->ParseSplitAction(json.get<jsonxx::Object>("param"), &elementId, &x)) {
+        if (this->ParseSplitAction(parameter.value(), &elementId, &x)) {
             return this->Split(elementId, x);
         }
         LogWarning("Could not parse split action");
@@ -236,7 +240,7 @@ bool EditorToolkitNeume::ParseEditorAction(const std::string &json_editorAction)
     else if (action == "changeGroup") {
         std::string elementId;
         std::string contour;
-        if (this->ParseChangeGroupAction(json.get<jsonxx::Object>("param"), &elementId, &contour)) {
+        if (this->ParseChangeGroupAction(parameter.value(), &elementId, &contour)) {
             return this->ChangeGroup(elementId, contour);
         }
         LogWarning("Could not parse change group action");
@@ -244,28 +248,28 @@ bool EditorToolkitNeume::ParseEditorAction(const std::string &json_editorAction)
     else if (action == "toggleLigature") {
         std::vector<std::string> elementIds;
         std::string isLigature;
-        if (this->ParseToggleLigatureAction(json.get<jsonxx::Object>("param"), &elementIds)) {
+        if (this->ParseToggleLigatureAction(parameter.value(), &elementIds)) {
             return this->ToggleLigature(elementIds);
         }
         LogWarning("Could not parse toggle ligature action");
     }
     else if (action == "toggleNeumeConnection") {
         std::vector<std::string> elementIds;
-        if (this->ParseToggleNeumeConnectionAction(json.get<jsonxx::Object>("param"), &elementIds)) {
+        if (this->ParseToggleNeumeConnectionAction(parameter.value(), &elementIds)) {
             return this->ToggleNeumeConnection(elementIds);
         }
         LogWarning("Could not parse toggle neume connection action");
     }
     else if (action == "changeStaff") {
         std::string elementId;
-        if (this->ParseChangeStaffAction(json.get<jsonxx::Object>("param"), &elementId)) {
+        if (this->ParseChangeStaffAction(parameter.value(), &elementId)) {
             return this->ChangeStaff(elementId);
         }
         LogWarning("Could not parse change staff action");
     }
     else if (action == "changeStaffTo") {
         std::string elementId, staffId;
-        if (this->ParseChangeStaffToAction(json.get<jsonxx::Object>("param"), &elementId, &staffId)) {
+        if (this->ParseChangeStaffToAction(parameter.value(), &elementId, &staffId)) {
             return this->ChangeStaffTo(elementId, staffId);
         }
         LogWarning("Could not parse change staff action");
@@ -273,26 +277,25 @@ bool EditorToolkitNeume::ParseEditorAction(const std::string &json_editorAction)
     else {
         LogWarning("Unknown action type '{}'.", action);
     }
-    m_editStatus.import("status", "FAILURE");
-    m_editStatus.import("message", "Action " + action + " could not be parsed or is unknown.");
+    m_editStatus["status"] = "FAILURE";
+    m_editStatus["message"] = "Action " + action + " could not be parsed or is unknown.";
     return false;
 }
 
-bool EditorToolkitNeume::Chain(jsonxx::Array actions)
+bool EditorToolkitNeume::Chain(const nlohmann::json &actions)
 {
-    // LogMessage("{}", actions.get<jsonxx::Object>(0).json());
     bool status = true;
-    jsonxx::Object results;
+    nlohmann::json results = nlohmann::json::object();
     for (int i = 0; i < (int)actions.size(); i++) {
-        if (!actions.has<jsonxx::Object>(0)) {
+        if (!actions.at(i).is_object()) {
             LogError("Action {} was not an object", i);
-            m_editStatus.reset();
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Action " + std::to_string(i) + " was not an object.");
+            m_editStatus.clear();
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Action " + std::to_string(i) + " was not an object.";
             return false;
         }
-        status |= this->ParseEditorAction(actions.get<jsonxx::Object>(i).json());
-        results.import(std::to_string(i), m_editStatus);
+        status |= this->ApplyEditorAction(actions.at(i));
+        results[std::to_string(i)] = m_editStatus;
     }
     m_editStatus = results;
     return status;
@@ -302,16 +305,16 @@ bool EditorToolkitNeume::AddSyl(std::string elementId, std::string sylText)
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return true;
     }
 
     Syllable *syllable = dynamic_cast<Syllable *>(m_doc->GetDrawingPage()->FindDescendantByID(elementId));
     if (syllable == NULL) {
         LogError("Unable to find syllable with id {}", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Unable to find neume with id " + elementId + ".");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Unable to find neume with id " + elementId + ".";
         return false;
     }
 
@@ -347,9 +350,9 @@ bool EditorToolkitNeume::AddSyl(std::string elementId, std::string sylText)
         if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
     }
 
-    m_editStatus.import("uuid", elementId);
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["uuid"] = elementId;
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -569,8 +572,8 @@ bool EditorToolkitNeume::Drag(std::string elementId, int x, int y, bool topLevel
     std::string status = "OK", message = "";
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get drawing page.";
         return false;
     }
 
@@ -649,8 +652,8 @@ bool EditorToolkitNeume::Drag(std::string elementId, int x, int y, bool topLevel
         Clef *clef = dynamic_cast<Clef *>(element);
         if (!clef->HasFacs()) {
             LogError("Clef dragging is only supported for clefs with facsimiles!");
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Clef dragging is only supported for clefs with facsimiles.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Clef dragging is only supported for clefs with facsimiles.";
             return false;
         }
         FacsimileInterface *fi = (*clef).GetFacsimileInterface();
@@ -702,8 +705,8 @@ bool EditorToolkitNeume::Drag(std::string elementId, int x, int y, bool topLevel
         Staff *staff = vrv_cast<Staff *>(element);
         if (!staff->HasFacs()) {
             LogError("Staff dragging is only supported for staves with facsimiles!");
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Staff dragging is only supported for staves with facsimiles.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Staff dragging is only supported for staves with facsimiles.";
             return false;
         }
 
@@ -736,8 +739,8 @@ bool EditorToolkitNeume::Drag(std::string elementId, int x, int y, bool topLevel
         Syl *syl = dynamic_cast<Syl *>(element);
         if (!syl->HasFacs()) {
             LogError("Syl (boundingbox) dragging is only supported for syls with facsimiles!");
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Syl dragging is only supported for syls with facsimiles.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Syl dragging is only supported for syls with facsimiles.";
             return false;
         }
         FacsimileInterface *fi = (*syl).GetFacsimileInterface();
@@ -750,8 +753,8 @@ bool EditorToolkitNeume::Drag(std::string elementId, int x, int y, bool topLevel
         Accid *accid = dynamic_cast<Accid *>(element);
         if (!accid->HasFacs()) {
             LogError("Accid dragging is only supported for accid with facsimiles!");
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Accid dragging is only supported for accid with facsimiles.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Accid dragging is only supported for accid with facsimiles.";
             return false;
         }
         FacsimileInterface *fi = (*accid).GetFacsimileInterface();
@@ -766,8 +769,8 @@ bool EditorToolkitNeume::Drag(std::string elementId, int x, int y, bool topLevel
         DivLine *divLine = dynamic_cast<DivLine *>(element);
         if (!divLine->HasFacs()) {
             LogError("DivLine dragging is only supported for divLine with facsimiles!");
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "DivLine dragging is only supported for divLine with facsimiles.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "DivLine dragging is only supported for divLine with facsimiles.";
             return false;
         }
         FacsimileInterface *fi = (*divLine).GetFacsimileInterface();
@@ -781,8 +784,8 @@ bool EditorToolkitNeume::Drag(std::string elementId, int x, int y, bool topLevel
     }
     else {
         LogWarning("Unsupported element for dragging.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Unsupported element for dragging.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Unsupported element for dragging.";
         return false;
     }
 
@@ -792,8 +795,8 @@ bool EditorToolkitNeume::Drag(std::string elementId, int x, int y, bool topLevel
         if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
         m_doc->GetDrawingPage()->LayOutTranscription(true);
 
-        m_editStatus.import("status", status);
-        m_editStatus.import("message", message);
+        m_editStatus["status"] = status;
+        m_editStatus["message"] = message;
     }
 
     return true;
@@ -804,14 +807,14 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get drawing page");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get drawing page.";
         return false;
     }
     if (!m_doc->HasFacsimile()) {
         LogError("Drawing page without facsimile");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Drawing page without facsimile is unsupported.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Drawing page without facsimile is unsupported.";
         return false;
     }
 
@@ -891,17 +894,17 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
 
         if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
 
-        m_editStatus.import("uuid", newStaff->GetID());
-        m_editStatus.import("status", status);
-        m_editStatus.import("message", message);
+        m_editStatus["uuid"] = newStaff->GetID();
+        m_editStatus["status"] = status;
+        m_editStatus["message"] = message;
         return true;
     }
 
     if (staff == NULL) {
         LogError("A staff must exist in the page to add a non-staff element.");
         delete zone;
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "A staff must exist in the page to add a non-staff element.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "A staff must exist in the page to add a non-staff element.";
         return false;
     }
     Layer *layer = vrv_cast<Layer *>(staff->FindDescendantByType(LAYER));
@@ -978,8 +981,8 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
             delete nc;
             LogError("Failed to set pitch.");
 
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Failed to set pitch.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Failed to set pitch.";
             return false;
         }
 
@@ -1051,8 +1054,8 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
                     LogError("Unsupported character in contour.");
                     delete newNc;
                     delete newZone;
-                    m_editStatus.import("status", "FAILURE");
-                    m_editStatus.import("message", "Unsupported character in contour.");
+                    m_editStatus["status"] = "FAILURE";
+                    m_editStatus["message"] = "Unsupported character in contour.";
                     return false;
                 }
 
@@ -1078,10 +1081,10 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
             }
         }
         if (elementType == "nc") {
-            m_editStatus.import("uuid", nc->GetID());
+            m_editStatus["uuid"] = nc->GetID();
         }
         else {
-            m_editStatus.import("uuid", neume->GetID());
+            m_editStatus["uuid"] = neume->GetID();
         }
     }
     else if (elementType == "clef") {
@@ -1117,8 +1120,8 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
             LogError("A clef shape must be specified.");
             delete clef;
 
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "A clef shape must be specified.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "A clef shape must be specified.";
             return false;
         }
         clef->SetShape(clefShape);
@@ -1138,7 +1141,7 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
         assert(surface);
         surface->AddChild(zone);
         layer->AddChild(clef);
-        m_editStatus.import("uuid", clef->GetID());
+        m_editStatus["uuid"] = clef->GetID();
         layer->ReorderByXPos();
 
         // ensure pitched elements associated with this clef keep their x,y positions
@@ -1186,11 +1189,11 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
         if (!AdjustPitchFromPosition(custos)) {
             LogError("Failed to set pitch.");
 
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Failed to set pitch.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Failed to set pitch.";
             return false;
         }
-        m_editStatus.import("uuid", custos->GetID());
+        m_editStatus["uuid"] = custos->GetID();
     }
     else if (elementType == "accid") {
         Accid *accid = new Accid();
@@ -1212,8 +1215,8 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
             delete accid;
             delete zone;
 
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "A accid type must be specified.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "A accid type must be specified.";
             return false;
         }
 
@@ -1239,7 +1242,7 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
         zone->SetLry(uly + noteHeight);
         layer->ReorderByXPos();
 
-        m_editStatus.import("uuid", accid->GetID());
+        m_editStatus["uuid"] = accid->GetID();
     }
     else if (elementType == "divLine") {
         DivLine *divLine = new DivLine();
@@ -1278,8 +1281,8 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
             delete divLine;
             delete zone;
 
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "A divLine type must be specified.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "A divLine type must be specified.";
             return false;
         }
 
@@ -1305,13 +1308,13 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
         zone->SetLry(uly + noteHeight);
         layer->ReorderByXPos();
 
-        m_editStatus.import("uuid", divLine->GetID());
+        m_editStatus["uuid"] = divLine->GetID();
     }
     else {
         delete zone;
         LogError("Unsupported type '{}' for insertion", elementType);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Unsupported type '" + elementType + "' for insertion.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Unsupported type '" + elementType + "' for insertion.";
         return false;
     }
     layer->ReorderByXPos();
@@ -1319,8 +1322,8 @@ bool EditorToolkitNeume::Insert(std::string elementType, std::string staffId, in
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
     m_doc->GetDrawingPage()->LayOutTranscription(true);
 
-    m_editStatus.import("status", status);
-    m_editStatus.import("message", message);
+    m_editStatus["status"] = status;
+    m_editStatus["message"] = message;
     return true;
 }
 
@@ -1328,14 +1331,14 @@ bool EditorToolkitNeume::InsertToSyllable(std::string elementId)
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get drawing page");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get drawing page.";
         return false;
     }
     if (!m_doc->HasFacsimile()) {
         LogError("Drawing page without facsimile");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Drawing page without facsimile is unsupported.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Drawing page without facsimile is unsupported.";
         return false;
     }
 
@@ -1346,23 +1349,22 @@ bool EditorToolkitNeume::InsertToSyllable(std::string elementId)
 
     if (element == NULL) {
         LogError("No element exists with ID '{}'.", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "No element exists with ID" + elementId + ".");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "No element exists with ID" + elementId + ".";
         return false;
     }
     if (!(element->Is(DIVLINE) || element->Is(ACCID) || element->Is(CLEF))) {
         LogError("Element is of type {}, but only Divlines and Accids can be inserted into syllables.",
             element->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message",
-            "Element is of type " + element->GetClassName()
-                + ", but only DivLines, Accids, and Clefs can be inserted into syllables.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Element is of type " + element->GetClassName()
+            + ", but only DivLines, Accids, and Clefs can be inserted into syllables.";
         return false;
     }
     if (!parent->Is(LAYER)) {
         LogError("The selected {} is not a child of layer.", element->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "The selected " + element->GetClassName() + "is not a child of layer.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "The selected " + element->GetClassName() + "is not a child of layer.";
         return false;
     }
 
@@ -1375,8 +1377,8 @@ bool EditorToolkitNeume::InsertToSyllable(std::string elementId)
     }
     else {
         LogError("Selected '{}' without facsimile", element->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Selected '" + element->GetClassName() + "' without facsimile is unsupported.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Selected '" + element->GetClassName() + "' without facsimile is unsupported.";
         return false;
     }
 
@@ -1390,9 +1392,9 @@ bool EditorToolkitNeume::InsertToSyllable(std::string elementId)
 
     if (neumes.empty()) {
         LogError("A syllable must exist in the staff to insert a '{}' into.", element->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import(
-            "message", "A syllable must exist in the staff to insert a '" + element->GetClassName() + "' into.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"]
+            = "A syllable must exist in the staff to insert a '" + element->GetClassName() + "' into.";
         return false;
     }
 
@@ -1469,8 +1471,8 @@ bool EditorToolkitNeume::InsertToSyllable(std::string elementId)
         }
     }
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 
@@ -1478,14 +1480,14 @@ bool EditorToolkitNeume::MoveOutsideSyllable(std::string elementId)
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get drawing page");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get drawing page.";
         return false;
     }
     if (!m_doc->HasFacsimile()) {
         LogError("Drawing page without facsimile");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Drawing page without facsimile is unsupported.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Drawing page without facsimile is unsupported.";
         return false;
     }
 
@@ -1496,23 +1498,22 @@ bool EditorToolkitNeume::MoveOutsideSyllable(std::string elementId)
 
     if (element == NULL) {
         LogError("No element exists with ID '{}'.", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "No element exists with ID" + elementId + ".");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "No element exists with ID" + elementId + ".";
         return false;
     }
     if (!(element->Is(DIVLINE) || element->Is(ACCID) || element->Is(CLEF))) {
         LogError("Element is of type {}, but only Divlines, Accids, and Clefs can be moved out of syllables.",
             element->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message",
-            "Element is of type " + element->GetClassName()
-                + ", but only DivLines and Accids can be inserted into syllables.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Element is of type " + element->GetClassName()
+            + ", but only DivLines and Accids can be inserted into syllables.";
         return false;
     }
     if (!parent->Is(SYLLABLE)) {
         LogError("The selected {} is not a child of syllable.", element->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "The selected " + element->GetClassName() + "is not a child of syllable.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "The selected " + element->GetClassName() + "is not a child of syllable.";
         return false;
     }
 
@@ -1592,8 +1593,8 @@ bool EditorToolkitNeume::MoveOutsideSyllable(std::string elementId)
         // INSIDE do nothing
     }
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 
@@ -1601,15 +1602,15 @@ bool EditorToolkitNeume::DisplaceClefOctave(std::string elementId, std::string d
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
 
     if (direction != "above" && direction != "below") {
         LogError("Direction can only be either \"above\" or \"below\".");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Direction can only be either \"above\" or \"below\".");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Direction can only be either \"above\" or \"below\".";
         return false;
     }
 
@@ -1617,8 +1618,8 @@ bool EditorToolkitNeume::DisplaceClefOctave(std::string elementId, std::string d
     Object *obj = page->FindDescendantByID(elementId);
     if (obj == NULL || !obj->Is(CLEF)) {
         LogError("This action can only be done on clefs!");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "This action can only be done on clefs!");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "This action can only be done on clefs!";
         return false;
     }
 
@@ -1633,8 +1634,8 @@ bool EditorToolkitNeume::DisplaceClefOctave(std::string elementId, std::string d
 
     if (octaveDis > 3 || octaveDis < -3) {
         LogError("Clefs can only be displaced 3 octaves.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Clefs can only be displaced 3 octaves.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Clefs can only be displaced 3 octaves.";
         return false;
     }
 
@@ -1676,8 +1677,8 @@ bool EditorToolkitNeume::DisplaceClefOctave(std::string elementId, std::string d
         custos->SetOct(custos->GetOct() + move);
     });
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 
@@ -1685,14 +1686,14 @@ bool EditorToolkitNeume::MatchHeight(std::string elementId)
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get drawing page");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get drawing page.";
         return false;
     }
     if (!m_doc->HasFacsimile()) {
         LogError("Drawing page without facsimile");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Drawing page without facsimile is unsupported.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Drawing page without facsimile is unsupported.";
         return false;
     }
 
@@ -1701,15 +1702,15 @@ bool EditorToolkitNeume::MatchHeight(std::string elementId)
     Object *staffParent = element->GetFirstAncestor(STAFF);
     if (element == NULL) {
         LogError("No element exists with ID '{}'.", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "No element exists with ID" + elementId + ".");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "No element exists with ID" + elementId + ".";
         return false;
     }
     if (!element->Is(SYL)) {
         LogError("Element is of type {}, but only <syl> element can match height.", element->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import(
-            "message", "Element is of type " + element->GetClassName() + ", but only <syl> element can match height.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"]
+            = "Element is of type " + element->GetClassName() + ", but only <syl> element can match height.";
         return false;
     }
 
@@ -1724,8 +1725,8 @@ bool EditorToolkitNeume::MatchHeight(std::string elementId)
     }
     else {
         LogError("Selected '{}' without facsimile", element->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Selected '" + element->GetClassName() + "' without facsimile is unsupported.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Selected '" + element->GetClassName() + "' without facsimile is unsupported.";
         return false;
     }
 
@@ -1769,8 +1770,8 @@ bool EditorToolkitNeume::MatchHeight(std::string elementId)
 
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 
@@ -1789,15 +1790,15 @@ bool EditorToolkitNeume::Merge(std::vector<std::string> elementIds)
         }
         else {
             LogError("Staff with ID '{}' does not exist!", *it);
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Staff with ID '" + *it + "' does not exist.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Staff with ID '" + *it + "' does not exist.";
             return false;
         }
     }
     if (staves.size() < 2) {
         LogError("At least two staves must be provided.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "At least two staves must be provided.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "At least two staves must be provided.";
         return false;
     }
 
@@ -1887,9 +1888,9 @@ bool EditorToolkitNeume::Merge(std::vector<std::string> elementIds)
 
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
 
-    m_editStatus.import("uuid", fillStaff->GetID());
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["uuid"] = fillStaff->GetID();
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
 
     return true;
 }
@@ -1927,8 +1928,8 @@ bool EditorToolkitNeume::Set(std::string elementId, std::string attrType, std::s
         success = true;
 
     m_doc->GetDrawingPage()->LayOutTranscription(true);
-    m_editStatus.import("status", success ? "OK" : "FAILURE");
-    m_editStatus.import("message", success ? "" : "Could not set attribute '" + attrType + "' to '" + attrValue + "'.");
+    m_editStatus["status"] = success ? "OK" : "FAILURE";
+    m_editStatus["message"] = success ? "" : "Could not set attribute '" + attrType + "' to '" + attrValue + "'.";
     return success;
 }
 
@@ -1938,15 +1939,15 @@ bool EditorToolkitNeume::SetText(std::string elementId, const std::string &text)
     std::string status = "OK", message = "";
     const std::u32string wtext = UTF8to32(text);
     if (!m_doc->GetDrawingPage()) {
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not find drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not find drawing page.";
         return false;
     }
     Object *element = m_doc->GetDrawingPage()->FindDescendantByID(elementId);
     if (element == NULL) {
         LogWarning("No element with ID '{}' exists", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "No element with ID '" + elementId + "' exists.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "No element with ID '" + elementId + "' exists.";
         return false;
     }
 
@@ -2026,15 +2027,15 @@ bool EditorToolkitNeume::SetText(std::string elementId, const std::string &text)
     }
     else {
         LogError("Element type '{}' is unsupported for SetText", element->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Element type '" + element->GetClassName() + "' is unsupported for SetText.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Element type '" + element->GetClassName() + "' is unsupported for SetText.";
         return false;
     }
 
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
 
-    m_editStatus.import("status", success ? status : "FAILURE");
-    m_editStatus.import("message", success ? message : "SetText method failed.");
+    m_editStatus["status"] = success ? status : "FAILURE";
+    m_editStatus["message"] = success ? message : "SetText method failed.";
     return success;
 }
 
@@ -2042,8 +2043,8 @@ bool EditorToolkitNeume::SetClef(std::string elementId, std::string shape)
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
     ListOfObjects objects;
@@ -2066,8 +2067,8 @@ bool EditorToolkitNeume::SetClef(std::string elementId, std::string shape)
         success = AttModule::SetShared(clef, "shape", shape);
         if (!success) {
             LogError("Unable to set clef shape");
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Unable to set clef shape.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Unable to set clef shape.";
             return false;
         }
 
@@ -2090,8 +2091,8 @@ bool EditorToolkitNeume::SetClef(std::string elementId, std::string shape)
             pi->AdjustPitchByOffset(shift);
         }
     }
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 
@@ -2099,8 +2100,8 @@ bool EditorToolkitNeume::SetLiquescent(std::string elementId, std::string curve)
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
 
@@ -2136,8 +2137,8 @@ bool EditorToolkitNeume::SetLiquescent(std::string elementId, std::string curve)
 
     m_doc->GetDrawingPage()->LayOutTranscription(true);
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 
@@ -2145,8 +2146,8 @@ bool EditorToolkitNeume::SetAquitanianElement(std::string elementId, std::string
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
 
@@ -2176,8 +2177,8 @@ bool EditorToolkitNeume::SetAquitanianElement(std::string elementId, std::string
 
     m_doc->GetDrawingPage()->LayOutTranscription(true);
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 
@@ -2185,8 +2186,8 @@ bool EditorToolkitNeume::SortStaves()
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get drawing page.";
         return false;
     }
 
@@ -2226,23 +2227,23 @@ bool EditorToolkitNeume::Split(std::string elementId, int x)
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
     Staff *staff = dynamic_cast<Staff *>(m_doc->GetDrawingPage()->FindDescendantByID(elementId));
     // Validate parameters
     if (staff == NULL) {
         LogError("Either no element exists with ID '{}' or it is not a staff.", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Either no element exists with ID '" + elementId + "' or it is not a staff.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Either no element exists with ID '" + elementId + "' or it is not a staff.";
         return false;
     }
 
     if (staff->GetZone()->GetUlx() > x || staff->GetZone()->GetLrx() < x) {
         LogError("The 'x' parameter is not within the bounds of the original staff.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "The 'x' parameter is not within bounds of the original staff.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "The 'x' parameter is not within bounds of the original staff.";
         return false;
     }
 
@@ -2256,19 +2257,19 @@ bool EditorToolkitNeume::Split(std::string elementId, int x)
 
     if (!this->Insert("staff", "auto", newUlx, newUly, newLrx, newLry, v)) {
         LogError("Failed to create a second staff.");
-        m_editStatus.reset();
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Failed to create a second staff.");
+        m_editStatus.clear();
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Failed to create a second staff.";
         return false;
     }
-    Staff *splitStaff
-        = dynamic_cast<Staff *>(m_doc->GetDrawingPage()->FindDescendantByID(m_editStatus.get<jsonxx::String>("uuid")));
+    Staff *splitStaff = dynamic_cast<Staff *>(
+        m_doc->GetDrawingPage()->FindDescendantByID(m_editStatus.at("uuid").get<std::string>()));
     assert(splitStaff);
     if (splitStaff == NULL) {
         LogError("Split staff is null");
-        m_editStatus.reset();
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Split staff is null.");
+        m_editStatus.clear();
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Split staff is null.";
         return false;
     }
 
@@ -2312,9 +2313,9 @@ bool EditorToolkitNeume::Split(std::string elementId, int x)
 
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
-    m_editStatus.import("uuid", splitStaff->GetID());
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
+    m_editStatus["uuid"] = splitStaff->GetID();
     return true;
 }
 
@@ -2322,8 +2323,8 @@ void EditorToolkitNeume::UnlinkSyllable(Syllable *syllable)
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return;
     }
 
@@ -2378,8 +2379,8 @@ bool EditorToolkitNeume::Remove(std::string elementId)
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
 
@@ -2433,9 +2434,9 @@ bool EditorToolkitNeume::Remove(std::string elementId)
 
         if (!result) {
             LogError("Failed to delete the desired element ({})", elementId);
-            m_editStatus.reset();
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Failed to delete the desired element (" + elementId + ").");
+            m_editStatus.clear();
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Failed to delete the desired element (" + elementId + ").";
             return false;
         }
 
@@ -2446,9 +2447,9 @@ bool EditorToolkitNeume::Remove(std::string elementId)
             pi->AdjustPitchForNewClef(clef, previousClef);
         }
 
-        m_editStatus.import("uuid", elementId);
-        m_editStatus.import("status", "OK");
-        m_editStatus.import("message", "");
+        m_editStatus["uuid"] = elementId;
+        m_editStatus["status"] = "OK";
+        m_editStatus["message"] = "";
         return true;
     }
     else if (element->Is(STAFF)) {
@@ -2490,15 +2491,15 @@ bool EditorToolkitNeume::Remove(std::string elementId)
 
         if (!result) {
             LogError("Failed to delete the desired element ({})", elementId);
-            m_editStatus.reset();
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Failed to delete the desired element (" + elementId + ").");
+            m_editStatus.clear();
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Failed to delete the desired element (" + elementId + ").";
             return false;
         }
 
-        m_editStatus.import("uuid", elementId);
-        m_editStatus.import("status", "OK");
-        m_editStatus.import("message", "");
+        m_editStatus["uuid"] = elementId;
+        m_editStatus["status"] = "OK";
+        m_editStatus["message"] = "";
         return true;
     }
 
@@ -2516,9 +2517,9 @@ bool EditorToolkitNeume::Remove(std::string elementId)
 
     if (!result) {
         LogError("Failed to delete the desired element ({})", elementId);
-        m_editStatus.reset();
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Failed to delete the desired element (" + elementId + ").");
+        m_editStatus.clear();
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Failed to delete the desired element (" + elementId + ").";
         return false;
     }
 
@@ -2533,9 +2534,9 @@ bool EditorToolkitNeume::Remove(std::string elementId)
             result &= parent->DeleteChild(element);
             if (!result) {
                 LogError("Failed to delete empty neume ({})", neumeId);
-                m_editStatus.reset();
-                m_editStatus.import("status", "FAILURE");
-                m_editStatus.import("message", "Failed to delete empty neume (" + neumeId + ").");
+                m_editStatus.clear();
+                m_editStatus["status"] = "FAILURE";
+                m_editStatus["message"] = "Failed to delete empty neume (" + neumeId + ").";
                 return false;
             }
         }
@@ -2556,17 +2557,17 @@ bool EditorToolkitNeume::Remove(std::string elementId)
             result &= parent->DeleteChild(element);
             if (!result) {
                 LogError("Failed to delete empty syllable ({})", syllableId);
-                m_editStatus.reset();
-                m_editStatus.import("status", "FAILURE");
-                m_editStatus.import("message", "Failed to delete empty syllable (" + syllableId + ").");
+                m_editStatus.clear();
+                m_editStatus["status"] = "FAILURE";
+                m_editStatus["message"] = "Failed to delete empty syllable (" + syllableId + ").";
                 return false;
             }
         }
     }
 
-    m_editStatus.import("uuid", elementId);
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["uuid"] = elementId;
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 
@@ -2574,22 +2575,22 @@ bool EditorToolkitNeume::Resize(std::string elementId, int ulx, int uly, int lrx
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
     if (!m_doc->HasFacsimile()) {
         LogWarning("Resizing is only available in facsimile mode.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Resizing is only available in facsimile mode.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Resizing is only available in facsimile mode.";
         return false;
     }
 
     Object *obj = m_doc->GetDrawingPage()->FindDescendantByID(elementId);
     if (obj == NULL) {
         LogError("Object with ID '{}' not found.", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Object with ID '" + elementId + "' could not be found.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Object with ID '" + elementId + "' could not be found.";
         return false;
     }
     if (obj->Is(STAFF)) {
@@ -2597,8 +2598,8 @@ bool EditorToolkitNeume::Resize(std::string elementId, int ulx, int uly, int lrx
         assert(staff);
         if (!staff->HasFacs()) {
             LogError("This staff does not have a facsimile.");
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "This staff does not have a facsimile.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "This staff does not have a facsimile.";
             return false;
         }
         Zone *zone = staff->GetZone();
@@ -2637,8 +2638,8 @@ bool EditorToolkitNeume::Resize(std::string elementId, int ulx, int uly, int lrx
         assert(syl);
         if (!syl->HasFacs()) {
             LogError("This syl (bounding box) does not have a facsimile");
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "This syl does not have a facsimile.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "This syl does not have a facsimile.";
             return false;
         }
         Zone *zone = syl->GetZone();
@@ -2669,13 +2670,13 @@ bool EditorToolkitNeume::Resize(std::string elementId, int ulx, int uly, int lrx
     }
     else {
         LogError("Element of type '{}' is unsupported.", obj->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Element of type '" + obj->GetClassName() + "' is unsupported.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Element of type '" + obj->GetClassName() + "' is unsupported.";
         return false;
     }
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 
@@ -2692,16 +2693,16 @@ bool EditorToolkitNeume::Group(std::string groupType, std::vector<std::string> e
     // Get the current drawing page
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
     if (elementIds.size() == 0) {
         LogWarning("No element IDs to group!");
         status = "WARNING";
         message = "No element IDs to group!";
-        m_editStatus.import("status", status);
-        m_editStatus.import("message", message);
+        m_editStatus["status"] = status;
+        m_editStatus["message"] = message;
         return true;
     }
     ClassId elementClass;
@@ -2713,8 +2714,8 @@ bool EditorToolkitNeume::Group(std::string groupType, std::vector<std::string> e
     }
     else {
         LogError("Invalid groupType: {}", groupType);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Invalid groupType: " + groupType);
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Invalid groupType: " + groupType;
         return false;
     }
 
@@ -2724,16 +2725,15 @@ bool EditorToolkitNeume::Group(std::string groupType, std::vector<std::string> e
         Object *el = m_doc->GetDrawingPage()->FindDescendantByID(*it);
         if (el == NULL) {
             LogError("Could not get element with ID {}", *it);
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Could not get element with ID " + *it);
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Could not get element with ID " + *it;
             return false;
         }
         if (el->GetClassId() != elementClass) {
             LogError("Element {} was of class {}. Expected class {}", el->GetID(), el->GetClassName(), groupType);
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message",
-                "Element " + el->GetID() + " was of class " + el->GetClassName() + " but expected class " + groupType
-                    + ".");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Element " + el->GetID() + " was of class " + el->GetClassName()
+                + " but expected class " + groupType + ".";
             return false;
         }
 
@@ -2741,8 +2741,8 @@ bool EditorToolkitNeume::Group(std::string groupType, std::vector<std::string> e
         Object *par = el->GetParent();
         if (par == NULL) {
             LogError("Parent of {} is null!", el->GetID());
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Parent of " + el->GetID() + " is null.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Parent of " + el->GetID() + " is null.";
             return false;
         }
 
@@ -2767,20 +2767,20 @@ bool EditorToolkitNeume::Group(std::string groupType, std::vector<std::string> e
 
                 std::vector<std::string> elementIds0 = { elementIds.begin(), elementIds.begin() + idx };
                 this->Group("neume", elementIds0);
-                if (m_editStatus.get<jsonxx::String>("status") == "FAILURE") {
+                if (m_editStatus.at("status").get<std::string>() == "FAILURE") {
                     resultId0 = linkedID;
                 }
                 else {
-                    resultId0 = m_editStatus.get<jsonxx::String>("uuid");
+                    resultId0 = m_editStatus.at("uuid").get<std::string>();
                 }
 
                 std::vector<std::string> elementIds1 = { elementIds.begin() + idx, elementIds.end() };
                 this->Group("neume", elementIds1);
-                if (m_editStatus.get<jsonxx::String>("status") == "FAILURE") {
+                if (m_editStatus.at("status").get<std::string>() == "FAILURE") {
                     resultId1 = par->GetID();
                 }
                 else {
-                    resultId1 = m_editStatus.get<jsonxx::String>("uuid");
+                    resultId1 = m_editStatus.at("uuid").get<std::string>();
                     par = m_doc->GetDrawingPage()->FindDescendantByID(resultId1);
                 }
 
@@ -2792,13 +2792,13 @@ bool EditorToolkitNeume::Group(std::string groupType, std::vector<std::string> e
                     this->Remove(resultSyl1->GetID());
                 }
 
-                jsonxx::Array uuidArray;
-                uuidArray << resultId0;
-                uuidArray << resultId1;
+                nlohmann::json uuidArray = nlohmann::json::array();
+                uuidArray.push_back(resultId0);
+                uuidArray.push_back(resultId1);
 
-                m_editStatus.import("uuid", uuidArray);
-                m_editStatus.import("status", status);
-                m_editStatus.import("message", message);
+                m_editStatus["uuid"] = uuidArray;
+                m_editStatus["status"] = status;
+                m_editStatus["message"] = message;
                 return true;
             }
         }
@@ -2809,14 +2809,14 @@ bool EditorToolkitNeume::Group(std::string groupType, std::vector<std::string> e
 
     if (parents.size() == 0) {
         LogError("Could not get the parent.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the parent.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the parent.";
         return false;
     }
     else if (parents.size() == 1) {
         LogError("The selected elements are already grouped.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "The selected elements are already grouped.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "The selected elements are already grouped.";
         return false;
     }
 
@@ -2857,8 +2857,8 @@ bool EditorToolkitNeume::Group(std::string groupType, std::vector<std::string> e
     secondParent = (*parents.begin()).first->GetParent();
     if (secondParent == NULL) {
         LogError("No second level parent!");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "No second level parent.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "No second level parent.";
         return false;
     }
     // find parents where all of their children are being grouped
@@ -2868,8 +2868,8 @@ bool EditorToolkitNeume::Group(std::string groupType, std::vector<std::string> e
         int expected;
         if (par->GetParent() != secondParent) {
             LogError("No shared second level parent!");
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "No shared second level parent.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "No shared second level parent.";
             return false;
         }
         if (par->GetClassId() == SYLLABLE) {
@@ -3065,9 +3065,9 @@ bool EditorToolkitNeume::Group(std::string groupType, std::vector<std::string> e
 
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
 
-    m_editStatus.import("uuid", parent->GetID());
-    m_editStatus.import("status", status);
-    m_editStatus.import("message", message);
+    m_editStatus["uuid"] = parent->GetID();
+    m_editStatus["status"] = status;
+    m_editStatus["message"] = message;
     return true;
 }
 
@@ -3097,14 +3097,14 @@ bool EditorToolkitNeume::Ungroup(std::string groupType, std::vector<std::string>
     ClassIdComparison ac(CLEF);
     ListOfObjects syllables; // List of syllables used. groupType=neume only.
 
-    jsonxx::Array uuidArray;
+    nlohmann::json uuidArray = nlohmann::json::array();
     bool breakOnEnd = false;
 
     // Check if you can get drawing page
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
 
@@ -3166,8 +3166,8 @@ bool EditorToolkitNeume::Ungroup(std::string groupType, std::vector<std::string>
                     }
                     else {
                         LogError("Unable to toggle ligature within ungroup ncs!");
-                        m_editStatus.import("status", "FAILURE");
-                        m_editStatus.import("message", "Unable to toggle ligature within ungroup ncs.");
+                        m_editStatus["status"] = "FAILURE";
+                        m_editStatus["message"] = "Unable to toggle ligature within ungroup ncs.";
                         return false;
                     }
                 }
@@ -3181,7 +3181,7 @@ bool EditorToolkitNeume::Ungroup(std::string groupType, std::vector<std::string>
                 sparent->ReorderByXPos();
                 fparent->ClearRelinquishedChildren();
                 fparent->ReorderByXPos();
-                uuidArray << (*it);
+                uuidArray.push_back((*it));
                 it = elementIds.erase(it);
                 if (it == elementIds.end()) {
                     breakOnEnd = true;
@@ -3213,7 +3213,7 @@ bool EditorToolkitNeume::Ungroup(std::string groupType, std::vector<std::string>
 
                 fparent = el->GetFirstAncestor(NEUME);
                 assert(fparent);
-                uuidArray << fparent->GetID();
+                uuidArray.push_back(fparent->GetID());
                 sparent = fparent->GetFirstAncestor(SYLLABLE);
                 assert(sparent);
                 currentParent = dynamic_cast<Neume *>(fparent);
@@ -3223,7 +3223,7 @@ bool EditorToolkitNeume::Ungroup(std::string groupType, std::vector<std::string>
             else if (groupType == "neume") {
                 fparent = el->GetFirstAncestor(SYLLABLE);
                 assert(fparent);
-                uuidArray << fparent->GetID();
+                uuidArray.push_back(fparent->GetID());
                 sparent = fparent->GetFirstAncestor(LAYER);
                 assert(sparent);
                 currentParent = vrv_cast<Syllable *>(fparent);
@@ -3244,8 +3244,8 @@ bool EditorToolkitNeume::Ungroup(std::string groupType, std::vector<std::string>
 
             else {
                 LogError("Invalid groupType for ungrouping");
-                m_editStatus.import("status", "FAILURE");
-                m_editStatus.import("message", "Invalid groupType for ungrouping.");
+                m_editStatus["status"] = "FAILURE";
+                m_editStatus["message"] = "Invalid groupType for ungrouping.";
                 return false;
             }
         }
@@ -3316,7 +3316,7 @@ bool EditorToolkitNeume::Ungroup(std::string groupType, std::vector<std::string>
 
             if (ligNum != 1) {
                 // if not 1st nc in ligature, add child
-                uuidArray << newParent->GetID();
+                uuidArray.push_back(newParent->GetID());
 
                 sparent->AddChild(newParent);
                 sparent->ReorderByXPos();
@@ -3349,9 +3349,9 @@ bool EditorToolkitNeume::Ungroup(std::string groupType, std::vector<std::string>
 
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
-    m_editStatus.import("uuid", uuidArray);
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
+    m_editStatus["uuid"] = uuidArray;
     return true;
 }
 
@@ -3360,12 +3360,12 @@ bool EditorToolkitNeume::SplitNeume(std::string neumeId, std::string ncId)
     // Check if you can get drawing page
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
 
-    jsonxx::Array uuidArray;
+    nlohmann::json uuidArray = nlohmann::json::array();
 
     // target nc
     Object *elNc = m_doc->GetDrawingPage()->FindDescendantByID(ncId);
@@ -3373,7 +3373,7 @@ bool EditorToolkitNeume::SplitNeume(std::string neumeId, std::string ncId)
     // neume: first parent
     Object *fparent = m_doc->GetDrawingPage()->FindDescendantByID(neumeId);
     assert(fparent);
-    uuidArray << fparent->GetID();
+    uuidArray.push_back(fparent->GetID());
 
     // syllable: second parent
     Object *sparent = fparent->GetFirstAncestor(SYLLABLE);
@@ -3383,8 +3383,8 @@ bool EditorToolkitNeume::SplitNeume(std::string neumeId, std::string ncId)
     int nLen = fparent->GetChildCount();
     if (nLen == 0) {
         LogError("The selected neume has no children.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "The selected neume has no children.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "The selected neume has no children.";
         return false;
     }
 
@@ -3392,8 +3392,8 @@ bool EditorToolkitNeume::SplitNeume(std::string neumeId, std::string ncId)
     int fIdx = fparent->GetChildIndex(elNc);
     if (fIdx == -1) {
         LogError("The selected neume component is not a child of the selected neume.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "The selected neume component is not a child of the selected neume.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "The selected neume component is not a child of the selected neume.";
         return false;
     }
     // if click on a ligature, ncId point to the second nc in the ligature, thus minus 1
@@ -3427,9 +3427,9 @@ bool EditorToolkitNeume::SplitNeume(std::string neumeId, std::string ncId)
     // insert newParent to sparent
     sparent->InsertAfter(fparent, newParent);
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
-    m_editStatus.import("uuid", uuidArray);
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
+    m_editStatus["uuid"] = uuidArray;
     return true;
 }
 
@@ -3438,15 +3438,15 @@ bool EditorToolkitNeume::ChangeGroup(std::string elementId, std::string contour)
     // Check if you can get drawing page
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
     Neume *el = dynamic_cast<Neume *>(m_doc->GetDrawingPage()->FindDescendantByID(elementId));
     if (el == NULL) {
         LogError("Unable to find neume with id {}", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Unable to find neume with id " + elementId + ".");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Unable to find neume with id " + elementId + ".";
         return false;
     }
     Nc *firstChild = NULL;
@@ -3510,8 +3510,8 @@ bool EditorToolkitNeume::ChangeGroup(std::string elementId, std::string contour)
             LogError("Unsupported character in contour.");
             delete newNc;
             delete zone;
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Unsupported character in contour.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Unsupported character in contour.";
             return false;
         }
         zone->SetUlx(newUlx);
@@ -3536,9 +3536,9 @@ bool EditorToolkitNeume::ChangeGroup(std::string elementId, std::string contour)
 
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
 
-    m_editStatus.import("uuid", el->GetID());
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["uuid"] = el->GetID();
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 
@@ -3552,8 +3552,8 @@ bool EditorToolkitNeume::ToggleLigature(std::vector<std::string> elementIds)
     // Check if you can get drawing page
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
 
@@ -3567,8 +3567,8 @@ bool EditorToolkitNeume::ToggleLigature(std::vector<std::string> elementIds)
     int secondIdx = secondNc->GetIdx();
     if (std::abs(firstIdx - secondIdx) != 1) {
         LogError("The selected ncs are not adjacent.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "The selected ncs are not adjacent.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "The selected ncs are not adjacent.";
         return false;
     }
 
@@ -3636,16 +3636,16 @@ bool EditorToolkitNeume::ToggleLigature(std::vector<std::string> elementIds)
 
     if (!(success1 && success2)) {
         LogWarning("Unable to update ligature attribute");
-        m_editStatus.import("message", "Unable to update ligature attribute.");
-        m_editStatus.import("status", "WARNING");
+        m_editStatus["message"] = "Unable to update ligature attribute.";
+        m_editStatus["status"] = "WARNING";
         return false;
     }
 
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
     m_doc->GetDrawingPage()->LayOutTranscription(true);
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return success1 && success2;
 }
 
@@ -3657,8 +3657,8 @@ bool EditorToolkitNeume::ToggleNeumeConnection(std::vector<std::string> elementI
 
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
 
@@ -3669,8 +3669,8 @@ bool EditorToolkitNeume::ToggleNeumeConnection(std::vector<std::string> elementI
 
     if (firstNc->GetParent() != secondNc->GetParent()) {
         LogError("The selected ncs are not in the same neume.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "The selected ncs are not in the same neume.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "The selected ncs are not in the same neume.";
         return false;
     }
 
@@ -3678,8 +3678,8 @@ bool EditorToolkitNeume::ToggleNeumeConnection(std::vector<std::string> elementI
     int secondIdx = secondNc->GetIdx();
     if (std::abs(firstIdx - secondIdx) != 1) {
         LogError("The selected ncs are not adjacent.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "The selected ncs are not adjacent.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "The selected ncs are not adjacent.";
         return false;
     }
 
@@ -3689,8 +3689,8 @@ bool EditorToolkitNeume::ToggleNeumeConnection(std::vector<std::string> elementI
     // Only toggle the extended connection; other connection types (gapped, looped) are left unchanged
     if (currentNc->GetCon() == ncForm_CON_g || currentNc->GetCon() == ncForm_CON_l) {
         LogError("The selected ncs already have a gapped or looped connection.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "The selected ncs already have a gapped or looped connection.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "The selected ncs already have a gapped or looped connection.";
         return false;
     }
 
@@ -3699,8 +3699,8 @@ bool EditorToolkitNeume::ToggleNeumeConnection(std::vector<std::string> elementI
     if (m_doc->IsFacTranscription()) m_doc->SyncFromFacsimileDoc();
     m_doc->GetDrawingPage()->LayOutTranscription(true);
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
     return true;
 }
 
@@ -3708,15 +3708,15 @@ bool EditorToolkitNeume::ChangeStaff(std::string elementId)
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
 
     if (!m_doc->HasFacsimile()) {
         LogWarning("Staff re-association is only available in facsimile mode.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Staff re-association is only available in facsimile mode.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Staff re-association is only available in facsimile mode.";
         return false;
     }
 
@@ -3724,8 +3724,8 @@ bool EditorToolkitNeume::ChangeStaff(std::string elementId)
     assert(element);
     if (element == NULL) {
         LogError("No element exists with ID '{}'.", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "No element exists with ID" + elementId + ".");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "No element exists with ID" + elementId + ".";
         return false;
     }
 
@@ -3733,10 +3733,9 @@ bool EditorToolkitNeume::ChangeStaff(std::string elementId)
             || element->Is(ACCID))) {
         LogError("Element is of type {}, but only Syllables, Custos, Clefs, Divlines, and Accids can change staves.",
             element->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message",
-            "Element is of type " + element->GetClassName()
-                + ", but only Syllables, Custos, Clefs, DivLines, and Accids can change staves.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Element is of type " + element->GetClassName()
+            + ", but only Syllables, Custos, Clefs, DivLines, and Accids can change staves.";
         return false;
     }
 
@@ -3755,8 +3754,8 @@ bool EditorToolkitNeume::ChangeStaff(std::string elementId)
         LayerElement *layerElement = dynamic_cast<LayerElement *>(element);
         if (!layerElement->GenerateZoneBounds(&ulx, &uly, &lrx, &lry)) {
             LogError("Couldn't generate bounding box for syllable.");
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Couldn't generate bounding box for syllable.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Couldn't generate bounding box for syllable.";
             return false;
         }
         comp.x = (lrx + ulx) / 2;
@@ -3764,8 +3763,8 @@ bool EditorToolkitNeume::ChangeStaff(std::string elementId)
     }
     else {
         LogError("This element does not have a facsimile.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "This element does not have a facsimile.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "This element does not have a facsimile.";
         return false;
     }
 
@@ -3778,8 +3777,8 @@ bool EditorToolkitNeume::ChangeStaff(std::string elementId)
     }
     else {
         LogError("Could not find any staves. This should not happen");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not find any staves. This should not happen");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not find any staves. This should not happen";
         return false;
     }
 
@@ -3788,8 +3787,8 @@ bool EditorToolkitNeume::ChangeStaff(std::string elementId)
     assert(parent);
     if (parent == NULL || sParent == NULL) {
         LogError("Couldn't find staff parent of element with id '{}'", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Couldn't find staff parent of element with id " + elementId);
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Couldn't find staff parent of element with id " + elementId;
         return false;
     }
 
@@ -3797,16 +3796,16 @@ bool EditorToolkitNeume::ChangeStaff(std::string elementId)
     assert(LAYER);
     if (layer == NULL) {
         LogError("Couldn't find layer child of staff. This should not happen");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Couldn't find layer child of staff. This should not happen");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Couldn't find layer child of staff. This should not happen";
         return false;
     }
 
     if (layer == parent) {
-        m_editStatus.import("status", "WARNING");
-        m_editStatus.import("message", "Moving to the same staff as before.");
-        m_editStatus.import("elementId", elementId);
-        m_editStatus.import("newStaffId", staff->GetID());
+        m_editStatus["status"] = "WARNING";
+        m_editStatus["message"] = "Moving to the same staff as before.";
+        m_editStatus["elementId"] = elementId;
+        m_editStatus["newStaffId"] = staff->GetID();
         return true;
     }
 
@@ -3864,8 +3863,8 @@ bool EditorToolkitNeume::ChangeStaff(std::string elementId)
         // Adjust clefline
         if (!AdjustClefLineFromPosition(dynamic_cast<Clef *>(element), staff)) {
             LogError("Could not adjust clef line of {}", element->GetID());
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Failed to set clef line from facsimile.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Failed to set clef line from facsimile.";
             return false;
         }
 
@@ -3893,19 +3892,19 @@ bool EditorToolkitNeume::ChangeStaff(std::string elementId)
         if (!(element->Is(ACCID) || element->Is(DIVLINE))) {
             if (!AdjustPitchFromPosition(element)) {
                 LogError("Could not adjust pitch of {}", element->GetID());
-                m_editStatus.import("status", "FAILURE");
-                m_editStatus.import("message", "Failed to properly set pitch.");
-                m_editStatus.import("elementId", element->GetID());
-                m_editStatus.import("newStaffId", staff->GetID());
+                m_editStatus["status"] = "FAILURE";
+                m_editStatus["message"] = "Failed to properly set pitch.";
+                m_editStatus["elementId"] = element->GetID();
+                m_editStatus["newStaffId"] = staff->GetID();
                 return false;
             }
         }
     }
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
-    m_editStatus.import("elementId", elementId);
-    m_editStatus.import("newStaffId", staff->GetID());
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
+    m_editStatus["elementId"] = elementId;
+    m_editStatus["newStaffId"] = staff->GetID();
     return true;
 }
 
@@ -3913,15 +3912,15 @@ bool EditorToolkitNeume::ChangeStaffTo(std::string elementId, std::string staffI
 {
     if (!m_doc->GetDrawingPage()) {
         LogError("Could not get the drawing page");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not get the drawing page.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not get the drawing page.";
         return false;
     }
 
     if (!m_doc->HasFacsimile()) {
         LogWarning("Staff re-association is only available in facsimile mode.");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Staff re-association is only available in facsimile mode.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Staff re-association is only available in facsimile mode.";
         return false;
     }
 
@@ -3929,18 +3928,17 @@ bool EditorToolkitNeume::ChangeStaffTo(std::string elementId, std::string staffI
     assert(element);
     if (element == NULL) {
         LogError("No element exists with ID '{}'.", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "No element exists with ID" + elementId + ".");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "No element exists with ID" + elementId + ".";
         return false;
     }
 
     if (!(element->Is(CLEF) || element->Is(DIVLINE) || element->Is(ACCID))) {
         LogError("Element is of type {}, but only Clefs, Divlines, and Accids can change to a specified staff.",
             element->GetClassName());
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message",
-            "Element is of type " + element->GetClassName()
-                + ", but only Clefs, Divlines, and Accids can change to a specified staff.");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Element is of type " + element->GetClassName()
+            + ", but only Clefs, Divlines, and Accids can change to a specified staff.";
         return false;
     }
 
@@ -3948,8 +3946,8 @@ bool EditorToolkitNeume::ChangeStaffTo(std::string elementId, std::string staffI
 
     if (!staff) {
         LogError("Could not find any staves. This should not happen");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Could not find any staves. This should not happen");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Could not find any staves. This should not happen";
         return false;
     }
 
@@ -3958,8 +3956,8 @@ bool EditorToolkitNeume::ChangeStaffTo(std::string elementId, std::string staffI
     assert(parent);
     if (parent == NULL || sParent == NULL) {
         LogError("Couldn't find staff parent of element with id '{}'", elementId);
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Couldn't find staff parent of element with id " + elementId);
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Couldn't find staff parent of element with id " + elementId;
         return false;
     }
 
@@ -3967,16 +3965,16 @@ bool EditorToolkitNeume::ChangeStaffTo(std::string elementId, std::string staffI
     assert(LAYER);
     if (layer == NULL) {
         LogError("Couldn't find layer child of staff. This should not happen");
-        m_editStatus.import("status", "FAILURE");
-        m_editStatus.import("message", "Couldn't find layer child of staff. This should not happen");
+        m_editStatus["status"] = "FAILURE";
+        m_editStatus["message"] = "Couldn't find layer child of staff. This should not happen";
         return false;
     }
 
     if (layer == parent) {
-        m_editStatus.import("status", "WARNING");
-        m_editStatus.import("message", "Moving to the same staff as before.");
-        m_editStatus.import("elementId", elementId);
-        m_editStatus.import("newStaffId", staff->GetID());
+        m_editStatus["status"] = "WARNING";
+        m_editStatus["message"] = "Moving to the same staff as before.";
+        m_editStatus["elementId"] = elementId;
+        m_editStatus["newStaffId"] = staff->GetID();
         return true;
     }
 
@@ -4034,8 +4032,8 @@ bool EditorToolkitNeume::ChangeStaffTo(std::string elementId, std::string staffI
         // Adjust clefline
         if (!AdjustClefLineFromPosition(dynamic_cast<Clef *>(element), staff)) {
             LogError("Could not adjust clef line of {}", element->GetID());
-            m_editStatus.import("status", "FAILURE");
-            m_editStatus.import("message", "Failed to set clef line from facsimile.");
+            m_editStatus["status"] = "FAILURE";
+            m_editStatus["message"] = "Failed to set clef line from facsimile.";
             return false;
         }
 
@@ -4062,349 +4060,356 @@ bool EditorToolkitNeume::ChangeStaffTo(std::string elementId, std::string staffI
         parent->ReorderByXPos();
     }
 
-    m_editStatus.import("status", "OK");
-    m_editStatus.import("message", "");
-    m_editStatus.import("elementId", elementId);
-    m_editStatus.import("newStaffId", staff->GetID());
+    m_editStatus["status"] = "OK";
+    m_editStatus["message"] = "";
+    m_editStatus["elementId"] = elementId;
+    m_editStatus["newStaffId"] = staff->GetID();
     return true;
 }
 
-bool EditorToolkitNeume::ParseAddSylAction(jsonxx::Object param, std::string *elementId, std::string *sylText)
+bool EditorToolkitNeume::ParseAddSylAction(const nlohmann::json &param, std::string *elementId, std::string *sylText)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    (*elementId) = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::String>("sylText")) return false;
-    (*sylText) = param.get<jsonxx::String>("sylText");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    (*elementId) = param.at("elementId").get<std::string>();
+    if (!(param.contains("sylText") && param.at("sylText").is_string())) return false;
+    (*sylText) = param.at("sylText").get<std::string>();
     return true;
 }
 
-bool EditorToolkitNeume::ParseDragAction(jsonxx::Object param, std::string *elementId, int *x, int *y)
+bool EditorToolkitNeume::ParseDragAction(const nlohmann::json &param, std::string *elementId, int *x, int *y)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    (*elementId) = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::Number>("x")) return false;
-    (*x) = param.get<jsonxx::Number>("x");
-    if (!param.has<jsonxx::Number>("y")) return false;
-    (*y) = param.get<jsonxx::Number>("y");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    (*elementId) = param.at("elementId").get<std::string>();
+    if (!(param.contains("x") && param.at("x").is_number())) return false;
+    (*x) = param.at("x").get<double>();
+    if (!(param.contains("y") && param.at("y").is_number())) return false;
+    (*y) = param.at("y").get<double>();
     return true;
 }
 
 bool EditorToolkitNeume::ParseInsertAction(
-    jsonxx::Object param, std::string *elementType, std::string *startId, std::string *endId)
+    const nlohmann::json &param, std::string *elementType, std::string *startId, std::string *endId)
 {
-    if (!param.has<jsonxx::String>("elementType")) return false;
-    (*elementType) = param.get<jsonxx::String>("elementType");
-    if (!param.has<jsonxx::String>("startid")) return false;
-    (*startId) = param.get<jsonxx::String>("startid");
-    if (!param.has<jsonxx::String>("endid")) return false;
-    (*endId) = param.get<jsonxx::String>("endid");
+    if (!(param.contains("elementType") && param.at("elementType").is_string())) return false;
+    (*elementType) = param.at("elementType").get<std::string>();
+    if (!(param.contains("startid") && param.at("startid").is_string())) return false;
+    (*startId) = param.at("startid").get<std::string>();
+    if (!(param.contains("endid") && param.at("endid").is_string())) return false;
+    (*endId) = param.at("endid").get<std::string>();
     return true;
 }
 
-bool EditorToolkitNeume::ParseInsertAction(jsonxx::Object param, std::string *elementType, std::string *staffId,
+bool EditorToolkitNeume::ParseInsertAction(const nlohmann::json &param, std::string *elementType, std::string *staffId,
     int *ulx, int *uly, int *lrx, int *lry, std::vector<std::pair<std::string, std::string>> *attributes)
 {
-    if (!param.has<jsonxx::String>("elementType")) return false;
-    (*elementType) = param.get<jsonxx::String>("elementType");
-    if (!param.has<jsonxx::String>("staffId")) return false;
-    (*staffId) = param.get<jsonxx::String>("staffId");
-    if (!param.has<jsonxx::Number>("ulx")) return false;
-    (*ulx) = param.get<jsonxx::Number>("ulx");
-    if (!param.has<jsonxx::Number>("uly")) return false;
-    (*uly) = param.get<jsonxx::Number>("uly");
-    if (param.has<jsonxx::Object>("attributes")) {
-        jsonxx::Object o = param.get<jsonxx::Object>("attributes");
-        auto m = o.kv_map();
-        for (auto it = m.begin(); it != m.end(); ++it) {
-            if (o.has<jsonxx::String>(it->first)) {
-                attributes->emplace(attributes->end(), it->first, o.get<jsonxx::String>(it->first));
+    if (!(param.contains("elementType") && param.at("elementType").is_string())) return false;
+    (*elementType) = param.at("elementType").get<std::string>();
+    if (!(param.contains("staffId") && param.at("staffId").is_string())) return false;
+    (*staffId) = param.at("staffId").get<std::string>();
+    if (!(param.contains("ulx") && param.at("ulx").is_number())) return false;
+    (*ulx) = param.at("ulx").get<double>();
+    if (!(param.contains("uly") && param.at("uly").is_number())) return false;
+    (*uly) = param.at("uly").get<double>();
+    if (param.contains("attributes") && param.at("attributes").is_object()) {
+        const nlohmann::json &object = param.at("attributes");
+        for (nlohmann::json::const_iterator it = object.begin(); it != object.end(); ++it) {
+            if (it->is_string()) {
+                attributes->emplace(attributes->end(), it.key(), it->get<std::string>());
             }
         }
     }
 
     if (*elementType != "staff") {
-        if (!param.has<jsonxx::Number>("lrx") || !param.has<jsonxx::Number>("lry")) {
+        if (!(param.contains("lrx") && param.at("lrx").is_number())
+            || !(param.contains("lry") && param.at("lry").is_number())) {
             *lrx = -1;
             *lry = -1;
         }
     }
     else {
-        if (!param.has<jsonxx::Number>("lrx")) return false;
-        *lrx = param.get<jsonxx::Number>("lrx");
-        if (!param.has<jsonxx::Number>("lry")) return false;
-        *lry = param.get<jsonxx::Number>("lry");
+        if (!(param.contains("lrx") && param.at("lrx").is_number())) return false;
+        *lrx = param.at("lrx").get<double>();
+        if (!(param.contains("lry") && param.at("lry").is_number())) return false;
+        *lry = param.at("lry").get<double>();
     }
     return true;
 }
 
-bool EditorToolkitNeume::ParseInsertToSyllableAction(jsonxx::Object param, std::string *elementId)
+bool EditorToolkitNeume::ParseInsertToSyllableAction(const nlohmann::json &param, std::string *elementId)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    (*elementId) = param.get<jsonxx::String>("elementId");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    (*elementId) = param.at("elementId").get<std::string>();
     return true;
 }
 
-bool EditorToolkitNeume::ParseMoveOutsideSyllableAction(jsonxx::Object param, std::string *elementId)
+bool EditorToolkitNeume::ParseMoveOutsideSyllableAction(const nlohmann::json &param, std::string *elementId)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    (*elementId) = param.get<jsonxx::String>("elementId");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    (*elementId) = param.at("elementId").get<std::string>();
     return true;
 }
 
-bool EditorToolkitNeume::ParseDisplaceClefAction(jsonxx::Object param, std::string *elementId, std::string *direction)
+bool EditorToolkitNeume::ParseDisplaceClefAction(
+    const nlohmann::json &param, std::string *elementId, std::string *direction)
 {
-    if (!param.has<jsonxx::String>("elementId") || !param.has<jsonxx::String>("direction")) return false;
-    *elementId = param.get<jsonxx::String>("elementId");
-    *direction = param.get<jsonxx::String>("direction");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())
+        || !(param.contains("direction") && param.at("direction").is_string()))
+        return false;
+    *elementId = param.at("elementId").get<std::string>();
+    *direction = param.at("direction").get<std::string>();
 
     return true;
 }
 
-bool EditorToolkitNeume::ParseMatchHeightAction(jsonxx::Object param, std::string *elementId)
+bool EditorToolkitNeume::ParseMatchHeightAction(const nlohmann::json &param, std::string *elementId)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    (*elementId) = param.get<jsonxx::String>("elementId");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    (*elementId) = param.at("elementId").get<std::string>();
     return true;
 }
 
-bool EditorToolkitNeume::ParseMergeAction(jsonxx::Object param, std::vector<std::string> *elementIds)
+bool EditorToolkitNeume::ParseMergeAction(const nlohmann::json &param, std::vector<std::string> *elementIds)
 {
-    if (!param.has<jsonxx::Array>("elementIds")) return false;
-    jsonxx::Array array = param.get<jsonxx::Array>("elementIds");
+    if (!(param.contains("elementIds") && param.at("elementIds").is_array())) return false;
+    nlohmann::json array = param.at("elementIds");
     for (int i = 0; i < (int)array.size(); ++i) {
-        elementIds->push_back(array.get<jsonxx::String>(i));
+        elementIds->push_back(array.at(i).get<std::string>());
     }
     return true;
 }
 
-bool EditorToolkitNeume::ParseSplitAction(jsonxx::Object param, std::string *elementId, int *x)
+bool EditorToolkitNeume::ParseSplitAction(const nlohmann::json &param, std::string *elementId, int *x)
 {
-    if (!param.has<jsonxx::String>("elementId")) {
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) {
         LogWarning("Could not parse 'elementId'.");
         return false;
     }
-    (*elementId) = param.get<jsonxx::String>("elementId");
+    (*elementId) = param.at("elementId").get<std::string>();
 
-    if (!param.has<jsonxx::Number>("x")) {
+    if (!(param.contains("x") && param.at("x").is_number())) {
         LogWarning("Could not parse 'x'.");
         return false;
     }
-    (*x) = param.get<jsonxx::Number>("x");
+    (*x) = param.at("x").get<double>();
 
     return true;
 }
 
 bool EditorToolkitNeume::ParseSetAction(
-    jsonxx::Object param, std::string *elementId, std::string *attrType, std::string *attrValue)
+    const nlohmann::json &param, std::string *elementId, std::string *attrType, std::string *attrValue)
 {
-    if (!param.has<jsonxx::String>("elementId")) {
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) {
         LogWarning("Could not parse 'elementId'");
         return false;
     }
-    (*elementId) = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::String>("attrType")) {
+    (*elementId) = param.at("elementId").get<std::string>();
+    if (!(param.contains("attrType") && param.at("attrType").is_string())) {
         LogWarning("Could not parse 'attrType'");
         return false;
     }
-    (*attrType) = param.get<jsonxx::String>("attrType");
-    if (!param.has<jsonxx::String>("attrValue")) {
+    (*attrType) = param.at("attrType").get<std::string>();
+    if (!(param.contains("attrValue") && param.at("attrValue").is_string())) {
         LogWarning("Could not parse 'attrValue'");
         return false;
     }
-    (*attrValue) = param.get<jsonxx::String>("attrValue");
+    (*attrValue) = param.at("attrValue").get<std::string>();
     return true;
 }
 
-bool EditorToolkitNeume::ParseSetTextAction(jsonxx::Object param, std::string *elementId, std::string *text)
+bool EditorToolkitNeume::ParseSetTextAction(const nlohmann::json &param, std::string *elementId, std::string *text)
 {
-    if (!param.has<jsonxx::String>("elementId")) {
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) {
         LogWarning("Could not parse 'elementId'");
         return false;
     }
-    *elementId = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::String>("text")) {
+    *elementId = param.at("elementId").get<std::string>();
+    if (!(param.contains("text") && param.at("text").is_string())) {
         LogWarning("Could not parse 'text'");
         return false;
     }
-    *text = param.get<jsonxx::String>("text");
+    *text = param.at("text").get<std::string>();
     return true;
 }
 
-bool EditorToolkitNeume::ParseSetClefAction(jsonxx::Object param, std::string *elementId, std::string *shape)
+bool EditorToolkitNeume::ParseSetClefAction(const nlohmann::json &param, std::string *elementId, std::string *shape)
 {
-    if (!param.has<jsonxx::String>("elementId")) {
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) {
         LogWarning("Could not parse 'elementId'");
         return false;
     }
-    *elementId = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::String>("shape")) {
+    *elementId = param.at("elementId").get<std::string>();
+    if (!(param.contains("shape") && param.at("shape").is_string())) {
         LogWarning("Could not parse 'shape'");
         return false;
     }
-    *shape = param.get<jsonxx::String>("shape");
+    *shape = param.at("shape").get<std::string>();
     return true;
 }
 
-bool EditorToolkitNeume::ParseSetLiquescentAction(jsonxx::Object param, std::string *elementId, std::string *curve)
+bool EditorToolkitNeume::ParseSetLiquescentAction(
+    const nlohmann::json &param, std::string *elementId, std::string *curve)
 {
-    if (!param.has<jsonxx::String>("elementId")) {
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) {
         LogWarning("Could not parse 'elementId'");
         return false;
     }
-    *elementId = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::String>("curve")) {
+    *elementId = param.at("elementId").get<std::string>();
+    if (!(param.contains("curve") && param.at("curve").is_string())) {
         LogWarning("Could not parse 'curve'");
         return false;
     }
-    *curve = param.get<jsonxx::String>("curve");
+    *curve = param.at("curve").get<std::string>();
     return true;
 }
 
 bool EditorToolkitNeume::ParseSetAquitanianElementAction(
-    jsonxx::Object param, std::string *elementId, std::string *shape)
+    const nlohmann::json &param, std::string *elementId, std::string *shape)
 {
-    if (!param.has<jsonxx::String>("elementId")) {
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) {
         LogWarning("Could not parse 'elementId'");
         return false;
     }
-    *elementId = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::String>("shape")) {
+    *elementId = param.at("elementId").get<std::string>();
+    if (!(param.contains("shape") && param.at("shape").is_string())) {
         LogWarning("Could not parse 'shape'");
         return false;
     }
-    *shape = param.get<jsonxx::String>("shape");
+    *shape = param.at("shape").get<std::string>();
     return true;
 }
 
-bool EditorToolkitNeume::ParseRemoveAction(jsonxx::Object param, std::string *elementId)
+bool EditorToolkitNeume::ParseRemoveAction(const nlohmann::json &param, std::string *elementId)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    (*elementId) = param.get<jsonxx::String>("elementId");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    (*elementId) = param.at("elementId").get<std::string>();
     return true;
 }
 
 bool EditorToolkitNeume::ParseResizeAction(
-    jsonxx::Object param, std::string *elementId, int *ulx, int *uly, int *lrx, int *lry)
+    const nlohmann::json &param, std::string *elementId, int *ulx, int *uly, int *lrx, int *lry)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    *elementId = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::Number>("ulx")) return false;
-    *ulx = param.get<jsonxx::Number>("ulx");
-    if (!param.has<jsonxx::Number>("uly")) return false;
-    *uly = param.get<jsonxx::Number>("uly");
-    if (!param.has<jsonxx::Number>("lrx")) return false;
-    *lrx = param.get<jsonxx::Number>("lrx");
-    if (!param.has<jsonxx::Number>("lry")) return false;
-    *lry = param.get<jsonxx::Number>("lry");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    *elementId = param.at("elementId").get<std::string>();
+    if (!(param.contains("ulx") && param.at("ulx").is_number())) return false;
+    *ulx = param.at("ulx").get<double>();
+    if (!(param.contains("uly") && param.at("uly").is_number())) return false;
+    *uly = param.at("uly").get<double>();
+    if (!(param.contains("lrx") && param.at("lrx").is_number())) return false;
+    *lrx = param.at("lrx").get<double>();
+    if (!(param.contains("lry") && param.at("lry").is_number())) return false;
+    *lry = param.at("lry").get<double>();
     return true;
 }
 
 bool EditorToolkitNeume::ParseResizeRotateAction(
-    jsonxx::Object param, std::string *elementId, int *ulx, int *uly, int *lrx, int *lry, float *rotate)
+    const nlohmann::json &param, std::string *elementId, int *ulx, int *uly, int *lrx, int *lry, float *rotate)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    *elementId = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::Number>("ulx")) return false;
-    *ulx = param.get<jsonxx::Number>("ulx");
-    if (!param.has<jsonxx::Number>("uly")) return false;
-    *uly = param.get<jsonxx::Number>("uly");
-    if (!param.has<jsonxx::Number>("lrx")) return false;
-    *lrx = param.get<jsonxx::Number>("lrx");
-    if (!param.has<jsonxx::Number>("lry")) return false;
-    *lry = param.get<jsonxx::Number>("lry");
-    if (!param.has<jsonxx::Number>("rotate")) return false;
-    *rotate = param.get<jsonxx::Number>("rotate");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    *elementId = param.at("elementId").get<std::string>();
+    if (!(param.contains("ulx") && param.at("ulx").is_number())) return false;
+    *ulx = param.at("ulx").get<double>();
+    if (!(param.contains("uly") && param.at("uly").is_number())) return false;
+    *uly = param.at("uly").get<double>();
+    if (!(param.contains("lrx") && param.at("lrx").is_number())) return false;
+    *lrx = param.at("lrx").get<double>();
+    if (!(param.contains("lry") && param.at("lry").is_number())) return false;
+    *lry = param.at("lry").get<double>();
+    if (!(param.contains("rotate") && param.at("rotate").is_number())) return false;
+    *rotate = param.at("rotate").get<double>();
     return true;
 }
 
 bool EditorToolkitNeume::ParseGroupAction(
-    jsonxx::Object param, std::string *groupType, std::vector<std::string> *elementIds)
+    const nlohmann::json &param, std::string *groupType, std::vector<std::string> *elementIds)
 {
-    if (!param.has<jsonxx::String>("groupType")) return false;
-    (*groupType) = param.get<jsonxx::String>("groupType");
-    if (!param.has<jsonxx::Array>("elementIds")) return false;
-    jsonxx::Array array = param.get<jsonxx::Array>("elementIds");
+    if (!(param.contains("groupType") && param.at("groupType").is_string())) return false;
+    (*groupType) = param.at("groupType").get<std::string>();
+    if (!(param.contains("elementIds") && param.at("elementIds").is_array())) return false;
+    nlohmann::json array = param.at("elementIds");
     for (int i = 0; i < (int)array.size(); ++i) {
-        elementIds->push_back(array.get<jsonxx::String>(i));
+        elementIds->push_back(array.at(i).get<std::string>());
     }
 
     return true;
 }
 
 bool EditorToolkitNeume::ParseUngroupAction(
-    jsonxx::Object param, std::string *groupType, std::vector<std::string> *elementIds)
+    const nlohmann::json &param, std::string *groupType, std::vector<std::string> *elementIds)
 {
-    if (!param.has<jsonxx::String>("groupType")) return false;
-    (*groupType) = param.get<jsonxx::String>("groupType");
-    if (!param.has<jsonxx::Array>("elementIds")) return false;
-    jsonxx::Array array = param.get<jsonxx::Array>("elementIds");
+    if (!(param.contains("groupType") && param.at("groupType").is_string())) return false;
+    (*groupType) = param.at("groupType").get<std::string>();
+    if (!(param.contains("elementIds") && param.at("elementIds").is_array())) return false;
+    nlohmann::json array = param.at("elementIds");
     for (int i = 0; i < (int)array.size(); ++i) {
-        elementIds->push_back(array.get<jsonxx::String>(i));
+        elementIds->push_back(array.at(i).get<std::string>());
     }
 
     return true;
 }
 
-bool EditorToolkitNeume::ParseSplitNeumeAction(jsonxx::Object param, std::string *elementId, std::string *ncId)
+bool EditorToolkitNeume::ParseSplitNeumeAction(const nlohmann::json &param, std::string *elementId, std::string *ncId)
 {
-    if (!param.has<jsonxx::String>("elementId")) {
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) {
         LogWarning("Could not parse 'elementId'.");
         return false;
     }
-    (*elementId) = param.get<jsonxx::String>("elementId");
+    (*elementId) = param.at("elementId").get<std::string>();
 
-    if (!param.has<jsonxx::String>("ncId")) {
+    if (!(param.contains("ncId") && param.at("ncId").is_string())) {
         LogWarning("Could not parse 'ncId'.");
         return false;
     }
-    (*ncId) = param.get<jsonxx::String>("ncId");
+    (*ncId) = param.at("ncId").get<std::string>();
 
     return true;
 }
 
-bool EditorToolkitNeume::ParseChangeGroupAction(jsonxx::Object param, std::string *elementId, std::string *contour)
+bool EditorToolkitNeume::ParseChangeGroupAction(
+    const nlohmann::json &param, std::string *elementId, std::string *contour)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    (*elementId) = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::String>("contour")) return false;
-    (*contour) = param.get<jsonxx::String>("contour");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    (*elementId) = param.at("elementId").get<std::string>();
+    if (!(param.contains("contour") && param.at("contour").is_string())) return false;
+    (*contour) = param.at("contour").get<std::string>();
     return true;
 }
 
-bool EditorToolkitNeume::ParseToggleLigatureAction(jsonxx::Object param, std::vector<std::string> *elementIds)
+bool EditorToolkitNeume::ParseToggleLigatureAction(const nlohmann::json &param, std::vector<std::string> *elementIds)
 {
-    if (!param.has<jsonxx::Array>("elementIds")) return false;
-    jsonxx::Array array = param.get<jsonxx::Array>("elementIds");
+    if (!(param.contains("elementIds") && param.at("elementIds").is_array())) return false;
+    nlohmann::json array = param.at("elementIds");
     for (int i = 0; i < (int)array.size(); ++i) {
-        elementIds->push_back(array.get<jsonxx::String>(i));
+        elementIds->push_back(array.at(i).get<std::string>());
     }
     return true;
 }
 
-bool EditorToolkitNeume::ParseToggleNeumeConnectionAction(jsonxx::Object param, std::vector<std::string> *elementIds)
+bool EditorToolkitNeume::ParseToggleNeumeConnectionAction(
+    const nlohmann::json &param, std::vector<std::string> *elementIds)
 {
-    if (!param.has<jsonxx::Array>("elementIds")) return false;
-    jsonxx::Array array = param.get<jsonxx::Array>("elementIds");
+    if (!(param.contains("elementIds") && param.at("elementIds").is_array())) return false;
+    nlohmann::json array = param.at("elementIds");
     for (int i = 0; i < (int)array.size(); ++i) {
-        elementIds->push_back(array.get<jsonxx::String>(i));
+        elementIds->push_back(array.at(i).get<std::string>());
     }
     return true;
 }
 
-bool EditorToolkitNeume::ParseChangeStaffAction(jsonxx::Object param, std::string *elementId)
+bool EditorToolkitNeume::ParseChangeStaffAction(const nlohmann::json &param, std::string *elementId)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    (*elementId) = param.get<jsonxx::String>("elementId");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    (*elementId) = param.at("elementId").get<std::string>();
 
     return true;
 }
 
-bool EditorToolkitNeume::ParseChangeStaffToAction(jsonxx::Object param, std::string *elementId, std::string *staffId)
+bool EditorToolkitNeume::ParseChangeStaffToAction(
+    const nlohmann::json &param, std::string *elementId, std::string *staffId)
 {
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    (*elementId) = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::String>("staffId")) return false;
-    (*staffId) = param.get<jsonxx::String>("staffId");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    (*elementId) = param.at("elementId").get<std::string>();
+    if (!(param.contains("staffId") && param.at("staffId").is_string())) return false;
+    (*staffId) = param.at("staffId").get<std::string>();
 
     return true;
 }

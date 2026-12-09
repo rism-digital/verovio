@@ -677,11 +677,9 @@ PAEInput::PAEInput(Doc *doc)
 
 PAEInput::~PAEInput() {}
 
-jsonxx::Object PAEInput::GetValidationLog()
+nlohmann::json PAEInput::GetValidationLog()
 {
-    jsonxx::Object log;
-    log << "Using old PAE parser";
-    return log;
+    return nlohmann::json::object();
 }
 
 #ifndef NO_PAE_SUPPORT
@@ -2480,7 +2478,13 @@ namespace pae {
 
 } // namespace pae
 
-PAEInput::PAEInput(Doc *doc) : Input(doc)
+PAEInput::PAEInput(Doc *doc)
+    : Input(doc)
+    , m_clefLog(nlohmann::json::object())
+    , m_keysigLog(nlohmann::json::object())
+    , m_timesigLog(nlohmann::json::object())
+    , m_inputLog(nlohmann::json::object())
+    , m_dataLog(nlohmann::json::array())
 {
     m_scoreBased = false;
 }
@@ -2503,19 +2507,19 @@ void PAEInput::ClearTokenObjects()
     m_pae.clear();
 }
 
-jsonxx::Object PAEInput::GetValidationLog()
+nlohmann::json PAEInput::GetValidationLog()
 {
-    jsonxx::Object log;
+    nlohmann::json log = nlohmann::json::object();
     // If we have an input error, that is the only one to log
     if (!m_inputLog.empty()) {
         log = m_inputLog;
         return log;
     }
-    if (!m_keysigLog.empty()) log << "keysig" << m_keysigLog;
-    if (!m_clefLog.empty()) log << "clef" << m_clefLog;
-    if (!m_timesigLog.empty()) log << "timesig" << m_timesigLog;
-    if (!m_dataLog.empty()) log << "data" << m_dataLog;
-    // LogDebug("{}", log.json());
+    if (!m_keysigLog.empty()) log["keysig"] = m_keysigLog;
+    if (!m_clefLog.empty()) log["clef"] = m_clefLog;
+    if (!m_timesigLog.empty()) log["timesig"] = m_timesigLog;
+    if (!m_dataLog.empty()) log["data"] = m_dataLog;
+    // LogDebug("{}", log.dump(2));
     return log;
 }
 
@@ -2523,9 +2527,9 @@ jsonxx::Object PAEInput::GetValidationLog()
 
 void PAEInput::LogPAE(int errCode, pae::Token &token, std::string value)
 {
-    jsonxx::Object logEntry;
+    nlohmann::json logEntry = nlohmann::json::object();
     // Row is always 0
-    logEntry << "row" << 0;
+    logEntry["row"] = 0;
     int column = 0;
     switch (token.m_position) {
         case pae::KEYSIG_POS:
@@ -2536,20 +2540,20 @@ void PAEInput::LogPAE(int errCode, pae::Token &token, std::string value)
         case pae::UNKOWN_POS: column = -1; break;
         default: column = token.m_position;
     }
-    logEntry << "column" << column;
+    logEntry["column"] = column;
 
     // Unused arguments are allowed in StringFormatDynamic, so there is no issue
     // if s_errCodes.at(...) has no format specifier.
     const std::string msg = StringFormatDynamic(s_errCodes.at(errCode).get(), std::make_format_args(value));
 
-    logEntry << "text" << msg;
+    logEntry["text"] = msg;
     if (!value.empty()) {
-        logEntry << "value" << value;
+        logEntry["value"] = value;
     }
-    logEntry << "code" << errCode;
+    logEntry["code"] = errCode;
     // Input log entry are always and error, include in non-pedantic mode because parsing fails and stops
     std::string logType = (m_pedanticMode || token.m_position == pae::INPUT_POS) ? "error" : "warning";
-    logEntry << "type" << logType;
+    logEntry["type"] = logType;
 
     switch (token.m_position) {
         case pae::KEYSIG_POS: m_keysigLog = logEntry; break;
@@ -2557,10 +2561,10 @@ void PAEInput::LogPAE(int errCode, pae::Token &token, std::string value)
         case pae::TIMESIG_POS: m_timesigLog = logEntry; break;
         case pae::INPUT_POS: m_inputLog = logEntry; break;
         // Other log entries go in the 'data' array
-        default: m_dataLog << logEntry;
+        default: m_dataLog.push_back(logEntry);
     }
 
-    // LogDebug("{}", m_validationLog.json());
+    // LogDebug("{}", m_validationLog.dump(2));
 
     m_hasErrors = true;
     token.m_isError = true;
@@ -2677,37 +2681,37 @@ void PAEInput::PrepareInsertion(int position, std::list<pae::Token> &insertion)
     }
 }
 
-jsonxx::Object PAEInput::InputKeysToJson(const std::string &inputKeys)
+nlohmann::json PAEInput::InputKeysToJson(const std::string &inputKeys)
 {
-    jsonxx::Object jsonInput;
+    nlohmann::json jsonInput = nlohmann::json::object();
 
     std::istringstream iss(inputKeys);
     std::string line;
     while (std::getline(iss, line)) {
         if (line.rfind("@clef:", 0) != std::string::npos) {
-            jsonInput << "clef" << line.substr(line.find(":") + 1);
+            jsonInput["clef"] = line.substr(line.find(":") + 1);
         }
         else if (line.rfind("@key:", 0) != std::string::npos) {
-            jsonInput << "key" << line.substr(line.find(":") + 1);
+            jsonInput["key"] = line.substr(line.find(":") + 1);
         }
         else if (line.rfind("@keysig:", 0) != std::string::npos) {
-            jsonInput << "keysig" << line.substr(line.find(":") + 1);
+            jsonInput["keysig"] = line.substr(line.find(":") + 1);
         }
         else if (line.rfind("@timesig:", 0) != std::string::npos) {
-            jsonInput << "timesig" << line.substr(line.find(":") + 1);
+            jsonInput["timesig"] = line.substr(line.find(":") + 1);
         }
         else if (line.rfind("@data:", 0) != std::string::npos) {
-            jsonInput << "data" << line.substr(line.find(":") + 1);
+            jsonInput["data"] = line.substr(line.find(":") + 1);
         }
     }
-    // LogDebug("{}", jsonInput.json());
+    // LogDebug("{}", jsonInput.dump(2));
 
     return jsonInput;
 }
 
-jsonxx::Object PAEInput::SingleLineToJson(const std::string &singleLine)
+nlohmann::json PAEInput::SingleLineToJson(const std::string &singleLine)
 {
-    jsonxx::Object jsonInput;
+    nlohmann::json jsonInput = nlohmann::json::object();
 
     std::string scoreDef = singleLine.substr(0, singleLine.find(' '));
     // We need at least a clef - something is missing
@@ -2751,10 +2755,10 @@ jsonxx::Object PAEInput::SingleLineToJson(const std::string &singleLine)
     // Extract the data - everything after the scoreDef
     std::string data(scoreDefEnd + 1, singleLine.end());
 
-    jsonInput << "clef" << clef;
-    jsonInput << "timesig" << timesig.erase(timesig.find_last_not_of(' ') + 1);
-    jsonInput << "keysig" << keysig.erase(keysig.find_last_not_of(' ') + 1);
-    jsonInput << "data" << data;
+    jsonInput["clef"] = clef;
+    jsonInput["timesig"] = timesig.erase(timesig.find_last_not_of(' ') + 1);
+    jsonInput["keysig"] = keysig.erase(keysig.find_last_not_of(' ') + 1);
+    jsonInput["data"] = data;
 
     return jsonInput;
 }
@@ -2783,11 +2787,11 @@ bool PAEInput::Import(const std::string &input)
 {
     this->ClearTokenObjects();
 
-    m_inputLog.reset();
-    m_keysigLog.reset();
-    m_clefLog.reset();
-    m_timesigLog.reset();
-    m_dataLog.reset();
+    m_inputLog.clear();
+    m_keysigLog.clear();
+    m_clefLog.clear();
+    m_timesigLog.clear();
+    m_dataLog.clear();
 
     m_hasErrors = false;
 
@@ -2797,9 +2801,10 @@ bool PAEInput::Import(const std::string &input)
         return false;
     }
 
-    jsonxx::Object jsonInput;
+    nlohmann::json jsonInput = nlohmann::json::object();
     if (input.at(0) == '{') {
-        if (!jsonInput.parse(input)) {
+        jsonInput = nlohmann::json::parse(input, nullptr, false);
+        if (!jsonInput.is_object()) {
             pae::Token inputToken(0, pae::INPUT_POS);
             LogPAE(ERR_002_JSON_PARSE, inputToken);
             return false;
@@ -2835,20 +2840,21 @@ bool PAEInput::Import(const std::string &input)
 
     bool success = true;
 
-    jsonxx::Object header;
-    if (jsonInput.has<jsonxx::Object>("x-header")) {
-        header = jsonInput.get<jsonxx::Object>("x-header");
-        this->ParseHeader(header);
+    if (jsonInput.contains("x-header") && jsonInput.at("x-header").is_object()) {
+        this->ParseHeader(jsonInput.at("x-header"));
     }
 
     std::string keySigStr;
-    if (jsonInput.has<jsonxx::String>("keysig")) keySigStr = jsonInput.get<jsonxx::String>("keysig");
+    if (jsonInput.contains("keysig") && jsonInput.at("keysig").is_string())
+        keySigStr = jsonInput.at("keysig").get<std::string>();
 
     std::string clefStr;
-    if (jsonInput.has<jsonxx::String>("clef")) clefStr = jsonInput.get<jsonxx::String>("clef");
+    if (jsonInput.contains("clef") && jsonInput.at("clef").is_string())
+        clefStr = jsonInput.at("clef").get<std::string>();
 
     std::string meterSigOrMensurStr;
-    if (jsonInput.has<jsonxx::String>("timesig")) meterSigOrMensurStr = jsonInput.get<jsonxx::String>("timesig");
+    if (jsonInput.contains("timesig") && jsonInput.at("timesig").is_string())
+        meterSigOrMensurStr = jsonInput.at("timesig").get<std::string>();
 
     if (!keySigStr.empty()) {
         pae::Token staffDefToken(0, pae::KEYSIG_POS);
@@ -2891,13 +2897,13 @@ bool PAEInput::Import(const std::string &input)
     if (!success) return false;
 
     // No data - we can stop here
-    if (!jsonInput.has<jsonxx::String>("data")) {
+    if (!(jsonInput.contains("data") && jsonInput.at("data").is_string())) {
         pae::Token inputToken(0, pae::INPUT_POS);
         this->LogPAE(ERR_003_JSON_KEY, inputToken);
         return false;
     }
 
-    std::string data = jsonInput.get<jsonxx::String>("data");
+    std::string data = jsonInput.at("data").get<std::string>();
 
     std::string invalidChars;
     if (!this->CheckPAEChars(data, invalidChars)) {
@@ -3219,7 +3225,7 @@ bool PAEInput::ConvertKeySig()
     return true;
 }
 
-void PAEInput::ParseHeader(jsonxx::Object &header)
+void PAEInput::ParseHeader(const nlohmann::json &header)
 {
     // Get the nodes for element that has to be already in the header
     pugi::xml_node fileDesc = m_doc->m_header.first_child().select_node("//fileDesc").node();
@@ -3235,80 +3241,84 @@ void PAEInput::ParseHeader(jsonxx::Object &header)
     pugi::xml_node title = titleStmt.child("title");
     if (!title) title = titleStmt.append_child("title");
 
-    if (header.has<jsonxx::String>("source_title")) {
-        title.text().set(header.get<jsonxx::String>("source_title").c_str());
+    if (header.contains("source_title") && header.at("source_title").is_string()) {
+        title.text().set(header.at("source_title").get<std::string>().c_str());
     }
 
-    if (header.has<jsonxx::String>("title")) {
+    if (header.contains("title") && header.at("title").is_string()) {
         pugi::xml_node subTitle = titleStmt.append_child("title");
         subTitle.append_attribute("type") = "subordinate";
-        subTitle.text().set(header.get<jsonxx::String>("title").c_str());
-        if (header.has<jsonxx::String>("movement")) {
-            subTitle.append_attribute("label") = header.get<jsonxx::String>("movement").c_str();
+        subTitle.text().set(header.at("title").get<std::string>().c_str());
+        if (header.contains("movement") && header.at("movement").is_string()) {
+            subTitle.append_attribute("label") = header.at("movement").get<std::string>().c_str();
         }
     }
 
-    if (header.has<jsonxx::String>("composer")) {
+    if (header.contains("composer") && header.at("composer").is_string()) {
         pugi::xml_node composer = titleStmt.append_child("persName");
         composer.append_attribute("role") = "composer";
-        composer.text().set(header.get<jsonxx::String>("composer").c_str());
+        composer.text().set(header.at("composer").get<std::string>().c_str());
     }
 
-    if (header.has<jsonxx::String>("source_url") || header.has<jsonxx::String>("download_url")) {
+    if ((header.contains("source_url") && header.at("source_url").is_string())
+        || (header.contains("download_url") && header.at("download_url").is_string())) {
         pugi::xml_node identifier = pubStmt.append_child("identifier");
-        if (header.has<jsonxx::String>("source_url")) {
+        if (header.contains("source_url") && header.at("source_url").is_string()) {
             pugi::xml_node ptr = identifier.append_child("ptr");
             ptr.append_attribute("type") = "rism:Source";
-            ptr.append_attribute("target") = header.get<jsonxx::String>("source_url").c_str();
+            ptr.append_attribute("target") = header.at("source_url").get<std::string>().c_str();
         }
-        if (header.has<jsonxx::String>("download_url")) {
+        if (header.contains("download_url") && header.at("download_url").is_string()) {
             pugi::xml_node ptr = identifier.append_child("ptr");
             ptr.append_attribute("type") = "rism:Incipit";
-            ptr.append_attribute("target") = header.get<jsonxx::String>("download_url").c_str();
+            ptr.append_attribute("target") = header.at("download_url").get<std::string>().c_str();
         }
     }
 
-    if (header.has<jsonxx::Array>("notes")) {
+    if (header.contains("notes") && header.at("notes").is_array()) {
         pugi::xml_node notesStmt = fileDesc.append_child("notesStmt");
-        jsonxx::Array array = header.get<jsonxx::Array>("notes");
-        for (int i = 0; i < (int)array.size(); ++i) {
+        for (const nlohmann::json &note : header.at("notes")) {
+            if (!note.is_string()) continue;
             pugi::xml_node annot = notesStmt.append_child("annot");
-            annot.text().set(array.get<jsonxx::String>(i).c_str());
+            annot.text().set(note.get_ref<const std::string &>().c_str());
         }
     }
 
     bool hasIncip = false;
     for (const char *key : { "scoring", "key_mode", "role", "voice_intrument" }) {
-        hasIncip = hasIncip || header.has<jsonxx::String>(key) || header.has<jsonxx::Array>(key);
+        hasIncip = hasIncip || (header.contains(key) && header.at(key).is_string())
+            || (header.contains(key) && header.at(key).is_array());
     }
     if (hasIncip) {
         pugi::xml_node work = m_doc->m_header.first_child().append_child("workList").append_child("work");
         pugi::xml_node title = work.append_child("title");
-        if (header.has<jsonxx::String>("title")) {
-            title.text().set(header.get<jsonxx::String>("title").c_str());
+        if (header.contains("title") && header.at("title").is_string()) {
+            title.text().set(header.at("title").get<std::string>().c_str());
         }
         pugi::xml_node incip = work.append_child("incip");
-        if (header.has<jsonxx::String>("role")) {
-            incip.append_child("role").text().set(header.get<jsonxx::String>("role").c_str());
+        if (header.contains("role") && header.at("role").is_string()) {
+            incip.append_child("role").text().set(header.at("role").get<std::string>().c_str());
         }
-        if (header.has<jsonxx::String>("scoring") || header.has<jsonxx::String>("voice_intrument")) {
+        if ((header.contains("scoring") && header.at("scoring").is_string())
+            || (header.contains("voice_intrument") && header.at("voice_intrument").is_string())) {
             pugi::xml_node perfResList = incip.append_child("perfResList");
-            if (header.has<jsonxx::String>("voice_instrument")) {
-                perfResList.append_child("perfRes").text().set(header.get<jsonxx::String>("voice_instrument").c_str());
+            if (header.contains("voice_instrument") && header.at("voice_instrument").is_string()) {
+                perfResList.append_child("perfRes").text().set(
+                    header.at("voice_instrument").get<std::string>().c_str());
             }
-            if (header.has<jsonxx::String>("scoring")) {
-                perfResList.append_child("perfRes").text().set(header.get<jsonxx::String>("scoring").c_str());
+            if (header.contains("scoring") && header.at("scoring").is_string()) {
+                perfResList.append_child("perfRes").text().set(header.at("scoring").get<std::string>().c_str());
             }
         }
-        if (header.has<jsonxx::String>("key_mode")) {
-            incip.append_child("key").text().set(header.get<jsonxx::String>("key_mode").c_str());
+        if (header.contains("key_mode") && header.at("key_mode").is_string()) {
+            incip.append_child("key").text().set(header.at("key_mode").get<std::string>().c_str());
         }
-        if (header.has<jsonxx::Array>("text_incipits")) {
+        if (header.contains("text_incipits") && header.at("text_incipits").is_array()) {
             pugi::xml_node incipText = incip.append_child("incipText");
-            jsonxx::Array array = header.get<jsonxx::Array>("text_incipits");
-            for (int i = 0; i < (int)array.size(); ++i) {
+            for (const nlohmann::json &text : header.at("text_incipits")) {
+                if (!text.is_string()) continue;
                 pugi::xml_node p = incipText.append_child("p");
-                p.text().set(array.get<jsonxx::String>(i).c_str());
+                p.text().set(text.get_ref<const std::string &>().c_str());
             }
         }
     }

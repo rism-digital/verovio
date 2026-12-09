@@ -36,6 +36,15 @@ namespace vrv {
 //----------------------------------------------------------------------------
 
 FeatureExtractor::FeatureExtractor(const std::string &options)
+    : m_pitchesChromatic(nlohmann::json::array())
+    , m_pitchesChromaticWithDuration(nlohmann::json::array())
+    , m_pitchesDiatonic(nlohmann::json::array())
+    , m_pitchesIds(nlohmann::json::array())
+    , m_intervalsChromatic(nlohmann::json::array())
+    , m_intervalsDiatonic(nlohmann::json::array())
+    , m_intervalGrossContour(nlohmann::json::array())
+    , m_intervalRefinedContour(nlohmann::json::array())
+    , m_intervalsIds(nlohmann::json::array())
 {
     // We currently have no option support
     this->Reset();
@@ -62,10 +71,10 @@ void FeatureExtractor::Extract(const Object *object)
         if (note->GetScoreTimeTiedDuration() == -1) {
             // Check if we need to add it to the previous interval ids
             const int intervalsIdsSize = (int)m_intervalsIds.size();
-            if (intervalsIdsSize > 0) m_intervalsIds.get<jsonxx::Array>(intervalsIdsSize - 1) << note->GetID();
+            if (intervalsIdsSize > 0) m_intervalsIds.at(intervalsIdsSize - 1).push_back(note->GetID());
             // Same for pitch ids
             const int pitchesIdsSize = (int)m_pitchesIds.size();
-            if (pitchesIdsSize > 0) m_pitchesIds.get<jsonxx::Array>(pitchesIdsSize - 1) << note->GetID();
+            if (pitchesIdsSize > 0) m_pitchesIds.at(pitchesIdsSize - 1).push_back(note->GetID());
             m_previousNotes.push_back(note);
             return;
         }
@@ -113,38 +122,38 @@ void FeatureExtractor::Extract(const Object *object)
         pitch << pname;
         pitchWithDuration << pname;
 
-        m_pitchesChromatic << pitch.str();
-        m_pitchesChromaticWithDuration << pitchWithDuration.str();
-        m_pitchesDiatonic << pname;
-        jsonxx::Array pitchesIds;
-        pitchesIds << note->GetID();
-        m_pitchesIds << jsonxx::Value(pitchesIds);
+        m_pitchesChromatic.push_back(pitch.str());
+        m_pitchesChromaticWithDuration.push_back(pitchWithDuration.str());
+        m_pitchesDiatonic.push_back(pname);
+        nlohmann::json pitchesIds = nlohmann::json::array();
+        pitchesIds.push_back(note->GetID());
+        m_pitchesIds.push_back(std::move(pitchesIds));
 
         // We have a previous note (or more with tied notes), so we can calculate an interval
         if (!m_previousNotes.empty()) {
             const int intervalChromatic = note->GetMIDIPitch() - m_previousNotes.front()->GetMIDIPitch();
             if (intervalChromatic == 0) {
-                m_intervalGrossContour << "s";
-                m_intervalRefinedContour << "s";
+                m_intervalGrossContour.push_back("s");
+                m_intervalRefinedContour.push_back("s");
             }
             else if (intervalChromatic < 0) {
-                m_intervalGrossContour << "D";
-                m_intervalRefinedContour << ((intervalChromatic < -2) ? "D" : "d");
+                m_intervalGrossContour.push_back("D");
+                m_intervalRefinedContour.push_back(((intervalChromatic < -2) ? "D" : "d"));
             }
             else {
-                m_intervalGrossContour << "U";
-                m_intervalRefinedContour << ((intervalChromatic > 2) ? "U" : "u");
+                m_intervalGrossContour.push_back("U");
+                m_intervalRefinedContour.push_back(((intervalChromatic > 2) ? "U" : "u"));
             }
-            m_intervalsChromatic << StringFormat("{}", intervalChromatic);
+            m_intervalsChromatic.push_back(StringFormat("{}", intervalChromatic));
             std::string intervalDiatonicStr
                 = StringFormat("{}", note->GetDiatonicPitch() - m_previousNotes.front()->GetDiatonicPitch());
-            m_intervalsDiatonic << intervalDiatonicStr;
-            jsonxx::Array intervalsIds;
+            m_intervalsDiatonic.push_back(intervalDiatonicStr);
+            nlohmann::json intervalsIds = nlohmann::json::array();
             for (const Note *previousNote : m_previousNotes) {
-                intervalsIds << previousNote->GetID();
+                intervalsIds.push_back(previousNote->GetID());
             }
-            intervalsIds << note->GetID();
-            m_intervalsIds << jsonxx::Value(intervalsIds);
+            intervalsIds.push_back(note->GetID());
+            m_intervalsIds.push_back(std::move(intervalsIds));
         }
         m_previousNotes.clear();
         m_previousNotes.push_back(note);
@@ -153,20 +162,20 @@ void FeatureExtractor::Extract(const Object *object)
 
 void FeatureExtractor::ToJson(std::string &output)
 {
-    jsonxx::Object o;
+    nlohmann::json o = nlohmann::json::object();
 
-    o << "pitchesChromaticWithDuration" << m_pitchesChromaticWithDuration;
-    o << "pitchesChromatic" << m_pitchesChromatic;
-    o << "pitchesDiatonic" << m_pitchesDiatonic;
-    o << "pitchesIds" << m_pitchesIds;
+    o["pitchesChromaticWithDuration"] = m_pitchesChromaticWithDuration;
+    o["pitchesChromatic"] = m_pitchesChromatic;
+    o["pitchesDiatonic"] = m_pitchesDiatonic;
+    o["pitchesIds"] = m_pitchesIds;
 
-    o << "intervalsChromatic" << m_intervalsChromatic;
-    o << "intervalsDiatonic" << m_intervalsDiatonic;
-    o << "intervalGrossContour" << m_intervalGrossContour;
-    o << "intervalRefinedContour" << m_intervalRefinedContour;
-    o << "intervalsIds" << m_intervalsIds;
+    o["intervalsChromatic"] = m_intervalsChromatic;
+    o["intervalsDiatonic"] = m_intervalsDiatonic;
+    o["intervalGrossContour"] = m_intervalGrossContour;
+    o["intervalRefinedContour"] = m_intervalRefinedContour;
+    o["intervalsIds"] = m_intervalsIds;
 
-    output = o.json();
+    output = o.dump(2);
     LogDebug("{}", output);
 }
 

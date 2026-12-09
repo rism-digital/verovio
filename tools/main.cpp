@@ -28,7 +28,7 @@
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 // Some redundant code to get basenames
 // and remove extensions
@@ -314,7 +314,7 @@ int main(int argc, char **argv)
     // These formats do not require page layout.
     if ((outformat == "mei") || (outformat == "midi") || (outformat == "timemap") || (outformat == "expansionmap")
         || (outformat == "musicxml")) {
-        toolkit.SetOptions("{'breaks': 'none'}");
+        toolkit.SetOptions(R"({"breaks":"none"})");
     }
 
     if (page && (outformat == "musicxml")) {
@@ -574,7 +574,7 @@ int main(int argc, char **argv)
     else {
         std::string params;
         if (outformat == "mei-pb-serialized") {
-            params = "{'serialized': true }";
+            params = R"({"serialized":true})";
             outfile += ".xml";
         }
         else {
@@ -583,11 +583,12 @@ int main(int argc, char **argv)
             const char *removeIds = (options->m_removeIds.GetValue()) ? "true" : "false";
             const char *generateFacs = (outformat == "mei-facs") ? "true" : "false";
             outfile += ".mei";
-            params = page ? vrv::StringFormat(
-                                "{{'scoreBased': {}, 'basic': {}, 'pageNo': {}, 'removeIds': {}, 'generateFacs': {}}}",
-                                scoreBased, basic, *page, removeIds, generateFacs)
-                          : vrv::StringFormat("{{'scoreBased': {}, 'basic': {}, 'removeIds': {}, 'generateFacs': {}}}",
-                                scoreBased, basic, removeIds, generateFacs);
+            params = page
+                ? vrv::StringFormat(
+                      R"({{"scoreBased": {}, "basic": {}, "pageNo": {}, "removeIds": {}, "generateFacs": {}}})",
+                      scoreBased, basic, *page, removeIds, generateFacs)
+                : vrv::StringFormat(R"({{"scoreBased": {}, "basic": {}, "removeIds": {}, "generateFacs": {}}})",
+                      scoreBased, basic, removeIds, generateFacs);
         }
         if (stdOutput) {
             std::cout << toolkit.GetMEI(params);

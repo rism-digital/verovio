@@ -35,7 +35,7 @@
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 namespace vrv {
 
@@ -410,7 +410,7 @@ public:
     virtual ~PAEInput();
 
     // dummy validation log
-    jsonxx::Object GetValidationLog();
+    nlohmann::json GetValidationLog();
 
     // dummy setter
     void SetScoreBased(bool scoreBased) {}
@@ -530,7 +530,7 @@ public:
      * It is a single object when an input error is encountered.
      * Otherwise, validation log errors/warnings are listed in their respective JSON input keys
      */
-    jsonxx::Object GetValidationLog();
+    nlohmann::json GetValidationLog();
 
     /**
      * Setter for scoreBased flag (false by default).
@@ -544,12 +544,12 @@ private:
     /**
      * Convert the old-style \@clef:... \@keysig:... \@data:... to a JSON input
      */
-    jsonxx::Object InputKeysToJson(const std::string &inputKeys);
+    nlohmann::json InputKeysToJson(const std::string &inputKeys);
 
     /**
      * Convert single-line incipits with $clef@timesig%keysig data to JSON input
      */
-    jsonxx::Object SingleLineToJson(const std::string &singleLine);
+    nlohmann::json SingleLineToJson(const std::string &singleLine);
 
     /**
      * Helper to add a token to the list.
@@ -571,7 +571,7 @@ private:
     /**
      * Parse the metadata in the \@header json object
      */
-    void ParseHeader(jsonxx::Object &header);
+    void ParseHeader(const nlohmann::json &header);
 
     /**
      * @name Methods that convert pae::Token::m_char to pae::Token::m_objects
@@ -746,16 +746,16 @@ private:
     ///@}
 
     /**
-     * @name The jsonxx members to store the validation logs
+     * @name JSON members used to store the validation logs
      * ScoreDef and input members are single objects that can log one entry
      * Data is an array that can store multiple entries
      */
     ///@{
-    jsonxx::Object m_clefLog;
-    jsonxx::Object m_keysigLog;
-    jsonxx::Object m_timesigLog;
-    jsonxx::Object m_inputLog;
-    jsonxx::Array m_dataLog;
+    nlohmann::json m_clefLog;
+    nlohmann::json m_keysigLog;
+    nlohmann::json m_timesigLog;
+    nlohmann::json m_inputLog;
+    nlohmann::json m_dataLog;
     ///@}
 };
 

@@ -36,14 +36,14 @@ EditorToolkitCMN::EditorToolkitCMN(Doc *doc, View *view) : EditorToolkitShared(d
 
 EditorToolkitCMN::~EditorToolkitCMN() {}
 
-bool EditorToolkitCMN::ParseEditorCMNAction(const jsonxx::Object &json)
+bool EditorToolkitCMN::ParseEditorCMNAction(const nlohmann::json &json)
 {
-    std::string action = json.get<jsonxx::String>("action");
+    std::string action = json.at("action").get<std::string>();
 
     if (action == "insertCursorByDur") {
         data_DURATION dur;
         int dots;
-        if (this->ParseInsertCursorByDurAction(json.get<jsonxx::Object>("param"), dur, dots)) {
+        if (this->ParseInsertCursorByDurAction(json.at("param"), dur, dots)) {
             this->PrepareUndo();
             return (this->InsertCursorByDur(dur, dots));
         }
@@ -54,7 +54,7 @@ bool EditorToolkitCMN::ParseEditorCMNAction(const jsonxx::Object &json)
         int oct;
         data_ACCIDENTAL_WRITTEN accid;
         int midi;
-        if (this->ParseInsertCursorByPitchAction(json.get<jsonxx::Object>("param"), pname, oct, accid, midi)) {
+        if (this->ParseInsertCursorByPitchAction(json.at("param"), pname, oct, accid, midi)) {
             this->PrepareUndo();
             return (this->InsertCursorByPitch(pname, oct, accid, midi));
         }
@@ -62,7 +62,7 @@ bool EditorToolkitCMN::ParseEditorCMNAction(const jsonxx::Object &json)
     }
     else if (action == "insertCursorByType") {
         CursorInsertType insertType;
-        if (this->ParseInsertCursorByTypeAction(json.get<jsonxx::Object>("param"), insertType)) {
+        if (this->ParseInsertCursorByTypeAction(json.at("param"), insertType)) {
             this->PrepareUndo();
             return (this->InsertCursorByType(insertType));
         }
@@ -70,7 +70,7 @@ bool EditorToolkitCMN::ParseEditorCMNAction(const jsonxx::Object &json)
     }
     else if (action == "insertCursorContainer") {
         ClassId container;
-        if (this->ParseInsertCursorContainerAction(json.get<jsonxx::Object>("param"), container)) {
+        if (this->ParseInsertCursorContainerAction(json.at("param"), container)) {
             this->PrepareUndo();
             return (this->InsertCursorContainer(container));
         }
@@ -80,7 +80,7 @@ bool EditorToolkitCMN::ParseEditorCMNAction(const jsonxx::Object &json)
         std::string elementId;
         int number;
         bool insertBefore;
-        if (this->ParseInsertMeasureAction(json.get<jsonxx::Object>("param"), elementId, number, insertBefore)) {
+        if (this->ParseInsertMeasureAction(json.at("param"), elementId, number, insertBefore)) {
             this->PrepareUndo();
             return (this->InsertMeasure(elementId, number, insertBefore));
         }
@@ -89,7 +89,7 @@ bool EditorToolkitCMN::ParseEditorCMNAction(const jsonxx::Object &json)
     else if (action == "insertScoreDef") {
         std::string elementId;
         bool insertBefore;
-        if (this->ParseInsertScoreDefAction(json.get<jsonxx::Object>("param"), elementId, insertBefore)) {
+        if (this->ParseInsertScoreDefAction(json.at("param"), elementId, insertBefore)) {
             this->PrepareUndo();
             return (this->InsertScoreDef(elementId, insertBefore));
         }
@@ -105,7 +105,7 @@ bool EditorToolkitCMN::ParseEditorCMNAction(const jsonxx::Object &json)
         int dots;
         bool chordMode;
         if (this->ParseInsertNoteAction(
-                json.get<jsonxx::Object>("param"), elementId, pname, oct, accid, accidGes, dur, dots, chordMode)) {
+                json.at("param"), elementId, pname, oct, accid, accidGes, dur, dots, chordMode)) {
             this->PrepareUndo();
             return (this->InsertNote(elementId, pname, oct, accid, accidGes, dur, dots, chordMode));
         }
@@ -115,7 +115,7 @@ bool EditorToolkitCMN::ParseEditorCMNAction(const jsonxx::Object &json)
         std::string elementId;
         data_DURATION dur;
         int dots;
-        if (this->ParseInsertRestAction(json.get<jsonxx::Object>("param"), elementId, dur, dots)) {
+        if (this->ParseInsertRestAction(json.at("param"), elementId, dur, dots)) {
             this->PrepareUndo();
             return (this->InsertRest(elementId, dur, dots));
         }
@@ -123,7 +123,7 @@ bool EditorToolkitCMN::ParseEditorCMNAction(const jsonxx::Object &json)
     }
     else if (action == "resetCursorContainer") {
         ClassId container;
-        if (this->ParseResetCursorContainerAction(json.get<jsonxx::Object>("param"), container)) {
+        if (this->ParseResetCursorContainerAction(json.at("param"), container)) {
             this->PrepareUndo();
             return (this->ResetCursorContainer(container));
         }
@@ -132,22 +132,22 @@ bool EditorToolkitCMN::ParseEditorCMNAction(const jsonxx::Object &json)
     return false;
 }
 
-bool EditorToolkitCMN::ParseInsertCursorByDurAction(const jsonxx::Object &param, data_DURATION &dur, int &dots)
+bool EditorToolkitCMN::ParseInsertCursorByDurAction(const nlohmann::json &param, data_DURATION &dur, int &dots)
 {
     dur = DURATION_NONE;
     dots = VRV_UNSET;
     Note noteConverter;
 
-    if (!param.has<jsonxx::String>("dur")) return false;
-    dur = noteConverter.AttDurationLog::StrToDuration(param.get<jsonxx::String>("dur"));
+    if (!(param.contains("dur") && param.at("dur").is_string())) return false;
+    dur = noteConverter.AttDurationLog::StrToDuration(param.at("dur").get<std::string>());
 
-    if (param.has<jsonxx::Number>("dots")) dots = param.get<jsonxx::Number>("dots");
+    if (param.contains("dots") && param.at("dots").is_number()) dots = param.at("dots").get<double>();
 
     return true;
 }
 
 bool EditorToolkitCMN::ParseInsertCursorByPitchAction(
-    const jsonxx::Object &param, data_PITCHNAME &pname, int &oct, data_ACCIDENTAL_WRITTEN &accid, int &midi)
+    const nlohmann::json &param, data_PITCHNAME &pname, int &oct, data_ACCIDENTAL_WRITTEN &accid, int &midi)
 {
     pname = PITCHNAME_NONE;
     oct = VRV_UNSET;
@@ -157,39 +157,39 @@ bool EditorToolkitCMN::ParseInsertCursorByPitchAction(
     Accid accidConverter;
 
     // At least one of the two
-    if (param.has<jsonxx::String>("pname")) {
-        pname = noteConverter.AttPitch::StrToPitchname(param.get<jsonxx::String>("pname"));
+    if (param.contains("pname") && param.at("pname").is_string()) {
+        pname = noteConverter.AttPitch::StrToPitchname(param.at("pname").get<std::string>());
     }
-    else if (param.has<jsonxx::Number>("midi")) {
-        midi = param.get<jsonxx::Number>("midi");
+    else if (param.contains("midi") && param.at("midi").is_number()) {
+        midi = param.at("midi").get<double>();
     }
     else {
         return false;
     }
 
-    if (param.has<jsonxx::Number>("oct")) oct = param.get<jsonxx::Number>("oct");
-    if (param.has<jsonxx::String>("accid"))
-        accid = accidConverter.AttAccidental::StrToAccidentalWritten(param.get<jsonxx::String>("accid"));
+    if (param.contains("oct") && param.at("oct").is_number()) oct = param.at("oct").get<double>();
+    if (param.contains("accid") && param.at("accid").is_string())
+        accid = accidConverter.AttAccidental::StrToAccidentalWritten(param.at("accid").get<std::string>());
 
     return true;
 }
 
-bool EditorToolkitCMN::ParseInsertCursorByTypeAction(const jsonxx::Object &param, CursorInsertType &insertType)
+bool EditorToolkitCMN::ParseInsertCursorByTypeAction(const nlohmann::json &param, CursorInsertType &insertType)
 {
     insertType = CursorInsertType::CURSOR_INSERT_NONE;
 
-    if (!param.has<jsonxx::String>("type")) return false;
+    if (!(param.contains("type") && param.at("type").is_string())) return false;
 
-    if (param.get<jsonxx::String>("type") == "note") {
+    if (param.at("type").get<std::string>() == "note") {
         insertType = CURSOR_INSERT_NOTE;
     }
-    else if (param.get<jsonxx::String>("type") == "rest") {
+    else if (param.at("type").get<std::string>() == "rest") {
         insertType = CURSOR_INSERT_REST;
     }
-    else if (param.get<jsonxx::String>("type") == "tie") {
+    else if (param.at("type").get<std::string>() == "tie") {
         insertType = CURSOR_INSERT_TIE;
     }
-    else if (param.get<jsonxx::String>("type") == "copy") {
+    else if (param.at("type").get<std::string>() == "copy") {
         insertType = CURSOR_INSERT_COPY;
     }
     else {
@@ -198,19 +198,19 @@ bool EditorToolkitCMN::ParseInsertCursorByTypeAction(const jsonxx::Object &param
     return true;
 }
 
-bool EditorToolkitCMN::ParseInsertCursorContainerAction(const jsonxx::Object &param, ClassId &container)
+bool EditorToolkitCMN::ParseInsertCursorContainerAction(const nlohmann::json &param, ClassId &container)
 {
     container = OBJECT;
 
-    if (!param.has<jsonxx::String>("container")) return false;
+    if (!(param.contains("container") && param.at("container").is_string())) return false;
 
-    if (param.get<jsonxx::String>("container") == "tuplet") {
+    if (param.at("container").get<std::string>() == "tuplet") {
         container = TUPLET;
     }
-    else if (param.get<jsonxx::String>("container") == "graceGrp") {
+    else if (param.at("container").get<std::string>() == "graceGrp") {
         container = GRACEGRP;
     }
-    else if (param.get<jsonxx::String>("container") == "beam") {
+    else if (param.at("container").get<std::string>() == "beam") {
         container = BEAM;
     }
     else {
@@ -220,34 +220,37 @@ bool EditorToolkitCMN::ParseInsertCursorContainerAction(const jsonxx::Object &pa
 }
 
 bool EditorToolkitCMN::ParseInsertMeasureAction(
-    const jsonxx::Object &param, std::string &elementId, int &number, bool &insertBefore)
+    const nlohmann::json &param, std::string &elementId, int &number, bool &insertBefore)
 {
     number = 0;
     elementId = "";
     insertBefore = false;
 
-    if (param.has<jsonxx::String>("elementId")) elementId = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::Number>("number")) return false;
-    number = param.get<jsonxx::Number>("number");
-    if (param.has<jsonxx::Boolean>("insertBefore")) insertBefore = param.get<jsonxx::Boolean>("insertBefore");
+    if (param.contains("elementId") && param.at("elementId").is_string())
+        elementId = param.at("elementId").get<std::string>();
+    if (!(param.contains("number") && param.at("number").is_number())) return false;
+    number = param.at("number").get<double>();
+    if (param.contains("insertBefore") && param.at("insertBefore").is_boolean())
+        insertBefore = param.at("insertBefore").get<bool>();
 
     return true;
 }
 
 bool EditorToolkitCMN::ParseInsertScoreDefAction(
-    const jsonxx::Object &param, std::string &elementId, bool &insertBefore)
+    const nlohmann::json &param, std::string &elementId, bool &insertBefore)
 {
     insertBefore = false;
 
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    elementId = param.get<jsonxx::String>("elementId");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    elementId = param.at("elementId").get<std::string>();
     if (elementId.empty()) return false;
-    if (param.has<jsonxx::Boolean>("insertBefore")) insertBefore = param.get<jsonxx::Boolean>("insertBefore");
+    if (param.contains("insertBefore") && param.at("insertBefore").is_boolean())
+        insertBefore = param.at("insertBefore").get<bool>();
 
     return true;
 }
 
-bool EditorToolkitCMN::ParseInsertNoteAction(const jsonxx::Object &param, std::string &elementId, data_PITCHNAME &pname,
+bool EditorToolkitCMN::ParseInsertNoteAction(const nlohmann::json &param, std::string &elementId, data_PITCHNAME &pname,
     int &oct, data_ACCIDENTAL_WRITTEN &accid, data_ACCIDENTAL_GESTURAL &accidGes, data_DURATION &dur, int &dots,
     bool &chordMode)
 {
@@ -261,61 +264,65 @@ bool EditorToolkitCMN::ParseInsertNoteAction(const jsonxx::Object &param, std::s
     Note noteConverter;
     Accid accidConverter;
 
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    elementId = param.get<jsonxx::String>("elementId");
-    if (!param.has<jsonxx::String>("pname")) return false;
-    pname = noteConverter.AttPitch::StrToPitchname(param.get<jsonxx::String>("pname"));
-    if (!param.has<jsonxx::Number>("oct")) return false;
-    oct = param.get<jsonxx::Number>("oct");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    elementId = param.at("elementId").get<std::string>();
+    if (!(param.contains("pname") && param.at("pname").is_string())) return false;
+    pname = noteConverter.AttPitch::StrToPitchname(param.at("pname").get<std::string>());
+    if (!(param.contains("oct") && param.at("oct").is_number())) return false;
+    oct = param.at("oct").get<double>();
 
-    if (param.has<jsonxx::String>("accid"))
-        accid = accidConverter.AttAccidental::StrToAccidentalWritten(param.get<jsonxx::String>("accid"));
-    if (param.has<jsonxx::String>("accidGes"))
-        accidGes = accidConverter.AttAccidentalGes::StrToAccidentalGestural(param.get<jsonxx::String>("accidGes"));
+    if (param.contains("accid") && param.at("accid").is_string())
+        accid = accidConverter.AttAccidental::StrToAccidentalWritten(param.at("accid").get<std::string>());
+    if (param.contains("accidGes") && param.at("accidGes").is_string())
+        accidGes = accidConverter.AttAccidentalGes::StrToAccidentalGestural(param.at("accidGes").get<std::string>());
 
     // At least one of the two
-    if (!param.has<jsonxx::String>("dur") && !param.has<jsonxx::Boolean>("chordMode")) return false;
+    if (!(param.contains("dur") && param.at("dur").is_string())
+        && !(param.contains("chordMode") && param.at("chordMode").is_boolean()))
+        return false;
 
-    if (param.has<jsonxx::String>("dur")) dur = noteConverter.AttPitch::StrToDuration(param.get<jsonxx::String>("dur"));
+    if (param.contains("dur") && param.at("dur").is_string())
+        dur = noteConverter.AttPitch::StrToDuration(param.at("dur").get<std::string>());
 
-    if (param.has<jsonxx::Number>("dots")) dots = param.get<jsonxx::Number>("dots");
+    if (param.contains("dots") && param.at("dots").is_number()) dots = param.at("dots").get<double>();
 
-    if (param.has<jsonxx::Boolean>("chordMode")) chordMode = param.get<jsonxx::Boolean>("chordMode");
+    if (param.contains("chordMode") && param.at("chordMode").is_boolean())
+        chordMode = param.at("chordMode").get<bool>();
 
     return true;
 }
 
 bool EditorToolkitCMN::ParseInsertRestAction(
-    const jsonxx::Object &param, std::string &elementId, data_DURATION &dur, int &dots)
+    const nlohmann::json &param, std::string &elementId, data_DURATION &dur, int &dots)
 {
     dur = DURATION_NONE;
     dots = VRV_UNSET;
     Note noteConverter;
 
-    if (!param.has<jsonxx::String>("elementId")) return false;
-    elementId = param.get<jsonxx::String>("elementId");
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    elementId = param.at("elementId").get<std::string>();
 
-    if (!param.has<jsonxx::String>("dur")) return false;
-    dur = noteConverter.AttPitch::StrToDuration(param.get<jsonxx::String>("dur"));
+    if (!(param.contains("dur") && param.at("dur").is_string())) return false;
+    dur = noteConverter.AttPitch::StrToDuration(param.at("dur").get<std::string>());
 
-    if (param.has<jsonxx::Number>("dots")) dots = param.get<jsonxx::Number>("dots");
+    if (param.contains("dots") && param.at("dots").is_number()) dots = param.at("dots").get<double>();
 
     return true;
 }
 
-bool EditorToolkitCMN::ParseResetCursorContainerAction(const jsonxx::Object &param, ClassId &container)
+bool EditorToolkitCMN::ParseResetCursorContainerAction(const nlohmann::json &param, ClassId &container)
 {
     container = OBJECT;
 
-    if (!param.has<jsonxx::String>("container")) return false;
+    if (!(param.contains("container") && param.at("container").is_string())) return false;
 
-    if (param.get<jsonxx::String>("container") == "tuplet") {
+    if (param.at("container").get<std::string>() == "tuplet") {
         container = TUPLET;
     }
-    else if (param.get<jsonxx::String>("container") == "graceGrp") {
+    else if (param.at("container").get<std::string>() == "graceGrp") {
         container = GRACEGRP;
     }
-    else if (param.get<jsonxx::String>("container") == "beam") {
+    else if (param.at("container").get<std::string>() == "beam") {
         container = BEAM;
     }
     else {

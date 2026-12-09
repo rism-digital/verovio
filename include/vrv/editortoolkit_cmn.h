@@ -19,7 +19,7 @@
 #include "editortoolkit_shared.h"
 #include "view.h"
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 #ifndef NO_EDIT_SUPPORT
 
@@ -37,7 +37,7 @@ public:
     virtual ~EditorToolkitCMN();
 
 public:
-    bool ParseEditorCMNAction(const jsonxx::Object &json_editorAction);
+    bool ParseEditorCMNAction(const nlohmann::json &json_editorAction);
 
 protected:
     enum CursorInsertType : int8_t {
@@ -52,18 +52,18 @@ protected:
      * Parse JSON instructions for experimental editor functions.
      */
     ///@{
-    bool ParseInsertCursorByDurAction(const jsonxx::Object &param, data_DURATION &dur, int &dots);
+    bool ParseInsertCursorByDurAction(const nlohmann::json &param, data_DURATION &dur, int &dots);
     bool ParseInsertCursorByPitchAction(
-        const jsonxx::Object &param, data_PITCHNAME &pname, int &oct, data_ACCIDENTAL_WRITTEN &accid, int &midi);
-    bool ParseInsertCursorByTypeAction(const jsonxx::Object &param, CursorInsertType &insertType);
-    bool ParseInsertCursorContainerAction(const jsonxx::Object &param, ClassId &container);
-    bool ParseInsertMeasureAction(const jsonxx::Object &param, std::string &elementId, int &number, bool &insertBefore);
-    bool ParseInsertScoreDefAction(const jsonxx::Object &param, std::string &elementId, bool &insertBefore);
-    bool ParseInsertNoteAction(const jsonxx::Object &param, std::string &elementId, data_PITCHNAME &pname, int &oct,
+        const nlohmann::json &param, data_PITCHNAME &pname, int &oct, data_ACCIDENTAL_WRITTEN &accid, int &midi);
+    bool ParseInsertCursorByTypeAction(const nlohmann::json &param, CursorInsertType &insertType);
+    bool ParseInsertCursorContainerAction(const nlohmann::json &param, ClassId &container);
+    bool ParseInsertMeasureAction(const nlohmann::json &param, std::string &elementId, int &number, bool &insertBefore);
+    bool ParseInsertScoreDefAction(const nlohmann::json &param, std::string &elementId, bool &insertBefore);
+    bool ParseInsertNoteAction(const nlohmann::json &param, std::string &elementId, data_PITCHNAME &pname, int &oct,
         data_ACCIDENTAL_WRITTEN &accid, data_ACCIDENTAL_GESTURAL &accidGes, data_DURATION &dur, int &dots,
         bool &chordMode);
-    bool ParseInsertRestAction(const jsonxx::Object &param, std::string &elementId, data_DURATION &dur, int &dots);
-    bool ParseResetCursorContainerAction(const jsonxx::Object &param, ClassId &container);
+    bool ParseInsertRestAction(const nlohmann::json &param, std::string &elementId, data_DURATION &dur, int &dots);
+    bool ParseResetCursorContainerAction(const nlohmann::json &param, ClassId &container);
 
     bool InsertCursorByDur(data_DURATION dur, int dots);
     bool InsertCursorByPitch(data_PITCHNAME pname, int oct, data_ACCIDENTAL_WRITTEN accid, int midi);

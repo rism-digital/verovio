@@ -20,7 +20,7 @@
 #include "editortoolkit.h"
 #include "view.h"
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 #ifndef NO_EDIT_SUPPORT
 
@@ -71,42 +71,43 @@ protected:
      * Parse JSON instructions for experimental editor functions.
      */
     ///@{
-    bool Chain(const jsonxx::Array &actions);
-    bool ParseCopyAction(const jsonxx::Object &param, std::string &elementId);
-    bool ParseContextAction(const jsonxx::Object &param, std::string &elementId, bool &scores, bool &sections);
-    bool ParseCutAction(const jsonxx::Object &param, std::string &elementId);
-    bool ParseDeleteAction(const jsonxx::Object &param, std::string &elementId, DeleteNavigation &navigation);
-    bool ParseDragAction(const jsonxx::Object &param, DragPhase &phase, int &startX, int &startY, int &dx, int &dy);
+    bool ApplyEditorAction(const nlohmann::json &json, bool commitOnly);
+    bool Chain(const nlohmann::json &actions);
+    bool ParseCopyAction(const nlohmann::json &param, std::string &elementId);
+    bool ParseContextAction(const nlohmann::json &param, std::string &elementId, bool &scores, bool &sections);
+    bool ParseCutAction(const nlohmann::json &param, std::string &elementId);
+    bool ParseDeleteAction(const nlohmann::json &param, std::string &elementId, DeleteNavigation &navigation);
+    bool ParseDragAction(const nlohmann::json &param, DragPhase &phase, int &startX, int &startY, int &dx, int &dy);
     bool ParseKeyDownAction(
-        const jsonxx::Object &param, std::string &elementid, int &key, bool &shiftKey, bool &ctrlKey);
+        const nlohmann::json &param, std::string &elementid, int &key, bool &shiftKey, bool &ctrlKey);
     bool ParseInsertAction(
-        const jsonxx::Object &param, std::string &elementName, std::string &elementId, std::string &insertMode);
+        const nlohmann::json &param, std::string &elementName, std::string &elementId, std::string &insertMode);
     bool ParseInsertControlAction(
-        const jsonxx::Object &param, std::string &elementName, std::string &startId, std::string &endId);
-    bool ParseNavigate(const jsonxx::Object &param, std::string &elementId, int &direction);
-    bool ParsePasteAction(const jsonxx::Object &param, std::string &elementId);
-    bool ParseGetScoreDefAction(const jsonxx::Object &param, std::string &scoreDefId);
-    bool ParseGetScoreDefKeySigAction(const jsonxx::Object &param, std::string &scoreDefId);
-    bool ParseGetScoreDefMeterSigAction(const jsonxx::Object &param, std::string &scoreDefId);
-    bool ParseGetScoreDefStaffDefAction(const jsonxx::Object &param, std::string &scoreDefId, int &staffN);
-    bool ParseGetScoreDefStaffGrpAction(const jsonxx::Object &param, std::string &scoreDefId);
-    bool ParseResetCursorAction(const jsonxx::Object &param, bool &maintainChordMode);
-    bool ParseSelectAction(const jsonxx::Object &param, std::string &elementId, bool &secondary, SelectCustom &custom);
+        const nlohmann::json &param, std::string &elementName, std::string &startId, std::string &endId);
+    bool ParseNavigate(const nlohmann::json &param, std::string &elementId, int &direction);
+    bool ParsePasteAction(const nlohmann::json &param, std::string &elementId);
+    bool ParseGetScoreDefAction(const nlohmann::json &param, std::string &scoreDefId);
+    bool ParseGetScoreDefKeySigAction(const nlohmann::json &param, std::string &scoreDefId);
+    bool ParseGetScoreDefMeterSigAction(const nlohmann::json &param, std::string &scoreDefId);
+    bool ParseGetScoreDefStaffDefAction(const nlohmann::json &param, std::string &scoreDefId, int &staffN);
+    bool ParseGetScoreDefStaffGrpAction(const nlohmann::json &param, std::string &scoreDefId);
+    bool ParseResetCursorAction(const nlohmann::json &param, bool &maintainChordMode);
+    bool ParseSelectAction(const nlohmann::json &param, std::string &elementId, bool &secondary, SelectCustom &custom);
     bool ParseSetAction(
-        const jsonxx::Object &param, std::string &elementId, std::string &attribute, std::string &value);
-    bool ParseSetCursorAction(const jsonxx::Object &param, std::string &elementId, Cursor::InputMode &inputMode,
+        const nlohmann::json &param, std::string &elementId, std::string &attribute, std::string &value);
+    bool ParseSetCursorAction(const nlohmann::json &param, std::string &elementId, Cursor::InputMode &inputMode,
         bool &chordMode, bool &autoBeam);
     bool ParseUpdateCursorAction(
-        const jsonxx::Object &param, bool &restMode, bool &chordMode, Cursor::TieMode &tieMode, bool &autoBeam);
-    bool ParseUpdatePitchAction(const jsonxx::Object &param, std::string &elementId, data_PITCHNAME &pname, int &oct,
+        const nlohmann::json &param, bool &restMode, bool &chordMode, Cursor::TieMode &tieMode, bool &autoBeam);
+    bool ParseUpdatePitchAction(const nlohmann::json &param, std::string &elementId, data_PITCHNAME &pname, int &oct,
         data_ACCIDENTAL_WRITTEN &accid, int &midi);
-    bool ParseSetScoreDefAction(const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree);
-    bool ParseSetScoreDefKeySigAction(const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree);
-    bool ParseSetScoreDefMeterSigAction(const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree);
+    bool ParseSetScoreDefAction(const nlohmann::json &param, std::string &scoreDefId, nlohmann::json &subTree);
+    bool ParseSetScoreDefKeySigAction(const nlohmann::json &param, std::string &scoreDefId, nlohmann::json &subTree);
+    bool ParseSetScoreDefMeterSigAction(const nlohmann::json &param, std::string &scoreDefId, nlohmann::json &subTree);
     bool ParseSetScoreDefStaffDefAction(
-        const jsonxx::Object &param, std::string &scoreDefId, int &staffN, jsonxx::Object &subTree);
-    bool ParseSetScoreDefStaffGrpAction(const jsonxx::Object &param, std::string &scoreDefId, jsonxx::Object &subTree);
-    bool ParseUpdateScoreDefAction(const jsonxx::Object &param, ScoreDefUpdate &update);
+        const nlohmann::json &param, std::string &scoreDefId, int &staffN, nlohmann::json &subTree);
+    bool ParseSetScoreDefStaffGrpAction(const nlohmann::json &param, std::string &scoreDefId, nlohmann::json &subTree);
+    bool ParseUpdateScoreDefAction(const nlohmann::json &param, ScoreDefUpdate &update);
 
     ///@}
 
@@ -156,20 +157,20 @@ protected:
     bool GetScoreDefMeterSig(std::string &scoreDefId);
     bool GetScoreDefStaffDef(std::string &scoreDefId, int staffN);
     bool GetScoreDefStaffGrp(std::string &scoreDefId);
-    bool SetScoreDef(std::string &scoreDefId, const jsonxx::Object &subTree);
-    bool SetScoreDefKeySig(std::string &scoreDefId, const jsonxx::Object &subTree);
-    bool SetScoreDefMeterSig(std::string &scoreDefId, const jsonxx::Object &subTree);
-    bool SetScoreDefStaffDef(std::string &scoreDefId, int staffN, const jsonxx::Object &subTree);
-    bool SetScoreDefStaffGrp(std::string &scoreDefId, const jsonxx::Object &subTree);
+    bool SetScoreDef(std::string &scoreDefId, const nlohmann::json &subTree);
+    bool SetScoreDefKeySig(std::string &scoreDefId, const nlohmann::json &subTree);
+    bool SetScoreDefMeterSig(std::string &scoreDefId, const nlohmann::json &subTree);
+    bool SetScoreDefStaffDef(std::string &scoreDefId, int staffN, const nlohmann::json &subTree);
+    bool SetScoreDefStaffGrp(std::string &scoreDefId, const nlohmann::json &subTree);
     bool UpdateScoreDef(ScoreDefUpdate update);
 
     ScoreDef *ResolveScoreDef(std::string elementId);
     Staff *ResolveScoreDefStaff();
     void FinalizeScoreDefUpdate();
 
-    void ContextForObject(const Object *object, jsonxx::Object &element, bool recursive = false);
-    void ContextForObjects(const ArrayOfConstObjects &objects, jsonxx::Array &siblings);
-    void ContextForReferences(const ListOfObjectAttNamePairs &objects, jsonxx::Array &links);
+    void ContextForObject(const Object *object, nlohmann::json &element, bool recursive = false);
+    void ContextForObjects(const ArrayOfConstObjects &objects, nlohmann::json &siblings);
+    void ContextForReferences(const ListOfObjectAttNamePairs &objects, nlohmann::json &links);
     bool ContextForMainScoreDef(Object *scoreDef);
 
     ArrayOfConstObjects GetScoreBasedChildrenFor(const Object *object);

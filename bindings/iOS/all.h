@@ -149,7 +149,7 @@
 #import <VerovioFramework/iomusxmloutput.h>
 #import <VerovioFramework/iopae.h>
 #import <VerovioFramework/iovolpiano.h>
-#import <VerovioFramework/jsonxx.h>
+#import <VerovioFramework/json.hpp>
 #import <VerovioFramework/justifyfunctor.h>
 #import <VerovioFramework/keyaccid.h>
 #import <VerovioFramework/keysig.h>

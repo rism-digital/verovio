@@ -352,13 +352,11 @@ void ExpansionMap::GeneratePredictableIDs(Object *source, Object *target)
 
 void ExpansionMap::ToJson(std::string &output)
 {
-    jsonxx::Object expansionmap;
+    nlohmann::json expansionmap = nlohmann::json::object();
     for (auto &[id, ids] : m_map) {
-        jsonxx::Array expandedIds;
-        for (auto i : ids) expandedIds << i;
-        expansionmap << id << expandedIds;
+        expansionmap[id] = ids;
     }
-    output = expansionmap.json();
+    output = expansionmap.dump(2);
 }
 
 void ExpansionMap::GenerateExpansionFor(ScoreOrPartElement *scoreOrPart)

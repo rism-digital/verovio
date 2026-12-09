@@ -26,7 +26,7 @@
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 //----------------------------------------------------------------------------
 
@@ -134,7 +134,7 @@ public:
     /**
      * Return a JSON object for the option
      */
-    jsonxx::Object ToJson() const;
+    nlohmann::json ToJson() const;
 
 public:
     //----------------//
@@ -463,14 +463,14 @@ enum class JsonSource { String, FilePath };
  */
 
 class OptionJson : public Option {
-    using JsonPath = std::vector<std::reference_wrapper<jsonxx::Value>>;
+    using JsonPath = std::vector<std::reference_wrapper<nlohmann::json>>;
 
 public:
     /**
      * @name Constructor, destructor and initialization
      */
     ///@{
-    OptionJson() = default;
+    OptionJson();
     virtual ~OptionJson() = default;
     void CopyTo(Option *option) override;
     void Init(JsonSource source, const std::string &defaultValue);
@@ -480,7 +480,7 @@ public:
      * Member access
      */
     JsonSource GetSource() const;
-    jsonxx::Object GetValue(bool getDefault = false) const;
+    nlohmann::json GetValue(bool getDefault = false) const;
 
     /**
      * Interface methods: accessing values as string
@@ -514,20 +514,20 @@ public:
     ///@}
 
 protected:
-    JsonPath StringPath2NodePath(const jsonxx::Object &obj, const std::vector<std::string> &jsonNodePath) const;
+    JsonPath StringPath2NodePath(const nlohmann::json &obj, const std::vector<std::string> &jsonNodePath) const;
 
     // Find node by recursively processing all elements within. Only nodes of OBJECT_ type are processed
-    const jsonxx::Object *FindNodeByName(
-        const jsonxx::Object &obj, const std::string &jsonNodeName, std::list<std::string> &jsonNodePath) const;
+    const nlohmann::json *FindNodeByName(
+        const nlohmann::json &obj, const std::string &jsonNodeName, std::list<std::string> &jsonNodePath) const;
 
     /// Read json from string or file
-    bool ReadJson(jsonxx::Object &output, const std::string &input) const;
+    bool ReadJson(nlohmann::json &output, const std::string &input) const;
 
 private:
     JsonSource m_source = JsonSource::String;
 
-    jsonxx::Object m_values;
-    jsonxx::Object m_defaultValues;
+    nlohmann::json m_values;
+    nlohmann::json m_defaultValues;
 };
 
 //----------------------------------------------------------------------------
@@ -592,7 +592,7 @@ public:
 
     const std::vector<OptionGrp *> *GetGrps() const { return &m_grps; }
 
-    jsonxx::Object GetBaseOptGrp();
+    nlohmann::json GetBaseOptGrp();
 
     const std::vector<Option *> *GetBaseOptions() const;
 

@@ -18,7 +18,7 @@
 #include "doc.h"
 #include "view.h"
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 namespace vrv {
 
@@ -30,22 +30,7 @@ class Cursor;
 
 class EditorToolkit {
 public:
-    EditorToolkit(Doc *doc, View *view)
-    {
-        m_doc = doc;
-        m_view = view;
-        m_editStatus.reset();
-
-        m_selectionId = "";
-        m_selectionClassId = UNSPECIFIED;
-        m_selectionSecondaryId = "";
-        m_cursor = NULL;
-
-        m_options = 0;
-#ifndef NO_EDIT_SUPPORT
-        m_clipboard.SetDoc(doc);
-#endif
-    }
+    EditorToolkit(Doc *doc, View *view);
     virtual ~EditorToolkit() {}
 
     /**
@@ -55,11 +40,11 @@ public:
     /**
      * Get status of the editor (undo, selection, etc.)
      */
-    virtual std::string EditStatus() { return m_editStatus.json(); }
+    virtual std::string EditStatus() { return m_editStatus.dump(2); }
     /**
      * Get response on the last editor function used
      */
-    virtual std::string EditResponse() { return m_editResponse.json(); }
+    virtual std::string EditResponse() { return m_editResponse.dump(2); }
 
     /**
      * Increase the option change count
@@ -87,8 +72,8 @@ protected:
 
     Doc *m_doc;
     View *m_view;
-    jsonxx::Object m_editStatus;
-    jsonxx::Object m_editResponse;
+    nlohmann::json m_editStatus;
+    nlohmann::json m_editResponse;
 
     /** Record option changes  */
     int m_options;
