@@ -79,6 +79,9 @@ public:
      */
     virtual void ResetBoundingBox();
 
+    /** Clear the layout cache of this object. */
+    virtual void ResetCachedLayout();
+
     /**
      * @name Get the X and Y drawing position.
      * Pure virtual methods

@@ -115,6 +115,14 @@ public:
     bool HasCachedHorizontalLayout() const { return (m_cachedWidth != VRV_UNSET); }
 
     /**
+     * @name Save, restore, or clear the cached layout of the measure and its barlines
+     */
+    ///@{
+    void CacheLayout(bool restore = false);
+    void ResetCachedLayout() override;
+    ///@}
+
+    /**
      * Get the X drawing position
      */
     int GetDrawingX() const override;
@@ -130,9 +138,7 @@ public:
     ///@{
     int GetDrawingXRel() const { return m_drawingXRel; }
     void SetDrawingXRel(int drawingXRel);
-    void CacheXRel(bool restore = false);
     int GetCachedXRel() const { return m_cachedXRel; }
-    void ResetCachedXRel() { m_cachedXRel = VRV_UNSET; }
     ///@}
 
     /**
@@ -241,13 +247,11 @@ public:
     int GetInnerCenterX() const;
 
     /**
-     * Return and reset the cached width / overflow
+     * Return the cached width / overflow
      */
     ///@{
     int GetCachedWidth() const { return m_cachedWidth; }
     int GetCachedOverflow() const { return m_cachedOverflow; }
-    void ResetCachedWidth() { m_cachedWidth = VRV_UNSET; }
-    void ResetCachedOverflow() { m_cachedOverflow = VRV_UNSET; }
     ///@}
 
     /**

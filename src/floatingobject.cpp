@@ -679,10 +679,16 @@ void FloatingCurvePositioner::ResetCurveParams()
     m_thickness = 0;
     m_dir = curvature_CURVEDIR_NONE;
     m_crossStaff = NULL;
-    m_cachedMinMaxY = VRV_UNSET;
-    m_cachedX12 = { VRV_UNSET, VRV_UNSET };
+    this->ResetCachedLayout();
     m_requestedStaffSpace = 0;
     this->ClearSpannedElements();
+}
+
+void FloatingCurvePositioner::ResetCachedLayout()
+{
+    FloatingPositioner::ResetCachedLayout();
+    m_cachedMinMaxY = VRV_UNSET;
+    m_cachedX12 = { VRV_UNSET, VRV_UNSET };
 }
 
 void FloatingCurvePositioner::UpdateCurveParams(const Point points[4], int thickness, curvature_CURVEDIR curveDir)

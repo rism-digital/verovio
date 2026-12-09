@@ -127,11 +127,17 @@ void BoundingBox::ResetBoundingBox()
     m_selfBB_x2 = VRV_UNSET;
     m_selfBB_y2 = VRV_UNSET;
 
-    m_cachedDrawingX = VRV_UNSET;
-    m_cachedDrawingY = VRV_UNSET;
+    // Rebuilding a bounding box only invalidates its cached drawing coordinates.
+    BoundingBox::ResetCachedLayout();
 
     m_smuflGlyph = 0;
     m_smuflGlyphFontSize = 100;
+}
+
+void BoundingBox::ResetCachedLayout()
+{
+    m_cachedDrawingX = VRV_UNSET;
+    m_cachedDrawingY = VRV_UNSET;
 }
 
 void BoundingBox::SetEmptyBB()
