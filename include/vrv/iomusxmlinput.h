@@ -588,6 +588,15 @@ private:
     ///@}
 
     /*
+     * @name Helper methods for the staff details of a staff
+     */
+    ///@{
+    pugi::xml_node SelectStaffDetails(const pugi::xml_node attributes, int staffN) const;
+    void ReadMusicXmlStaffVisibility(const pugi::xml_node measureNode, int staffN, Staff *staff);
+    bool HasNotesOnStaff(const pugi::xml_node measureNode, int staffN) const;
+    ///@}
+
+    /*
      * @name Helper method for styling fermatas
      */
     ///@{
@@ -702,6 +711,7 @@ private:
     std::map<std::pair<int, int>, std::set<int>> m_pendingExtenderStops;
     /* Verse numbers of lyric numbers that are not integers (e.g. "part1verse2") in the current part */
     std::map<std::string, int> m_lyricNumbers;
+    std::set<int> m_hiddenStaves;
     /* To remember layer of last element (note) to handle chords */
     Layer *m_prevLayer = NULL;
     /* To remember current layer to properly handle layers/staves/cross-staff elements */

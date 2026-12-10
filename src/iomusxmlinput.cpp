@@ -1629,36 +1629,31 @@ short int MusicXmlInput::ReadMusicXmlPartAttributesAsStaffDef(
             }
 
             // staff details
-            pugi::xpath_node staffDetails;
-            xpath = StringFormat("staff-details[@number='{}']", i + 1);
-            staffDetails = child.select_node(xpath.c_str());
-            if (!staffDetails) {
-                staffDetails = child.select_node("staff-details[not(@number)]");
-            }
-            short int staffLines = staffDetails.node().select_node("staff-lines").node().text().as_int();
+            const pugi::xml_node staffDetails = this->SelectStaffDetails(child, i + 1);
+            short int staffLines = staffDetails.select_node("staff-lines").node().text().as_int();
             if (staffLines) {
                 staffDef->SetLines(staffLines);
             }
             else if (!staffDef->HasLines()) {
                 staffDef->SetLines(5);
             }
-            std::string scaleStr = staffDetails.node().select_node("staff-size").node().text().as_string();
+            std::string scaleStr = staffDetails.select_node("staff-size").node().text().as_string();
             if (!scaleStr.empty()) {
                 staffDef->SetScale(staffDef->AttScalable::StrToPercent(scaleStr + "%"));
             }
             // Tablature?
-            if (staffDetails.node().child("staff-tuning") || (staffDef->GetNotationtype() == NOTATIONTYPE_tab_guitar)) {
+            if (staffDetails.child("staff-tuning") || (staffDef->GetNotationtype() == NOTATIONTYPE_tab_guitar)) {
                 // tablature type.  MusicXML does not support German tablature.
-                if (HasAttributeWithValue(staffDetails.node(), "show-frets", "letters")) {
+                if (HasAttributeWithValue(staffDetails, "show-frets", "letters")) {
                     staffDef->SetNotationtype(NOTATIONTYPE_tab_lute_french);
                 }
                 else {
                     // Frets are notated with numbers.
                     // Italian tablature if the top staff line has a lower pitch than the bottom line
                     // else guitar tablature.
-                    pugi::xml_node topLine = staffDetails.node().find_child_by_attribute(
+                    pugi::xml_node topLine = staffDetails.find_child_by_attribute(
                         "staff-tuning", "line", std::to_string(staffLines).c_str());
-                    pugi::xml_node botLine = staffDetails.node().find_child_by_attribute("staff-tuning", "line", "1");
+                    pugi::xml_node botLine = staffDetails.find_child_by_attribute("staff-tuning", "line", "1");
                     if (topLine && botLine
                         && PitchToMidi(topLine.child("tuning-step").text().as_string(),
                                topLine.child("tuning-alter").text().as_int(),
@@ -1681,7 +1676,7 @@ short int MusicXmlInput::ReadMusicXmlPartAttributesAsStaffDef(
                 Tuning *tuning = new Tuning();
                 staffDef->AddChild(tuning);
 
-                for (pugi::xml_node staffTuning : staffDetails.node().children("staff-tuning")) {
+                for (pugi::xml_node staffTuning : staffDetails.children("staff-tuning")) {
                     Course *courseTuning = new Course();
                     tuning->AddChild(courseTuning);
 
@@ -1883,6 +1878,7 @@ bool MusicXmlInput::ReadMusicXmlPart(pugi::xml_node node, Section *section, shor
     assert(section);
 
     m_lyricNumbers.clear();
+    m_hiddenStaves.clear();
 
     pugi::xpath_node_set measures = node.select_nodes("measure");
     if (measures.size() == 0) {
@@ -1956,15 +1952,11 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
         measure->AddChild(mNum);
     }
 
-    pugi::xml_node attributes = node.child("attributes");
     for (int i = 0; i < nbStaves; ++i) {
         // the staff @n must take into account the staffOffset
         Staff *staff = new Staff();
         staff->SetN(i + 1 + staffOffset);
-        std::string xpath = StringFormat("staff-details[@number='%d']", i + 1);
-        pugi::xpath_node staffDetails = attributes.select_node(xpath.c_str());
-        if (!staffDetails) staffDetails = attributes.select_node("staff-details[not(@number)]");
-        staff->SetVisible(this->ConvertWordToBool(staffDetails.node().attribute("print-object").value()));
+        this->ReadMusicXmlStaffVisibility(node, i + 1, staff);
         measure->AddChild(staff);
         // layers will be added in SelectLayer
     }
@@ -5416,6 +5408,46 @@ void MusicXmlInput::ShapeFermata(Fermata *fermata, pugi::xml_node node)
         fermata->SetPlace(STAFFREL_above);
     }
     this->SetFermataExternalSymbols(fermata, node.text().as_string());
+}
+
+pugi::xml_node MusicXmlInput::SelectStaffDetails(const pugi::xml_node attributes, int staffN) const
+{
+    for (pugi::xml_node staffDetails : attributes.children("staff-details")) {
+        if (staffDetails.attribute("number").as_int(1) == staffN) return staffDetails;
+    }
+    return pugi::xml_node();
+}
+
+void MusicXmlInput::ReadMusicXmlStaffVisibility(const pugi::xml_node measureNode, int staffN, Staff *staff)
+{
+    pugi::xml_node staffDetails;
+    for (pugi::xml_node attributes : measureNode.children()) {
+        if (!IsElement(attributes, "attributes") && !IsElement(attributes, "mei-read")) continue;
+        if (pugi::xml_node details = this->SelectStaffDetails(attributes, staffN)) staffDetails = details;
+    }
+    const data_BOOLEAN printObject = ConvertWordToBool(staffDetails.attribute("print-object").as_string());
+    const bool isCutaway = (ConvertWordToBool(staffDetails.attribute("print-spacing").as_string()) == BOOLEAN_true);
+    if (printObject == BOOLEAN_true) {
+        m_hiddenStaves.erase(staffN);
+    }
+    else if ((printObject == BOOLEAN_false) && !isCutaway) {
+        if (this->HasNotesOnStaff(measureNode, staffN)) m_hiddenStaves.insert(staffN);
+        m_doc->GetFirstScoreDef()->SetOptimize(BOOLEAN_true);
+    }
+    if (m_hiddenStaves.contains(staffN) || ((printObject == BOOLEAN_false) && isCutaway)) {
+        staff->SetVisible(BOOLEAN_false);
+    }
+    else if (printObject == BOOLEAN_true) {
+        staff->SetVisible(BOOLEAN_true);
+    }
+}
+
+bool MusicXmlInput::HasNotesOnStaff(const pugi::xml_node measureNode, int staffN) const
+{
+    for (pugi::xml_node note : measureNode.children("note")) {
+        if (!note.child("rest") && (note.child("staff").text().as_int(1) == staffN)) return true;
+    }
+    return false;
 }
 
 bool MusicXmlInput::IsMultirestMeasure(int index) const
