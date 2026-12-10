@@ -11,6 +11,7 @@
 
 #include "arpeg.h"
 #include "measure.h"
+#include "scoredef.h"
 #include "system.h"
 #include "tempo.h"
 
@@ -46,6 +47,14 @@ FunctorCode CacheHorizontalLayoutFunctor::VisitMeasure(Measure *measure)
 {
     measure->CacheLayout(m_restore);
     if (!measure->CacheAlignmentXRels(m_restore)) m_mismatch = true;
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode CacheHorizontalLayoutFunctor::VisitScoreDef(ScoreDef *scoreDef)
+{
+    // The labels width of a scoreDef within the system (e.g., with a section restart) is used for aligning the measures
+    scoreDef->CacheLayout(m_restore);
 
     return FUNCTOR_CONTINUE;
 }
