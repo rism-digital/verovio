@@ -1883,6 +1883,10 @@ bool MusicXmlInput::ReadMusicXmlPart(pugi::xml_node node, Section *section, shor
     assert(section);
 
     m_lyricNumbers.clear();
+    m_sungNotes.clear();
+    m_syllables.clear();
+    m_extenders.clear();
+    m_measureEnds.clear();
 
     pugi::xpath_node_set measures = node.select_nodes("measure");
     if (measures.size() == 0) {
@@ -1920,6 +1924,8 @@ bool MusicXmlInput::ReadMusicXmlPart(pugi::xml_node node, Section *section, shor
         }
         ++i;
     }
+
+    this->EndExtenders();
 
     // clean up part specific stacks
     for (const auto &open : m_dashes.DropStarts()) {
@@ -2067,6 +2073,7 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
 
     // set metcon to false for pickup measures
     durMax = std::max(durMax, m_durTotal);
+    m_measureEnds[index] = durMax;
     if (durMax && (m_measureDuration > 0) && (std::abs(durMax - m_measureDuration) > 0.001)) {
         measure->SetMetcon(BOOLEAN_false);
     }
@@ -3503,12 +3510,20 @@ void MusicXmlInput::ReadMusicXmlNote(
         // In MusicXML, the last note of an extender is marked with <extend type="stop"/>. In MEI, an extender is ended
         // by the presence of a syllable on the next note.
         std::set<int> extenderStops;
-        if (!isChord && (element->Is(CHORD) || element->Is(NOTE))) {
-            const auto pending = m_pendingExtenderStops.find({ staff->GetN(), layer->GetN() });
-            if (pending != m_pendingExtenderStops.end()) {
-                extenderStops = pending->second;
-                m_pendingExtenderStops.erase(pending);
+        const std::pair<int, int> staffLayerN = { staff->GetN(), layer->GetN() };
+        const std::pair<int, int> time = { m_measureCounts.at(measure), m_durTotal };
+        std::vector<musicxml::SungNote> &sungNotes = m_sungNotes[staffLayerN];
+        musicxml::SungNote *sungNote = NULL;
+        if (element->Is(CHORD) || element->Is(NOTE)) {
+            if (!isChord) {
+                const auto pending = m_pendingExtenderStops.find(staffLayerN);
+                if (pending != m_pendingExtenderStops.end()) {
+                    extenderStops = pending->second;
+                    m_pendingExtenderStops.erase(pending);
+                }
+                sungNotes.push_back({ time, m_durTotal + duration, element });
             }
+            if (!sungNotes.empty() && (sungNotes.back().m_time == time)) sungNote = &sungNotes.back();
         }
 
         for (pugi::xml_node lyric : node.children("lyric")) {
@@ -3530,7 +3545,10 @@ void MusicXmlInput::ReadMusicXmlNote(
             if (!isInteger) m_lyricNumbers.try_emplace(number, static_cast<int>(m_lyricNumbers.size()) + 1);
             const int lyricNumber
                 = std::max(1, isInteger ? lyric.attribute("number").as_int() : m_lyricNumbers.at(number));
-            if (extendStop) m_pendingExtenderStops[{ staff->GetN(), layer->GetN() }].insert(lyricNumber);
+            if (extendStop) {
+                m_pendingExtenderStops[staffLayerN].insert(lyricNumber);
+                if (sungNote) sungNote->m_extenderStops.insert(lyricNumber);
+            }
             if (!lyric.child("text")) continue;
             Verse *verse = new Verse();
             verse->SetColor(lyric.attribute("color").as_string());
@@ -3628,6 +3646,15 @@ void MusicXmlInput::ReadMusicXmlNote(
                     verse->AddChild(syl);
                 }
             }
+            const Syl *lastSyl = vrv_cast<const Syl *>(verse->GetLast(SYL));
+            if (lastSyl && sungNote) {
+                const data_STAFFREL place = verse->HasPlace() ? verse->GetPlace() : STAFFREL_below;
+                sungNote->m_verses.insert(lyricNumber);
+                m_syllables.push_back({ staffLayerN, lyricNumber, place, time });
+                if (lastSyl->GetCon() == sylLog_CON_u) {
+                    m_extenders.push_back({ staffLayerN, sungNotes.size() - 1, lyricNumber, place });
+                }
+            }
             if (extenderStops.erase(lyricNumber) && !verse->GetFirst(SYL)) {
                 verse->AddChild(new Syl());
             }
@@ -3645,10 +3672,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         for (int lyricNumber : extenderStops) {
             // TODO Tablature: <tabGrp> does not support child <verse>
             if (element->Is(TABGRP)) continue;
-            Verse *verse = new Verse();
-            verse->SetN(lyricNumber);
-            verse->AddChild(new Syl());
-            element->AddChild(verse);
+            this->AddEmptySyl(element, lyricNumber);
         }
 
         // slurs
@@ -5416,6 +5440,73 @@ void MusicXmlInput::ShapeFermata(Fermata *fermata, pugi::xml_node node)
         fermata->SetPlace(STAFFREL_above);
     }
     this->SetFermataExternalSymbols(fermata, node.text().as_string());
+}
+
+void MusicXmlInput::EndExtenders()
+{
+    for (const musicxml::Extender &extender : m_extenders) {
+        if (!this->HasExtenderStop(extender)) this->EndExtender(extender);
+    }
+}
+
+void MusicXmlInput::EndExtender(const musicxml::Extender &extender)
+{
+    std::vector<musicxml::SungNote> &sungNotes = m_sungNotes.at(extender.m_staffLayerN);
+    const std::pair<int, int> nextSyllableTime = this->NextSyllableInOtherLayer(extender);
+    const auto isMelisma = [&](const musicxml::SungNote &previous, const musicxml::SungNote &next) {
+        return this->FollowsWithoutGap(previous, next) && (next.m_time < nextSyllableTime)
+            && !next.m_verses.contains(extender.m_verseN);
+    };
+    size_t last = extender.m_sungNote;
+    while ((last + 1 < sungNotes.size()) && isMelisma(sungNotes.at(last), sungNotes.at(last + 1))) ++last;
+    if (last + 1 == sungNotes.size()) return;
+
+    musicxml::SungNote &next = sungNotes.at(last + 1);
+    if (next.m_verses.contains(extender.m_verseN)) return;
+    next.m_verses.insert(extender.m_verseN);
+    this->AddEmptySyl(next.m_element, extender.m_verseN);
+}
+
+bool MusicXmlInput::HasExtenderStop(const musicxml::Extender &extender) const
+{
+    const std::vector<musicxml::SungNote> &sungNotes = m_sungNotes.at(extender.m_staffLayerN);
+    const auto ending = std::find_if(
+        sungNotes.begin() + extender.m_sungNote + 1, sungNotes.end(), [&extender](const musicxml::SungNote &sungNote) {
+            return sungNote.m_verses.contains(extender.m_verseN)
+                || sungNote.m_extenderStops.contains(extender.m_verseN);
+        });
+    return (ending != sungNotes.end()) && ending->m_extenderStops.contains(extender.m_verseN);
+}
+
+std::pair<int, int> MusicXmlInput::NextSyllableInOtherLayer(const musicxml::Extender &extender) const
+{
+    const std::pair<int, int> start = m_sungNotes.at(extender.m_staffLayerN).at(extender.m_sungNote).m_time;
+    std::pair<int, int> next = { std::numeric_limits<int>::max(), 0 };
+    for (const musicxml::Syllable &syllable : m_syllables) {
+        const auto [staffN, layerN] = syllable.m_staffLayerN;
+        if ((staffN == extender.m_staffLayerN.first) && (layerN != extender.m_staffLayerN.second)
+            && (syllable.m_verseN == extender.m_verseN) && (syllable.m_place == extender.m_place)
+            && (syllable.m_time > start)) {
+            next = std::min(next, syllable.m_time);
+        }
+    }
+    return next;
+}
+
+bool MusicXmlInput::FollowsWithoutGap(const musicxml::SungNote &previous, const musicxml::SungNote &next) const
+{
+    const int previousMeasure = previous.m_time.first;
+    const auto [measure, onset] = next.m_time;
+    if (measure == previousMeasure) return (onset == previous.m_end);
+    return (measure == previousMeasure + 1) && (onset == 0) && (previous.m_end >= m_measureEnds.at(previousMeasure));
+}
+
+void MusicXmlInput::AddEmptySyl(LayerElement *element, int verseN) const
+{
+    Verse *verse = new Verse();
+    verse->SetN(verseN);
+    verse->AddChild(new Syl());
+    element->AddChild(verse);
 }
 
 bool MusicXmlInput::IsMultirestMeasure(int index) const

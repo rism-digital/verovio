@@ -143,6 +143,28 @@ namespace musicxml {
         int m_lastMeasureCount;
     };
 
+    struct SungNote {
+        std::pair<int, int> m_time;
+        int m_end;
+        LayerElement *m_element;
+        std::set<int> m_verses;
+        std::set<int> m_extenderStops;
+    };
+
+    struct Syllable {
+        std::pair<int, int> m_staffLayerN;
+        int m_verseN;
+        data_STAFFREL m_place;
+        std::pair<int, int> m_time;
+    };
+
+    struct Extender {
+        std::pair<int, int> m_staffLayerN;
+        size_t m_sungNote;
+        int m_verseN;
+        data_STAFFREL m_place;
+    };
+
     struct OpenArpeggio {
         OpenArpeggio(const int &arpegN, const Fraction &timeStamp)
         {
@@ -541,6 +563,18 @@ private:
     ///@}
 
     /*
+     * @name Methods for ending lyric extenders without an <extend type="stop"/>
+     */
+    ///@{
+    void EndExtenders();
+    void EndExtender(const musicxml::Extender &extender);
+    bool HasExtenderStop(const musicxml::Extender &extender) const;
+    std::pair<int, int> NextSyllableInOtherLayer(const musicxml::Extender &extender) const;
+    bool FollowsWithoutGap(const musicxml::SungNote &previous, const musicxml::SungNote &next) const;
+    void AddEmptySyl(LayerElement *element, int verseN) const;
+    ///@}
+
+    /*
      * @name Helper methods for rendering text elements
      */
     ///@{
@@ -700,6 +734,10 @@ private:
     std::map<Layer *, std::multimap<int, LayerElement *>> m_layerTimes;
     /* Verse numbers with a pending <extend type="stop"/> per staff/layer @n, to anchor on the following note */
     std::map<std::pair<int, int>, std::set<int>> m_pendingExtenderStops;
+    std::map<std::pair<int, int>, std::vector<musicxml::SungNote>> m_sungNotes;
+    std::vector<musicxml::Syllable> m_syllables;
+    std::vector<musicxml::Extender> m_extenders;
+    std::map<int, int> m_measureEnds;
     /* Verse numbers of lyric numbers that are not integers (e.g. "part1verse2") in the current part */
     std::map<std::string, int> m_lyricNumbers;
     /* To remember layer of last element (note) to handle chords */
