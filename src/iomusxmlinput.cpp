@@ -981,6 +981,8 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
         score->GetScoreDef()->SetMidiBpm(scoreMidiBpm.node().attribute("tempo").as_double());
     }
 
+    this->FindMultiRests(root);
+
     pugi::xpath_node_set partListChildren = root.select_nodes("/score-partwise/part-list/*");
     for (pugi::xpath_node_set::const_iterator it = partListChildren.begin(); it != partListChildren.end(); ++it) {
         pugi::xpath_node xpathNode = *it;
@@ -1903,8 +1905,8 @@ bool MusicXmlInput::ReadMusicXmlPart(pugi::xml_node node, Section *section, shor
         else {
             // Handle barline parsing for the multirests (where barline would be defined in last measure of the mRest)
             // If this is last measure, find starting measure of the mRest (based on the Id) and add barline to it
-            auto lastElementIter = std::find_if(m_multiRests.begin(), m_multiRests.end(),
-                [i](const std::pair<int, int> &elem) { return i == elem.second; });
+            auto lastElementIter = std::find_if(
+                m_multiRests.begin(), m_multiRests.end(), [i](const auto &elem) { return i == elem.second.m_last; });
             if (lastElementIter != m_multiRests.end()) {
                 auto measureIter = std::find_if(m_measureCounts.begin(), m_measureCounts.end(),
                     [lastElementIter](
@@ -1980,12 +1982,16 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
     // reset clef changed flag
     m_clefChanged = 0;
 
-    // a measure that starts a multi measure rest: the multiRest stands for its notes, the rest of it is read
-    const bool isMultiRest = node.select_node(".//multiple-rest");
-
-    const auto mrestPositonIter = m_multiRests.find(index);
-    bool isMRestInOtherSystem = (mrestPositonIter != m_multiRests.end());
-    int multiRestStaffNumber = 1;
+    const auto multiRestSpan = m_multiRests.find(index);
+    const bool isMultiRest = (multiRestSpan != m_multiRests.end());
+    if (isMultiRest) {
+        for (int staffN = 1; staffN <= nbStaves; ++staffN) {
+            MultiRest *multiRest = new MultiRest();
+            multiRest->SetNum(multiRestSpan->second.m_last - index + 1);
+            multiRest->SetBlock(multiRestSpan->second.m_block);
+            this->AddLayerElement(SelectLayer(staffN, measure), multiRest);
+        }
+    }
 
     // the furthest point reached in the measure: the file may end it after a <backup> (e.g. to a chord symbol)
     int durMax = 0;
@@ -1993,39 +1999,6 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
     // read the content of the measure
     for (pugi::xml_node child : node) {
         durMax = std::max(durMax, m_durTotal);
-        // first check if there is a multi measure rest
-        if (child.select_node(".//multiple-rest")) {
-            const pugi::xml_node multiRestNode = child.select_node(".//multiple-rest").node();
-            const int multiRestLength = multiRestNode.text().as_int();
-            const std::string symbols = multiRestNode.attribute("use-symbols").as_string();
-            MultiRest *multiRest = new MultiRest;
-            if (symbols == "no") {
-                // default by MusicXML specification
-                multiRest->SetBlock(BOOLEAN_true);
-            }
-            else if (symbols == "yes") {
-                multiRest->SetBlock(BOOLEAN_false);
-            }
-            multiRest->SetNum(multiRestLength);
-            Layer *layer = SelectLayer(1, measure);
-            // notes before the block have advanced the measure time: add the multiRest without filling space for them
-            const int durTotal = m_durTotal;
-            m_durTotal = 0;
-            this->AddLayerElement(layer, multiRest);
-            m_durTotal = durTotal;
-            m_multiRests[index] = index + multiRestLength - 1;
-            this->ReadMusicXmlAttributes(child, section, measure);
-            continue;
-        }
-        else if (isMRestInOtherSystem && !isMultiRest) {
-            if ((multiRestStaffNumber > 1) && !IsElement(child, "backup")) continue;
-            MultiRest *multiRest = new MultiRest;
-            multiRest->SetNum(mrestPositonIter->second - mrestPositonIter->first + 1);
-            Layer *layer = SelectLayer(multiRestStaffNumber, measure);
-            this->AddLayerElement(layer, multiRest);
-            if (multiRestStaffNumber < nbStaves) multiRestStaffNumber++;
-            continue;
-        }
         if (IsElement(child, "attributes")) {
             this->ReadMusicXmlAttributes(child, section, measure);
         }
@@ -5422,7 +5395,7 @@ bool MusicXmlInput::IsMultirestMeasure(int index) const
 {
     for (const auto &multiRest : m_multiRests) {
         if (index <= multiRest.first) return false;
-        if (index <= multiRest.second) return true;
+        if (index <= multiRest.second.m_last) return true;
     }
     return false;
 }
@@ -5472,9 +5445,60 @@ int MusicXmlInput::GetMrestMeasuresCountBeforeIndex(int index) const
     int count = 0;
     for (const auto &multiRest : m_multiRests) {
         if (index <= multiRest.first) break;
-        count += multiRest.second - multiRest.first;
+        count += multiRest.second.m_last - multiRest.first;
     }
     return count;
+}
+
+void MusicXmlInput::FindMultiRests(pugi::xml_node root)
+{
+    static const char *played = "note[not(rest) or notations]";
+    static const char *startsSpan
+        = "direction | harmony | figured-bass | sound | attributes/*[not(self::measure-style)]"
+          " | attributes/measure-style/*[not(self::multiple-rest)]"
+          " | barline[@location = 'left' or @location = 'middle']"
+          "[*[not(self::bar-style)] or bar-style != 'regular']";
+    static const char *endsSpan = "barline[not(@location) or @location = 'right' or @location = 'middle']"
+                                  "[*[not(self::bar-style)] or bar-style != 'regular']";
+
+    std::vector<pugi::xpath_node_set> parts;
+    size_t measureCount = 0;
+    for (const pugi::xpath_node &part : root.select_nodes("/score-partwise/part")) {
+        parts.push_back(part.node().select_nodes("measure"));
+        measureCount = std::max(measureCount, parts.back().size());
+    }
+    const auto selectInAnyPart = [&parts](size_t index, const char *xpath) {
+        for (const pugi::xpath_node_set &measures : parts) {
+            if (index >= measures.size()) continue;
+            if (pugi::xpath_node found = measures[index].node().select_node(xpath)) return found;
+        }
+        return pugi::xpath_node();
+    };
+
+    std::optional<int> first;
+    int spanFirst = -1;
+    musicxml::MultiRestSpan span{ -1 };
+    const auto close = [this, &first, &spanFirst, &span](int last) {
+        const bool isWholeSpan = (first == spanFirst) && (last == span.m_last);
+        if (first && ((last > *first) || isWholeSpan)) m_multiRests[*first] = { last, span.m_block };
+        first.reset();
+    };
+    for (int index = 0; index < static_cast<int>(measureCount); ++index) {
+        if (const pugi::xpath_node multipleRest = selectInAnyPart(index, "attributes/measure-style/multiple-rest")) {
+            close(index - 1);
+            const std::string useSymbols = multipleRest.node().attribute("use-symbols").as_string();
+            spanFirst = index;
+            span.m_last = index + multipleRest.node().text().as_int() - 1;
+            span.m_block = (useSymbols == "no") ? BOOLEAN_true : (useSymbols == "yes") ? BOOLEAN_false : BOOLEAN_NONE;
+        }
+        if ((index > span.m_last) || selectInAnyPart(index, played)) {
+            close(index - 1);
+            continue;
+        }
+        if (selectInAnyPart(index, startsSpan)) close(index - 1);
+        if (!first) first = index;
+        if ((index == span.m_last) || selectInAnyPart(index, endsSpan)) close(index);
+    }
 }
 
 std::string MusicXmlInput::GetOrnamentGlyphNumber(int attributes) const

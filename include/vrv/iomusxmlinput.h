@@ -328,6 +328,11 @@ namespace musicxml {
         std::string m_glyphName;
         std::string m_glyphAuth;
     };
+
+    struct MultiRestSpan {
+        int m_last = 0;
+        data_BOOLEAN m_block = BOOLEAN_NONE;
+    };
 } // namespace musicxml
 
 #endif // NO_MUSICXML_SUPPORT
@@ -572,6 +577,8 @@ private:
     std::pair<std::vector<int>, int> GetMeterSigGrpValues(const pugi::xml_node &node, MeterSigGrp *parent);
     ///@}
 
+    void FindMultiRests(pugi::xml_node root);
+
     /*
      * @name Helper method for multirests. Returns number of measure hidden by MRest before
      * measure with certain index
@@ -750,7 +757,7 @@ private:
     /* a map for the measure counts storing the index of each measure created */
     std::map<Measure *, int> m_measureCounts;
     /* measure rests */
-    std::map<int, int> m_multiRests;
+    std::map<int, musicxml::MultiRestSpan> m_multiRests;
     /* a map of pitch/alter values to their corresponding accidental(s) */
     std::map<std::string, std::vector<musicxml::Accidental>> m_alterAccids;
     /* the pitches altered by the current key signature, by staff number */
