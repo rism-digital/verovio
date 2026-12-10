@@ -2048,7 +2048,7 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
             this->ReadMusicXmlForward(child, measure, measureNum);
         }
         else if (IsElement(child, "harmony")) {
-            this->ReadMusicXmlHarmony(child, measure);
+            this->ReadMusicXmlHarmony(child, measure, staffOffset);
         }
         else if (IsElement(child, "note")) {
             if (isMultiRest) {
@@ -2354,7 +2354,6 @@ void MusicXmlInput::ReadMusicXmlDirection(
     assert(node);
     assert(measure);
 
-    const std::string placeStr = node.attribute("placement").as_string();
     const std::string directionId = node.attribute("id").as_string();
     // Shown only on top of the system: draw it on the top visible staff, which may not be its own
     const bool onlyTop = (std::strcmp(node.attribute("system").as_string(), "only-top") == 0);
@@ -2377,6 +2376,16 @@ void MusicXmlInput::ReadMusicXmlDirection(
         m_currentLayer = currentLayer;
         m_isLayerInitialized = isLayerInitialized;
     }
+
+    int staffN = 1 + staffOffset;
+    if (staffNode) {
+        staffN = staffNode.text().as_int() + staffOffset;
+    }
+    else if (m_prevLayer) {
+        staffN = vrv_cast<Staff *>(m_prevLayer->GetParent())->GetN();
+    }
+    const auto place
+        = [this, &node, staffN](const pugi::xml_node positioned) { return this->InferPlace(node, positioned, staffN); };
 
     // Bracket
     pugi::xml_node bracket = typeNode.child("bracket");
@@ -2425,6 +2434,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
         }
         else if (std::strncmp(dashes.node().name(), "dashes", 6) == 0) {
             ControlElement *controlElement = NULL;
+            const data_STAFFREL dashesPlace = place(dashes.node());
             // find last ControlElement of type dynam or dir and activate extender
             // this is bad MusicXML and shouldn't happen
             const int measureCount = m_measureCounts.at(measure);
@@ -2434,7 +2444,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                     Dynam *dynam = dynamic_cast<Dynam *>(riter->second);
                     std::vector<int> staffAttr = dynam->GetStaff();
                     if (std::find(staffAttr.begin(), staffAttr.end(), staffNum + staffOffset) != staffAttr.end()
-                        && dynam->GetPlace() == dynam->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str())
+                        && (dashesPlace == STAFFREL_NONE || dynam->GetPlace() == dashesPlace)
                         && riter->first == measureCount) {
                         dynam->SetExtender(BOOLEAN_true);
                         controlElement = dynam;
@@ -2445,7 +2455,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                     Dir *dir = dynamic_cast<Dir *>(riter->second);
                     std::vector<int> staffAttr = dir->GetStaff();
                     if (std::find(staffAttr.begin(), staffAttr.end(), staffNum + staffOffset) != staffAttr.end()
-                        && dir->GetPlace() == dir->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str())
+                        && (dashesPlace == STAFFREL_NONE || dir->GetPlace() == dashesPlace)
                         && riter->first == measureCount) {
                         dir->SetExtender(BOOLEAN_true);
                         controlElement = dir;
@@ -2484,7 +2494,10 @@ void MusicXmlInput::ReadMusicXmlDirection(
             if (words.size() == 1) {
                 dir->SetLang(words.first().node().attribute("xml:lang").as_string());
             }
-            dir->SetPlace(dir->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+            dir->SetPlace(place(
+                node.select_node(
+                        "direction-type/*[self::words or self::symbol or self::coda or self::segno][@default-y]")
+                    .node()));
             dir->SetTstamp(timeStamp);
             dir->SetType(soundNode.first_attribute().name());
             if (staffNode) {
@@ -2531,7 +2544,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
     pugi::xpath_node xmlJump = typeNode.select_node("coda|segno");
     if (xmlJump && !containsWords) {
         RepeatMark *mark = new RepeatMark();
-        mark->SetPlace(mark->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+        mark->SetPlace(place(xmlJump.node()));
         mark->SetTstamp(timeStamp);
         mark->SetFunc(ConvertJumpType(xmlJump.node().name()));
         mark->SetStaff(mark->AttStaffIdent::StrToXsdPositiveIntegerList("1"));
@@ -2551,7 +2564,10 @@ void MusicXmlInput::ReadMusicXmlDirection(
         dynamics.sort();
 
         Dynam *dynam = new Dynam();
-        dynam->SetPlace(dynam->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+        dynam->SetPlace(place(
+            node.select_node(containsWords ? "direction-type/*[self::dynamics or self::words][@default-y]"
+                                           : "direction-type/dynamics[@default-y]")
+                .node()));
         dynam->SetTstamp(timeStamp);
         if (staffNode) {
             dynam->SetStaff(dynam->AttStaffIdent::StrToXsdPositiveIntegerList(
@@ -2662,7 +2678,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 hairpin->SetNiente(ConvertWordToBool(wedge->node().attribute("niente").as_string()));
             }
             hairpin->SetColor(wedge->node().attribute("color").as_string());
-            hairpin->SetPlace(hairpin->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+            hairpin->SetPlace(place(wedge->node()));
             hairpin->SetTstamp(timeStamp);
             if (wedge->node().attribute("id")) hairpin->SetID(wedge->node().attribute("id").as_string());
             if (staffNode) {
@@ -2727,7 +2743,6 @@ void MusicXmlInput::ReadMusicXmlDirection(
         else {
             Octave *octave = new Octave();
             octave->SetColor(xmlShift.attribute("color").as_string());
-            octave->SetDisPlace(octave->AttOctaveDisplacement::StrToStaffrelBasic(placeStr.c_str()));
             octave->SetN(xmlShift.attribute("number").as_string());
             const short int octDisNum = xmlShift.attribute("size") ? xmlShift.attribute("size").as_int() : 8;
             octave->SetDis(octave->AttOctaveDisplacement::StrToOctaveDis(std::to_string(octDisNum)));
@@ -2756,7 +2771,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             Pedal *pedal = new Pedal();
             pedal->SetColor(xmlPedal.attribute("color").as_string());
             // pedal->SetN(xmlPedal.attribute("number").as_string());
-            if (!placeStr.empty()) pedal->SetPlace(pedal->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+            pedal->SetPlace(place(xmlPedal));
             pedal->SetDir(pedalDir);
             if (pedalLine) pedal->SetForm(PEDALSTYLE_line);
             if (xmlPedal.attribute("abbreviated")) {
@@ -2825,7 +2840,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
     pugi::xml_node rehearsal = typeNode.child("rehearsal");
     if (rehearsal) {
         Reh *reh = new Reh();
-        reh->SetPlace(reh->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+        reh->SetPlace(place(rehearsal));
         const std::string halign = rehearsal.attribute("halign").as_string();
         const std::string lang = rehearsal.attribute("xml:lang") ? rehearsal.attribute("xml:lang").as_string() : "it";
         const std::string textStr = GetContent(rehearsal);
@@ -2856,7 +2871,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 : "it";
             tempo->SetLang(lang);
         }
-        tempo->SetPlace(tempo->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+        tempo->SetPlace(place(node.select_node("direction-type/*[self::words or self::metronome][@default-y]").node()));
         if (words.size() != 0) TextRendition(words, tempo);
         pugi::xpath_node metronome = node.select_node("direction-type/metronome[not(@print-object='no')]");
         if (metronome) PrintMetronome(metronome.node(), tempo);
@@ -2941,7 +2956,7 @@ void MusicXmlInput::ReadMusicXmlForward(pugi::xml_node node, Measure *measure, c
     m_durTotal += node.child("duration").text().as_int();
 }
 
-void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure)
+void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure, const short int staffOffset)
 {
     assert(node);
     assert(measure);
@@ -2981,7 +2996,7 @@ void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure)
     Harm *harm = new Harm();
     Text *text = new Text();
     text->SetText(UTF8to32(harmText));
-    harm->SetPlace(harm->AttPlacementRelStaff::StrToStaffrel(node.attribute("placement").as_string()));
+    harm->SetPlace(this->InferPlace(node, node, std::max(1, node.child("staff").text().as_int()) + staffOffset));
     harm->SetType(node.attribute("type").as_string());
     harm->AddChild(text);
     pugi::xml_node offset = node.child("offset");
@@ -3534,9 +3549,7 @@ void MusicXmlInput::ReadMusicXmlNote(
             if (!lyric.child("text")) continue;
             Verse *verse = new Verse();
             verse->SetColor(lyric.attribute("color").as_string());
-            if (lyric.attribute("placement")) {
-                verse->SetPlace(verse->AttPlacementRelStaff::StrToStaffrel(lyric.attribute("placement").as_string()));
-            }
+            verse->SetPlace(this->InferPlace(lyric, lyric, staff->GetN()));
             verse->SetLabel(lyric.attribute("name").as_string());
             verse->SetN(lyricNumber);
             std::string syllabic = "single";
@@ -5040,6 +5053,23 @@ curvature_CURVEDIR MusicXmlInput::InferCurvedir(const pugi::xml_node slurOrTie)
     if (placement == "below") return curvature_CURVEDIR_below;
 
     return curvature_CURVEDIR_NONE;
+}
+
+data_STAFFREL MusicXmlInput::InferPlace(const pugi::xml_node placed, const pugi::xml_node positioned, int staffN) const
+{
+    const std::string placement = placed.attribute("placement").as_string();
+    if (placement == "above") return STAFFREL_above;
+    if (placement == "below") return STAFFREL_below;
+
+    const pugi::xml_attribute defaultY = positioned.attribute("default-y");
+    if (!defaultY) return STAFFREL_NONE;
+    const double y = defaultY.as_double() + positioned.attribute("relative-y").as_double();
+    AttNIntegerComparison isStaffDef(STAFFDEF, staffN);
+    const StaffDef *staffDef = vrv_cast<StaffDef *>(m_doc->GetFirstScoreDef()->FindDescendantByComparison(&isStaffDef));
+    const int lines = (staffDef && staffDef->HasLines()) ? staffDef->GetLines() : 5;
+    if (y > 0) return STAFFREL_above;
+    if (y < -10 * (lines - 1)) return STAFFREL_below;
+    return STAFFREL_NONE;
 }
 
 fermataVis_SHAPE MusicXmlInput::ConvertFermataShape(const std::string &value)
