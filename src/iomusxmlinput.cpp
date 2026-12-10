@@ -1903,19 +1903,15 @@ bool MusicXmlInput::ReadMusicXmlPart(pugi::xml_node node, Section *section, shor
             this->AddMeasure(section, measure, i);
         }
         else {
-            // Handle barline parsing for the multirests (where barline would be defined in last measure of the mRest)
-            // If this is last measure, find starting measure of the mRest (based on the Id) and add barline to it
-            auto lastElementIter = std::find_if(
-                m_multiRests.begin(), m_multiRests.end(), [i](const auto &elem) { return i == elem.second.m_last; });
-            if (lastElementIter != m_multiRests.end()) {
-                auto measureIter = std::find_if(m_measureCounts.begin(), m_measureCounts.end(),
-                    [lastElementIter](
-                        const std::pair<Measure *, int> &elem) { return lastElementIter->first == elem.second; });
-                if (measureIter != m_measureCounts.end()) {
-                    for (auto it = xmlMeasure.node().begin(); it != xmlMeasure.node().end(); ++it) {
-                        if (IsElement(*it, "barline")) {
-                            this->ReadMusicXmlBarLine(*it, measureIter->first);
-                        }
+            const auto multiRest = std::prev(m_multiRests.lower_bound(i));
+            Measure *multiRestMeasure = this->FindMeasureByCount(multiRest->first);
+            if (multiRestMeasure) {
+                for (pugi::xml_node attributes : xmlMeasure.node().children("attributes")) {
+                    this->ReadMusicXmlAttributes(attributes, section, multiRestMeasure);
+                }
+                if (i == multiRest->second.m_last) {
+                    for (pugi::xml_node barLine : xmlMeasure.node().children("barline")) {
+                        this->ReadMusicXmlBarLine(barLine, multiRestMeasure);
                     }
                 }
             }
@@ -1984,12 +1980,14 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
 
     const auto multiRestSpan = m_multiRests.find(index);
     const bool isMultiRest = (multiRestSpan != m_multiRests.end());
+    std::vector<MultiRest *> multiRests;
     if (isMultiRest) {
         for (int staffN = 1; staffN <= nbStaves; ++staffN) {
             MultiRest *multiRest = new MultiRest();
             multiRest->SetNum(multiRestSpan->second.m_last - index + 1);
             multiRest->SetBlock(multiRestSpan->second.m_block);
             this->AddLayerElement(SelectLayer(staffN, measure), multiRest);
+            multiRests.push_back(multiRest);
         }
     }
 
@@ -2027,6 +2025,11 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
             if (isMultiRest) {
                 // the notes are not read, but their durations advance the measure time
                 if (!child.child("chord")) m_durTotal += child.child("duration").text().as_int();
+                const int staffN = std::clamp(child.child("staff").text().as_int(1), 1, static_cast<int>(nbStaves));
+                MultiRest *multiRest = multiRests.at(staffN - 1);
+                m_ID = "#" + multiRest->GetID();
+                m_prevLayer = vrv_cast<Layer *>(multiRest->GetFirstAncestor(LAYER));
+                this->AttachPendingControlEvents(vrv_cast<Staff *>(m_prevLayer->GetFirstAncestor(STAFF)), m_ID);
             }
             else {
                 this->ReadMusicXmlNote(child, measure, staffOffset, section);
@@ -4137,7 +4140,13 @@ void MusicXmlInput::ReadMusicXmlNote(
         }
     }
 
-    // add StartIDs to dir, dynam, and pedal
+    this->AttachPendingControlEvents(staff, m_ID);
+}
+
+void MusicXmlInput::AttachPendingControlEvents(Staff *staff, const std::string &startId)
+{
+    assert(staff);
+
     if (!m_dirStack.empty()) {
         for (Dir *dir : m_dirStack) {
             if (!dir->HasStaff()) {
@@ -4163,7 +4172,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     if (!m_octaveStack.empty()) {
         for (Octave *oct : m_octaveStack) {
             oct->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(staff->GetN())));
-            oct->SetStartid(m_ID);
+            oct->SetStartid(startId);
         }
         m_octaveStack.clear();
     }
@@ -5454,7 +5463,9 @@ void MusicXmlInput::FindMultiRests(pugi::xml_node root)
 {
     static const char *played = "note[not(rest) or notations]";
     static const char *startsSpan
-        = "direction | harmony | figured-bass | sound | attributes/*[not(self::measure-style)]"
+        = "direction | harmony | figured-bass | sound"
+          " | attributes/*[self::key or self::time or self::clef or self::staves or self::staff-details"
+          " or self::part-symbol or self::directive]"
           " | attributes/measure-style/*[not(self::multiple-rest)]"
           " | barline[@location = 'left' or @location = 'middle']"
           "[*[not(self::bar-style)] or bar-style != 'regular']";
