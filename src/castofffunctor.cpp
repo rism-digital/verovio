@@ -15,6 +15,7 @@
 #include "doc.h"
 #include "editorial.h"
 #include "ending.h"
+#include "ossia.h"
 #include "page.h"
 #include "pageelement.h"
 #include "pagemilestone.h"
@@ -600,6 +601,19 @@ FunctorCode UnCastOffFunctor::VisitFloatingObject(FloatingObject *floatingObject
 FunctorCode UnCastOffFunctor::VisitMeasure(Measure *measure)
 {
     if (m_resetCache) measure->ResetCachedLayout();
+
+    // A bounding box is updated only when its object is drawn. Clear the ones of the barlines so that one that is
+    // not drawn in the next layout does not keep its previous one, and the cast-off starts as it does after loading
+    measure->GetLeftBarLine()->ResetBoundingBox();
+    measure->GetRightBarLine()->ResetBoundingBox();
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode UnCastOffFunctor::VisitOssia(Ossia *ossia)
+{
+    // See UnCastOffFunctor::VisitMeasure
+    ossia->GetDrawingLeftBarLine()->ResetBoundingBox();
 
     return FUNCTOR_CONTINUE;
 }
