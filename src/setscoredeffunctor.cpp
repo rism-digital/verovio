@@ -410,6 +410,7 @@ ScoreDefOptimizeFunctor::ScoreDefOptimizeFunctor(Doc *doc) : DocFunctor(doc)
     m_firstScoreDef = true;
     m_hasFermata = false;
     m_hasTempo = false;
+    m_hidesInvisibleStavesOnly = false;
 }
 
 FunctorCode ScoreDefOptimizeFunctor::VisitMeasure(Measure *measure)
@@ -442,6 +443,16 @@ FunctorCode ScoreDefOptimizeFunctor::VisitStaff(Staff *staff)
 
     if (!staffDef) {
         LogDebug("Could not find staffDef for staff ({}) when optimizing scoreDef", staff->GetN());
+        return FUNCTOR_SIBLINGS;
+    }
+
+    if (staff->GetVisible() == BOOLEAN_false) {
+        if (staffDef->GetDrawingVisibility() != OPTIMIZATION_SHOW) staffDef->SetDrawingVisibility(OPTIMIZATION_HIDDEN);
+        return FUNCTOR_SIBLINGS;
+    }
+
+    if (m_hidesInvisibleStavesOnly) {
+        staffDef->SetDrawingVisibility(OPTIMIZATION_SHOW);
         return FUNCTOR_SIBLINGS;
     }
 
@@ -519,18 +530,10 @@ FunctorCode ScoreDefOptimizeFunctor::VisitSystem(System *system)
 {
     system->IsDrawingOptimized(true);
 
-    if (m_firstScoreDef) {
-        m_firstScoreDef = false;
-        if (!m_doc->GetOptions()->m_condenseFirstPage.GetValue()) {
-            return FUNCTOR_SIBLINGS;
-        }
-    }
-
-    if (system->IsLastOfMdiv()) {
-        if (m_doc->GetOptions()->m_condenseNotLastSystem.GetValue()) {
-            return FUNCTOR_SIBLINGS;
-        }
-    }
+    const bool isKeptFirst = m_firstScoreDef && !m_doc->GetOptions()->m_condenseFirstPage.GetValue();
+    const bool isKeptLast = system->IsLastOfMdiv() && m_doc->GetOptions()->m_condenseNotLastSystem.GetValue();
+    m_firstScoreDef = false;
+    m_hidesInvisibleStavesOnly = isKeptFirst || isKeptLast;
 
     m_currentScoreDef = system->GetDrawingScoreDef();
 

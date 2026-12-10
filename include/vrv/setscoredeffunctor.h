@@ -240,6 +240,7 @@ private:
     bool m_hasFermata;
     // Flag indicating if a Tempo element is present
     bool m_hasTempo;
+    bool m_hidesInvisibleStavesOnly;
 };
 
 //----------------------------------------------------------------------------
