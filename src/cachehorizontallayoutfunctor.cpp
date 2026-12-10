@@ -12,6 +12,7 @@
 #include "arpeg.h"
 #include "measure.h"
 #include "system.h"
+#include "tempo.h"
 
 //----------------------------------------------------------------------------
 
@@ -54,6 +55,13 @@ FunctorCode CacheHorizontalLayoutFunctor::VisitSystem(System *system)
     // The labels widths are used for casting off the system
     Measure *measure = vrv_cast<Measure *>(system->FindDescendantByType(MEASURE));
     if (measure) measure->CacheSystemLabelsWidths(system, m_restore);
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode CacheHorizontalLayoutFunctor::VisitTempo(Tempo *tempo)
+{
+    tempo->CacheLayout(m_restore);
 
     return FUNCTOR_CONTINUE;
 }

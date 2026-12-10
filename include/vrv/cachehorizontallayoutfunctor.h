@@ -52,6 +52,7 @@ public:
     FunctorCode VisitLayerElement(LayerElement *layerElement) override;
     FunctorCode VisitMeasure(Measure *measure) override;
     FunctorCode VisitSystem(System *system) override;
+    FunctorCode VisitTempo(Tempo *tempo) override;
     ///@}
 
 protected:
