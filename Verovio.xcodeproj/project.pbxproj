@@ -113,7 +113,7 @@
 		4D1694041E3A44F300569BF4 /* space.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4DB3072E1AC9ED2500EE0982 /* space.cpp */; };
 		4D1694051E3A44F300569BF4 /* iodarms.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC1188539540037FD8E /* iodarms.cpp */; };
 		4D1694061E3A44F300569BF4 /* iomei.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC2188539540037FD8E /* iomei.cpp */; };
-		4D1694071E3A44F300569BF4 /* iomusxml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC3188539540037FD8E /* iomusxml.cpp */; };
+		4D1694071E3A44F300569BF4 /* iomusxmlinput.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC3188539540037FD8E /* iomusxmlinput.cpp */; };
 		4D1694081E3A44F300569BF4 /* iopae.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC4188539540037FD8E /* iopae.cpp */; };
 		4D16940A1E3A44F300569BF4 /* fermata.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4067E4C71DDDAF0000C6E059 /* fermata.cpp */; };
 		4D16940B1E3A44F300569BF4 /* keysig.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC5188539540037FD8E /* keysig.cpp */; };
@@ -1088,7 +1088,7 @@
 		8F086EEC188539540037FD8E /* iobase.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC0188539540037FD8E /* iobase.cpp */; };
 		8F086EED188539540037FD8E /* iodarms.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC1188539540037FD8E /* iodarms.cpp */; };
 		8F086EEE188539540037FD8E /* iomei.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC2188539540037FD8E /* iomei.cpp */; };
-		8F086EEF188539540037FD8E /* iomusxml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC3188539540037FD8E /* iomusxml.cpp */; };
+		8F086EEF188539540037FD8E /* iomusxmlinput.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC3188539540037FD8E /* iomusxmlinput.cpp */; };
 		8F086EF0188539540037FD8E /* iopae.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC4188539540037FD8E /* iopae.cpp */; };
 		8F086EF1188539540037FD8E /* keysig.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC5188539540037FD8E /* keysig.cpp */; };
 		8F086EF2188539540037FD8E /* layer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC6188539540037FD8E /* layer.cpp */; };
@@ -1122,7 +1122,7 @@
 		8F3DD32418854B090051330C /* iobase.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC0188539540037FD8E /* iobase.cpp */; };
 		8F3DD32618854B090051330C /* iodarms.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC1188539540037FD8E /* iodarms.cpp */; };
 		8F3DD32818854B090051330C /* iomei.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC2188539540037FD8E /* iomei.cpp */; };
-		8F3DD32A18854B090051330C /* iomusxml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC3188539540037FD8E /* iomusxml.cpp */; };
+		8F3DD32A18854B090051330C /* iomusxmlinput.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC3188539540037FD8E /* iomusxmlinput.cpp */; };
 		8F3DD32C18854B090051330C /* iopae.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC4188539540037FD8E /* iopae.cpp */; };
 		8F3DD32E18854B250051330C /* layer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC6188539540037FD8E /* layer.cpp */; };
 		8F3DD33018854B250051330C /* measure.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC9188539540037FD8E /* measure.cpp */; };
@@ -1168,7 +1168,7 @@
 		8F59293E18854BF800FE51AD /* iobase.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291718854BF800FE51AD /* iobase.h */; };
 		8F59293F18854BF800FE51AD /* iodarms.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291818854BF800FE51AD /* iodarms.h */; };
 		8F59294018854BF800FE51AD /* iomei.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291918854BF800FE51AD /* iomei.h */; };
-		8F59294118854BF800FE51AD /* iomusxml.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291A18854BF800FE51AD /* iomusxml.h */; };
+		8F59294118854BF800FE51AD /* iomusxmlinput.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291A18854BF800FE51AD /* iomusxmlinput.h */; };
 		8F59294218854BF800FE51AD /* iopae.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291B18854BF800FE51AD /* iopae.h */; };
 		8F59294318854BF800FE51AD /* keysig.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291C18854BF800FE51AD /* keysig.h */; };
 		8F59294418854BF800FE51AD /* layer.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291D18854BF800FE51AD /* layer.h */; };
@@ -1260,8 +1260,8 @@
 		BB4C4AB422A932A6001F6AF0 /* iohumdrum.h in Headers */ = {isa = PBXBuildFile; fileRef = 4DA20ECF1D0F150900706C4A /* iohumdrum.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		BB4C4AB522A932A6001F6AF0 /* iomei.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC2188539540037FD8E /* iomei.cpp */; };
 		BB4C4AB622A932A6001F6AF0 /* iomei.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291918854BF800FE51AD /* iomei.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		BB4C4AB722A932A6001F6AF0 /* iomusxml.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC3188539540037FD8E /* iomusxml.cpp */; };
-		BB4C4AB822A932A6001F6AF0 /* iomusxml.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291A18854BF800FE51AD /* iomusxml.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		BB4C4AB722A932A6001F6AF0 /* iomusxmlinput.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC3188539540037FD8E /* iomusxmlinput.cpp */; };
+		BB4C4AB822A932A6001F6AF0 /* iomusxmlinput.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291A18854BF800FE51AD /* iomusxmlinput.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		BB4C4AB922A932A6001F6AF0 /* iopae.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8F086EC4188539540037FD8E /* iopae.cpp */; };
 		BB4C4ABA22A932A6001F6AF0 /* iopae.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F59291B18854BF800FE51AD /* iopae.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		BB4C4ABB22A932B6001F6AF0 /* instrdef.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 40D45EBF204EEAE0009C1EC9 /* instrdef.cpp */; };
@@ -2349,7 +2349,7 @@
 		8F086EC0188539540037FD8E /* iobase.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = iobase.cpp; path = src/iobase.cpp; sourceTree = "<group>"; };
 		8F086EC1188539540037FD8E /* iodarms.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = iodarms.cpp; path = src/iodarms.cpp; sourceTree = "<group>"; };
 		8F086EC2188539540037FD8E /* iomei.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; lineEnding = 0; name = iomei.cpp; path = src/iomei.cpp; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.cpp; };
-		8F086EC3188539540037FD8E /* iomusxml.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = iomusxml.cpp; path = src/iomusxml.cpp; sourceTree = "<group>"; };
+		8F086EC3188539540037FD8E /* iomusxmlinput.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = iomusxmlinput.cpp; path = src/iomusxmlinput.cpp; sourceTree = "<group>"; };
 		8F086EC4188539540037FD8E /* iopae.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; lineEnding = 0; name = iopae.cpp; path = src/iopae.cpp; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.cpp; };
 		8F086EC5188539540037FD8E /* keysig.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = keysig.cpp; path = src/keysig.cpp; sourceTree = "<group>"; };
 		8F086EC6188539540037FD8E /* layer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = layer.cpp; path = src/layer.cpp; sourceTree = "<group>"; };
@@ -2390,7 +2390,7 @@
 		8F59291718854BF800FE51AD /* iobase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = iobase.h; path = include/vrv/iobase.h; sourceTree = "<group>"; };
 		8F59291818854BF800FE51AD /* iodarms.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = iodarms.h; path = include/vrv/iodarms.h; sourceTree = "<group>"; };
 		8F59291918854BF800FE51AD /* iomei.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; name = iomei.h; path = include/vrv/iomei.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
-		8F59291A18854BF800FE51AD /* iomusxml.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = iomusxml.h; path = include/vrv/iomusxml.h; sourceTree = "<group>"; };
+		8F59291A18854BF800FE51AD /* iomusxmlinput.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = iomusxmlinput.h; path = include/vrv/iomusxmlinput.h; sourceTree = "<group>"; };
 		8F59291B18854BF800FE51AD /* iopae.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; name = iopae.h; path = include/vrv/iopae.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
 		8F59291C18854BF800FE51AD /* keysig.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = keysig.h; path = include/vrv/keysig.h; sourceTree = "<group>"; };
 		8F59291D18854BF800FE51AD /* layer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = layer.h; path = include/vrv/layer.h; sourceTree = "<group>"; };
@@ -3161,8 +3161,8 @@
 				4DA20ECF1D0F150900706C4A /* iohumdrum.h */,
 				8F086EC2188539540037FD8E /* iomei.cpp */,
 				8F59291918854BF800FE51AD /* iomei.h */,
-				8F086EC3188539540037FD8E /* iomusxml.cpp */,
-				8F59291A18854BF800FE51AD /* iomusxml.h */,
+				8F086EC3188539540037FD8E /* iomusxmlinput.cpp */,
+				8F59291A18854BF800FE51AD /* iomusxmlinput.h */,
 				4D90E60830B5E92400536E76 /* iomusxmloutput.cpp */,
 				4D90E60530B5E90700536E76 /* iomusxmloutput.h */,
 				8F086EC4188539540037FD8E /* iopae.cpp */,
@@ -3594,7 +3594,7 @@
 				4DB3D8B61F83D09700B5FC2B /* iohumdrum.h in Headers */,
 				E7D3389A293E057100C40B81 /* setscoredeffunctor.h in Headers */,
 				4DB3D8DB1F83D13F00B5FC2B /* turn.h in Headers */,
-				8F59294118854BF800FE51AD /* iomusxml.h in Headers */,
+				8F59294118854BF800FE51AD /* iomusxmlinput.h in Headers */,
 				8F59294218854BF800FE51AD /* iopae.h in Headers */,
 				8F59294318854BF800FE51AD /* keysig.h in Headers */,
 				403B0514244F3E4D00EE4F71 /* gliss.h in Headers */,
@@ -4065,7 +4065,7 @@
 				BB4C4B5A22A932D7001F6AF0 /* ligature.h in Headers */,
 				BB4C4A9222A9328F001F6AF0 /* comparison.h in Headers */,
 				BB4C4AE422A932BC001F6AF0 /* choice.h in Headers */,
-				BB4C4AB822A932A6001F6AF0 /* iomusxml.h in Headers */,
+				BB4C4AB822A932A6001F6AF0 /* iomusxmlinput.h in Headers */,
 				BB4C4B6622A932D7001F6AF0 /* multirest.h in Headers */,
 				6D7647AB2FA66D0A004F9EDA /* strophicus.h in Headers */,
 				4DE9150700000000004F9EDA /* episema.h in Headers */,
@@ -4383,7 +4383,7 @@
 				4DB3D8E31F83D16300B5FC2B /* elementpart.cpp in Sources */,
 				E741AD03299A3D6300854426 /* calcslurdirectionfunctor.cpp in Sources */,
 				4D1694061E3A44F300569BF4 /* iomei.cpp in Sources */,
-				4D1694071E3A44F300569BF4 /* iomusxml.cpp in Sources */,
+				4D1694071E3A44F300569BF4 /* iomusxmlinput.cpp in Sources */,
 				4D7927D120ECCC6D0002A45D /* view_slur.cpp in Sources */,
 				4DF21D1322B3D17D009821DE /* ioabc.cpp in Sources */,
 				E74A806B28BC98B1005274E7 /* functorinterface.cpp in Sources */,
@@ -4700,7 +4700,7 @@
 				4DEC4D7E21C804C500D1D273 /* add.cpp in Sources */,
 				8F086EED188539540037FD8E /* iodarms.cpp in Sources */,
 				8F086EEE188539540037FD8E /* iomei.cpp in Sources */,
-				8F086EEF188539540037FD8E /* iomusxml.cpp in Sources */,
+				8F086EEF188539540037FD8E /* iomusxmlinput.cpp in Sources */,
 				4DA0867D2FA9DAB400A45751 /* strophicus.cpp in Sources */,
 				4DE9150200000000004F9EDA /* episema.cpp in Sources */,
 				8F086EF0188539540037FD8E /* iopae.cpp in Sources */,
@@ -5175,7 +5175,7 @@
 				8F3DD32618854B090051330C /* iodarms.cpp in Sources */,
 				8F3DD32818854B090051330C /* iomei.cpp in Sources */,
 				4DD49C6A2BECC098006D1C2E /* adjustyrelfortranscriptionfunctor.cpp in Sources */,
-				8F3DD32A18854B090051330C /* iomusxml.cpp in Sources */,
+				8F3DD32A18854B090051330C /* iomusxmlinput.cpp in Sources */,
 				40E1CEDF205060FD0007C8AF /* labelabbr.cpp in Sources */,
 				4DEC4DA821C81ED400D1D273 /* reg.cpp in Sources */,
 				8F3DD32C18854B090051330C /* iopae.cpp in Sources */,
@@ -5505,7 +5505,7 @@
 				E7231E0829B64B34000A2BF3 /* adjustxoverflowfunctor.cpp in Sources */,
 				BD96F7D62C04B2B7001CFF6F /* quilisma.cpp in Sources */,
 				BB4C4ABB22A932B6001F6AF0 /* instrdef.cpp in Sources */,
-				BB4C4AB722A932A6001F6AF0 /* iomusxml.cpp in Sources */,
+				BB4C4AB722A932A6001F6AF0 /* iomusxmlinput.cpp in Sources */,
 				4DACC9EF2990F29A00B55913 /* atts_shared.cpp in Sources */,
 				4D58E16230C9AA7A009EBFCA /* crc.cpp in Sources */,
 				4D6479432C9C0F4400CD9539 /* genericlayerelement.cpp in Sources */,

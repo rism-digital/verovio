@@ -28,7 +28,7 @@
 #include "iogabc.h"
 #include "iohumdrum.h"
 #include "iomei.h"
-#include "iomusxml.h"
+#include "iomusxmlinput.h"
 #include "iomusxmloutput.h"
 #include "iopae.h"
 #include "iovolpiano.h"

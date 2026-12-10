@@ -144,7 +144,6 @@ else()
     add_definitions(-Wunused-function)
     add_definitions(-Wunused-value)
     add_definitions(-Wunused-variable)
-
 endif()
 
 execute_process(
@@ -249,9 +248,9 @@ if(NOT MSVC)
     include(CheckCXXCompilerFlag)
     check_cxx_compiler_flag("-Oz" VRV_CXX_HAS_OZ)
     if(VRV_CXX_HAS_OZ)
-        set(VRV_HARFBUZZ_OPT "-Oz")
+        set(VRV_HARFBUZZ_OPT "-Oz;-Wno-format-pedantic")
     else()
-        set(VRV_HARFBUZZ_OPT "-Os")
+        set(VRV_HARFBUZZ_OPT "-Os;-Wno-format-pedantic")
     endif()
     set_source_files_properties(../external/harfbuzz/src/verovio-harfbuzz.cc PROPERTIES COMPILE_OPTIONS "${VRV_HARFBUZZ_OPT}")
     set_source_files_properties(

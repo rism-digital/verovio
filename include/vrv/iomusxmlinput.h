@@ -1,12 +1,12 @@
 /////////////////////////////////////////////////////////////////////////////
-// Name:        iomusxml.h
+// Name:        iomusxmlinput.h
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
 /////////////////////////////////////////////////////////////////////////////
 
-#ifndef __VRV_IOMUSXML_H__
-#define __VRV_IOMUSXML_H__
+#ifndef __VRV_IOMUSXMLINPUT_H__
+#define __VRV_IOMUSXMLINPUT_H__
 
 #include <algorithm>
 #include <functional>
@@ -763,4 +763,4 @@ private:
 
 } // namespace vrv
 
-#endif // __VRV_IOMUSXML_H__
+#endif // __VRV_IOMUSXMLINPUT_H__

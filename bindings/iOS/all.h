@@ -145,7 +145,7 @@
 #import <VerovioFramework/iogabc.h>
 #import <VerovioFramework/iohumdrum.h>
 #import <VerovioFramework/iomei.h>
-#import <VerovioFramework/iomusxml.h>
+#import <VerovioFramework/iomusxmlinput.h>
 #import <VerovioFramework/iomusxmloutput.h>
 #import <VerovioFramework/iopae.h>
 #import <VerovioFramework/iovolpiano.h>

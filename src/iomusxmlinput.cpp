@@ -1,11 +1,11 @@
 /////////////////////////////////////////////////////////////////////////////
-// Name:        iomusxml.cpp
+// Name:        iomusxmlinput.cpp
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
 /////////////////////////////////////////////////////////////////////////////
 
-#include "iomusxml.h"
+#include "iomusxmlinput.h"
 
 //----------------------------------------------------------------------------
 
