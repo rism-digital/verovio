@@ -9,6 +9,7 @@
 
 //----------------------------------------------------------------------------
 
+#include <algorithm>
 #include <cassert>
 
 //----------------------------------------------------------------------------
@@ -148,6 +149,26 @@ bool BeamSpan::AddSpanningSegment(const Doc *doc, const SpanIndexVector &element
     if (newSegment) {
         m_beamSegments.push_back(segment);
     }
+
+    return true;
+}
+
+bool BeamSpan::CalcSegmentBeam(const Doc *doc, BeamSpanSegment *segment)
+{
+    assert(segment);
+
+    // Reset current segment and set coordinates based on stored begin/end iterators for the ElementCoords
+    segment->Reset();
+
+    const auto coordsFirst
+        = std::find(m_beamElementCoords.begin(), m_beamElementCoords.end(), segment->GetBeginCoord());
+    const auto coordsLast = std::find(m_beamElementCoords.begin(), m_beamElementCoords.end(), segment->GetEndCoord());
+    if ((coordsFirst == m_beamElementCoords.end()) || (coordsLast == m_beamElementCoords.end())) return false;
+
+    ArrayOfBeamElementCoords coord(coordsFirst, coordsLast + 1);
+    segment->InitCoordRefs(&coord);
+    segment->CalcBeam(segment->GetLayer(), segment->GetStaff(), doc, this, m_drawingPlace);
+    segment->AppendSpanningCoordinates(segment->GetMeasure());
 
     return true;
 }
