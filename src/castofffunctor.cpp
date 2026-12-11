@@ -6,6 +6,8 @@
 /////////////////////////////////////////////////////////////////////////////
 
 #include "castofffunctor.h"
+#include "beam.h"
+#include "ftrem.h"
 
 //----------------------------------------------------------------------------
 
@@ -570,6 +572,22 @@ UnCastOffFunctor::UnCastOffFunctor(Page *page) : Functor()
     m_page = page;
     m_currentSystem = NULL;
     m_resetCache = true;
+}
+
+FunctorCode UnCastOffFunctor::VisitBeam(Beam *beam)
+{
+    // The overlap margin is set by AdjustBeamsFunctor when casting off and applied when laying out the pages.
+    // Clear it so that the next cast-off starts as it does after loading
+    for (BeamElementCoord *coord : beam->m_beamElementCoords) coord->m_overlapMargin = 0;
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode UnCastOffFunctor::VisitFTrem(FTrem *fTrem)
+{
+    for (BeamElementCoord *coord : fTrem->m_beamElementCoords) coord->m_overlapMargin = 0;
+
+    return FUNCTOR_CONTINUE;
 }
 
 FunctorCode UnCastOffFunctor::VisitFloatingObject(FloatingObject *floatingObject)
