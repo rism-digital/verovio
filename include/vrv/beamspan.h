@@ -105,6 +105,12 @@ public:
     bool AddSpanningSegment(const Doc *doc, const SpanIndexVector &elements, int index, bool newSegment = true);
     ///@}
 
+    /**
+     * Calculate the beam of a segment from the coordinates of its elements, and add the spanning coordinates.
+     * Return false if the coordinates of the segment cannot be found.
+     */
+    bool CalcSegmentBeam(const Doc *doc, BeamSpanSegment *segment);
+
     //----------//
     // Functors //
     //----------//

@@ -6,6 +6,8 @@
 /////////////////////////////////////////////////////////////////////////////
 
 #include "castofffunctor.h"
+#include "beam.h"
+#include "ftrem.h"
 
 //----------------------------------------------------------------------------
 
@@ -13,6 +15,7 @@
 #include "doc.h"
 #include "editorial.h"
 #include "ending.h"
+#include "ossia.h"
 #include "page.h"
 #include "pageelement.h"
 #include "pagemilestone.h"
@@ -572,6 +575,22 @@ UnCastOffFunctor::UnCastOffFunctor(Page *page) : Functor()
     m_resetCache = true;
 }
 
+FunctorCode UnCastOffFunctor::VisitBeam(Beam *beam)
+{
+    // The overlap margin is set by AdjustBeamsFunctor when casting off and applied when laying out the pages.
+    // Clear it so that the next cast-off starts as it does after loading
+    for (BeamElementCoord *coord : beam->m_beamElementCoords) coord->m_overlapMargin = 0;
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode UnCastOffFunctor::VisitFTrem(FTrem *fTrem)
+{
+    for (BeamElementCoord *coord : fTrem->m_beamElementCoords) coord->m_overlapMargin = 0;
+
+    return FUNCTOR_CONTINUE;
+}
+
 FunctorCode UnCastOffFunctor::VisitFloatingObject(FloatingObject *floatingObject)
 {
     floatingObject->SetCurrentFloatingPositioner(NULL);
@@ -582,6 +601,19 @@ FunctorCode UnCastOffFunctor::VisitFloatingObject(FloatingObject *floatingObject
 FunctorCode UnCastOffFunctor::VisitMeasure(Measure *measure)
 {
     if (m_resetCache) measure->ResetCachedLayout();
+
+    // A bounding box is updated only when its object is drawn. Clear the ones of the barlines so that one that is
+    // not drawn in the next layout does not keep its previous one, and the cast-off starts as it does after loading
+    measure->GetLeftBarLine()->ResetBoundingBox();
+    measure->GetRightBarLine()->ResetBoundingBox();
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode UnCastOffFunctor::VisitOssia(Ossia *ossia)
+{
+    // See UnCastOffFunctor::VisitMeasure
+    ossia->GetDrawingLeftBarLine()->ResetBoundingBox();
 
     return FUNCTOR_CONTINUE;
 }

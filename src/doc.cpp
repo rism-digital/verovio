@@ -876,14 +876,13 @@ void Doc::CastOffDocBase(bool useSb, bool usePb, bool smart)
 
     // Check if the the horizontal layout is cached by looking at the first measure
     // The cache is not set the first time, or can be reset by Doc::UnCastOffDoc
+    // If the cache cannot be restored, the horizontal layout is done again
     Measure *firstMeasure = vrv_cast<Measure *>(unCastOffPage->FindDescendantByType(MEASURE));
-    if (!firstMeasure || !firstMeasure->HasCachedHorizontalLayout()) {
+    if (!firstMeasure || !firstMeasure->HasCachedHorizontalLayout()
+        || !unCastOffPage->LayOutHorizontallyWithCache(true)) {
         // LogDebug("Performing the horizontal layout");
         unCastOffPage->LayOutHorizontally();
         unCastOffPage->LayOutHorizontallyWithCache();
-    }
-    else {
-        unCastOffPage->LayOutHorizontallyWithCache(true);
     }
 
     // With deterministic IDs, give what the cast-off creates the same IDs each time
