@@ -6,13 +6,11 @@ import os
 from pathlib import Path
 from urllib.parse import quote
 
-import lxml.etree as etree
-import PIL.Image as Image
-import PIL.ImageChops as ImageChops
-import PIL.ImageOps as ImageOps
 import py_midicsv as pm
 from diffimg import diff as pngdiff
 from jsondiff import similarity as jsondiff
+from lxml import etree
+from PIL import Image, ImageChops, ImageOps
 from xmldiff.main import diff_trees as xmldiff
 
 ns = {'svg': 'http://www.w3.org/2000/svg'}
@@ -255,13 +253,12 @@ if __name__ == "__main__":
             span = etree.SubElement(link, 'span', attrib={'class': 'badge'})
             span.text = str(nbChanges)
 
-            log.append("****** {}: {} ******".format(item1, nbChanges))
+            log.append(f"****** {item1}: {nbChanges} ******")
             categoryChanges += 1
             totalChanges += nbChanges
 
     text1.text = 'Test suite visual regression test for PR'
-    text2.text = '{} change(s) detected in {} test category(ies)'.format(
-        totalChanges, categoryChanges)
+    text2.text = f'{totalChanges} change(s) detected in {categoryChanges} test category(ies)'
 
     htmlFileOut = os.path.join(path_out, 'index.html')
     end_webpage(html, body, htmlFileOut)
@@ -270,11 +267,9 @@ if __name__ == "__main__":
         logFileOut = os.path.join(path_out, 'log.md')
         with open(logFileOut, 'w') as f:
             f.write("\n%s\n" % text2.text)
-            for item in log:
-                f.write("%s\n" % item)
+            f.writelines("%s\n" % item for item in log)
 
     if log_midi:
         logMidiFileOut = os.path.join(path_out, 'log_midi.md')
         with open(logMidiFileOut, 'w') as f:
-            for item in log_midi:
-                f.write("%s\n" % item)
+            f.writelines("%s\n" % item for item in log_midi)

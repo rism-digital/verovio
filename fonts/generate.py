@@ -7,7 +7,6 @@ import sys
 import xml.etree.ElementTree as Et
 from argparse import ArgumentParser, Namespace, RawTextHelpFormatter
 from pathlib import Path
-from typing import Optional
 
 from fontTools import subset  # type: ignore
 from fontTools.ttLib import TTFont  # type: ignore
@@ -117,8 +116,7 @@ def generate_smufl(opts: Namespace) -> bool:
     log.debug("Writing %s", names_file_pth)
     with open(names_file_pth, "w", encoding="utf-8") as names_inc:
         names_inc.write(SMUFL_NAMES_HEADER)
-        for gcode, gname in sorted(supported_glyphs.items(), key=lambda item: int(item[0], 16)):
-            names_inc.write(f"{{ U'\\U{int(gcode, 16):08X}', \"{gname}\" }},\n")
+        names_inc.writelines(f"{{ U'\\U{int(gcode, 16):08X}', \"{gname}\" }},\n" for gcode, gname in sorted(supported_glyphs.items(), key=lambda item: int(item[0], 16)))
 
     log.debug("Finished writing SMuFL name table")
     return True
@@ -151,7 +149,7 @@ def bundle_font(opts: Namespace) -> bool:
     candidates: list[Path] = [
         Path(font_data_pth, f"{fontname}.{ext}") for ext in ("woff2", "otf", "ttf")
     ]
-    font_pth: Optional[Path] = next((c for c in candidates if os.access(c, os.R_OK)), None)
+    font_pth: Path | None = next((c for c in candidates if os.access(c, os.R_OK)), None)
     if not font_pth:
         log.error("Could not find a WOFF2, OTF, or TTF font for %s in %s", fontname, font_data_pth)
         return False
@@ -301,8 +299,8 @@ def __combine_alternates_and_supported(opts) -> dict:
     return supported_glyphs
 
 
-def __check_fontforge(opts: Namespace) -> Optional[str]:
-    fontforge_path: Optional[str] = (
+def __check_fontforge(opts: Namespace) -> str | None:
+    fontforge_path: str | None = (
         shutil.which("fontforge") if not opts.fontforge else opts.fontforge
     )
     if fontforge_path is None:
@@ -322,7 +320,7 @@ def __fontforge_convert(opts: Namespace, fmt: str) -> bool:
         log.error("Unknown conversion format %s. Must be either 'svg' or 'woff2'.", fmt)
         return False
 
-    fontforge_path: Optional[str] = __check_fontforge(opts)
+    fontforge_path: str | None = __check_fontforge(opts)
     if not fontforge_path:
         return False
 
@@ -377,7 +375,7 @@ def __get_alternate_glyphs(glyphs: dict, metadata: dict) -> dict:
     additional_glyphs: dict = {}
 
     for name, alternates in glyph_alternates.items():
-        code: Optional[str] = inverted_glyphs.get(name)
+        code: str | None = inverted_glyphs.get(name)
         if not code:
             continue
 

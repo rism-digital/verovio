@@ -1,4 +1,3 @@
-# -- coding: utf-8 --
 
 # Copyright (c) 2011-2022 Andrew Hankinson, Alastair Porter, and Others
 
@@ -69,7 +68,7 @@ if __name__ == "__main__":
     if config["debug"]:
         log.setLevel(logging.DEBUG)
     else:
-        log.setLevel(logging.WARN)
+        log.setLevel(logging.WARNING)
 
     res: bool = main(config)
     if not res:

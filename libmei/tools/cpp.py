@@ -1,11 +1,9 @@
-# -- coding: utf-8 --
 
 import logging
 import re
 import textwrap
 from pathlib import Path
 from re import Pattern
-from typing import Optional
 
 import yaml
 from schema import MeiSchema
@@ -601,7 +599,7 @@ def vrv_converter_cc(name: str) -> str:
     return left[0].upper() + left[1:] + rest
 
 
-def vrv_get_att_config(module, gp, att) -> Optional[dict]:
+def vrv_get_att_config(module, gp, att) -> dict | None:
     """Return the configuration dict for a given module/group/attribute, if any."""
     if module not in DATATYPES["modules"] or gp not in DATATYPES["modules"][module]:
         return None
@@ -629,7 +627,7 @@ def vrv_is_alternate_type(datatype: str) -> bool:
     return datatype in DATATYPES["alternates"]
 
 
-def vrv_get_att_config_type(module: str, gp: str, att: str) -> Optional[str]:
+def vrv_get_att_config_type(module: str, gp: str, att: str) -> str | None:
     """Return the configured attribute type for a module/group/attribute."""
     att_config = vrv_get_att_config(module, gp, att)
     if not att_config or "type" not in att_config:
@@ -637,7 +635,7 @@ def vrv_get_att_config_type(module: str, gp: str, att: str) -> Optional[str]:
     return att_config["type"]
 
 
-def vrv_get_att_config_default(module: str, gp: str, att: str) -> Optional[str]:
+def vrv_get_att_config_default(module: str, gp: str, att: str) -> str | None:
     """Return the configured default value for an attribute, if any."""
     att_config = vrv_get_att_config(module, gp, att)
     # nothing in the module/att
@@ -665,7 +663,7 @@ def vrv_get_att_type(schema, module: str, gp: str, aname: str) -> str:
     """Determine the C++ type for an attribute by inspecting schema and config."""
     # Look up if there is an override for this type in the current module, and return it
     # Note that we do not honor pseudo-hungarian notation
-    attype: Optional[str] = vrv_get_att_config_type(module, gp, aname)
+    attype: str | None = vrv_get_att_config_type(module, gp, aname)
     if attype:
         return attype
 
@@ -1200,8 +1198,8 @@ def copy_addons(namespace: str, addons_dir: Path, outdir: Path):
     # These are the only files to be edited by hand.
     # When the output directory is not ".", they need to be copied
     # When the namespace option is specified, the vrv namespace need to be adjusted when copying
-    NS_REGEX_BEGIN: Pattern = re.compile(r"^namespace vrv {$", re.M)
-    NS_REGEX_END: Pattern = re.compile(r"^} // namespace vrv$", re.M)
+    NS_REGEX_BEGIN: Pattern = re.compile(r"^namespace vrv {$", re.MULTILINE)
+    NS_REGEX_END: Pattern = re.compile(r"^} // namespace vrv$", re.MULTILINE)
 
     for f in addons_dir.iterdir():
         if not f.is_file():
