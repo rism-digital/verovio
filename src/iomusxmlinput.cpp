@@ -116,6 +116,7 @@ enum class MetronomeElements { BEAT_UNIT, BEAT_UNIT_DOT, PER_MINUTE, SEPARATOR }
 
 MusicXmlInput::MusicXmlInput(Doc *doc)
     : Input(doc)
+#ifndef NO_MUSICXML_SUPPORT
     , m_slurs([](const std::pair<Slur *, musicxml::OpenSlur> &start,
                   const std::pair<LayerElement *, curvature_CURVEDIR> &stop) {
         start.first->SetEndid("#" + stop.first->GetID());
@@ -125,6 +126,7 @@ MusicXmlInput::MusicXmlInput(Doc *doc)
         start.first->GetTimeSpanningInterface()->SetTstamp2({ stop.first - start.second, stop.second });
     })
     , m_glisses([](Gliss *const &gliss, const std::string &endid) { gliss->SetEndid(endid); })
+#endif // NO_MUSICXML_SUPPORT
 {
 }
 
