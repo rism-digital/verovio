@@ -9,6 +9,7 @@
 
 //----------------------------------------------------------------------------
 
+#include <algorithm>
 #include <cassert>
 #include <math.h>
 
@@ -890,14 +891,22 @@ void View::DrawDots(DeviceContext *dc, LayerElement *element, Layer *layer, Staf
 
     dc->StartGraphic(element, "", element->GetID());
 
+    // The map is ordered by the address of the staves. Draw the dots by staff number for the output to be the same
+    // every time
+    std::vector<std::pair<const Staff *, const std::set<int> *>> dotLocs;
     for (const auto &mapEntry : dots->GetMapOfDotLocs()) {
-        const Staff *dotStaff = (mapEntry.first) ? mapEntry.first : staff;
+        dotLocs.push_back({ (mapEntry.first) ? mapEntry.first : staff, &mapEntry.second });
+    }
+    std::stable_sort(
+        dotLocs.begin(), dotLocs.end(), [](const auto &a, const auto &b) { return a.first->GetN() < b.first->GetN(); });
+
+    for (const auto &[dotStaff, locs] : dotLocs) {
         int y = dotStaff->GetDrawingY()
             - m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize) * (dotStaff->m_drawingLines - 1);
         int x = dots->GetDrawingX() + m_doc->GetDrawingUnit(staff->m_drawingStaffSize) * offsetFactor;
         this->CalcOffset(dc, x, y);
 
-        for (int loc : mapEntry.second) {
+        for (int loc : *locs) {
             this->DrawDotsPart(dc, x, y + loc * m_doc->GetDrawingUnit(staff->m_drawingStaffSize), dots->GetDots(),
                 dotStaff, dots->GetDrawingCueSize());
         }
