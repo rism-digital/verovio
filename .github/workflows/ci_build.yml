@@ -191,6 +191,45 @@ jobs:
           make -j8
 
 
+  #####################################
+  # Test individual CMake options     #
+  #####################################
+  build_cmake_options:
+    if: "! contains(toJSON(github.event.commits.*.message), '[skip-ci]')"
+    name: CMake option (${{ matrix.option }})
+    runs-on: ubuntu-26.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        option:
+          - "-DVRV_DYNAMIC_CAST=ON"
+          - "-DNO_DARMS_SUPPORT=OFF"
+          - "-DNO_PAE_SUPPORT=ON"
+          - "-DNO_ABC_SUPPORT=ON"
+          - "-DNO_GABC_SUPPORT=ON"
+          - "-DNO_MUSICXML_SUPPORT=ON"
+          - "-DNO_MXL_SUPPORT=ON"
+          - "-DNO_HUMDRUM_SUPPORT=ON"
+          - "-DMUSICXML_DEFAULT_HUMDRUM=ON"
+          - "-DNO_EDIT_SUPPORT=ON"
+          - "-DNO_RUNTIME=OFF"
+          - "-DUSE_PAE_OLD_PARSER=ON"
+
+    steps:
+      - name: Checkout main repo
+        uses: actions/checkout@v7.0.1
+
+      - name: Register gcc problem matcher
+        run: echo "::add-matcher::.github/problem_matchers/gcc.json"
+
+      - name: Configure and build with ${{ matrix.option }}
+        working-directory: ${{ github.workspace }}
+        run: |
+          cmake -S cmake -B build_opt ${{ matrix.option }}
+          cmake --build build_opt -j$(nproc)
+
+
   ##################################
   # Build the Java toolkit         #
   ##################################

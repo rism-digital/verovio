@@ -723,7 +723,7 @@ void PAEInput::parsePlainAndEasy(std::istream &infile)
     m_doc->SetType(Raw);
     // The mdiv
     Mdiv *mdiv = new Mdiv();
-    mdiv->m_visibility = Visible;
+    mdiv->SetVisibility(Visible);
     m_doc->AddChild(mdiv);
     // The score
     Score *score = new Score();
@@ -1016,7 +1016,7 @@ void PAEInput::parsePlainAndEasy(std::istream &infile)
     for (it = staff.begin(); it < staff.end(); ++it) {
 
         m_staff = new Staff(1);
-        m_measure = new Measure(true, measure_count);
+        m_measure = new Measure(MEASURED, measure_count);
         m_layer = new Layer();
         m_layer->SetN(1);
 
@@ -1755,7 +1755,7 @@ int PAEInput::getKeyInfo(const char *incipit, KeySig *key, int index)
             key->SetSig({ alt_nr, alterationType });
         }
         if (cancel) {
-            key->SetSigShowchange(BOOLEAN_true);
+            key->SetCancelaccid(CANCELACCID_before);
         }
     }
     else {
@@ -2135,7 +2135,7 @@ void PAEInput::popContainer()
 void PAEInput::addLayerElement(LayerElement *element)
 {
     if (m_nested_objects.size() > 0) {
-        if (!m_nested_objects.back()->IsSupportedChild(element)) {
+        if (!m_nested_objects.back()->IsSupportedChild(element->GetClassId())) {
             delete element;
             element = NULL;
         }
