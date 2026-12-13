@@ -62,6 +62,22 @@ void Tempo::Reset()
     this->ResetMmTempo();
 }
 
+void Tempo::CacheLayout(bool restore)
+{
+    if (restore) {
+        m_drawingXRels = m_cachedXRels;
+    }
+    else {
+        m_cachedXRels = m_drawingXRels;
+    }
+}
+
+void Tempo::ResetCachedLayout()
+{
+    ControlElement::ResetCachedLayout();
+    m_cachedXRels.clear();
+}
+
 bool Tempo::IsSupportedChild(ClassId classId)
 {
     static const std::vector<ClassId> supported{ LB, REND, SYMBOL, TEXT };

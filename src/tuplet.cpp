@@ -65,6 +65,33 @@ void Tuplet::Reset()
     m_numAlignedBeam = NULL;
 }
 
+void Tuplet::CacheLayout(bool restore)
+{
+    LayerElement::CacheLayout(restore);
+
+    if (restore) {
+        m_drawingBracketPos = m_cachedBracketPos;
+        m_drawingNumPos = m_cachedNumPos;
+        m_bracketAlignedBeam = m_cachedBracketAlignedBeam;
+        m_numAlignedBeam = m_cachedNumAlignedBeam;
+    }
+    else {
+        m_cachedBracketPos = m_drawingBracketPos;
+        m_cachedNumPos = m_drawingNumPos;
+        m_cachedBracketAlignedBeam = m_bracketAlignedBeam;
+        m_cachedNumAlignedBeam = m_numAlignedBeam;
+    }
+}
+
+void Tuplet::ResetCachedLayout()
+{
+    LayerElement::ResetCachedLayout();
+    m_cachedBracketPos = STAFFREL_basic_NONE;
+    m_cachedNumPos = STAFFREL_basic_NONE;
+    m_cachedBracketAlignedBeam = NULL;
+    m_cachedNumAlignedBeam = NULL;
+}
+
 bool Tuplet::IsSupportedChild(ClassId classId)
 {
     static const std::vector<ClassId> supported{ BEAM, TUPLET_BRACKET, BTREM, CHORD, CLEF, FTREM, GRACEGRP, NOTE,

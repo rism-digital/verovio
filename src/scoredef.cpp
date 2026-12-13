@@ -252,6 +252,8 @@ void ScoreDef::Reset()
     m_drawingLabelsWidth = 0;
     m_setAsDrawing = false;
 
+    this->ResetCachedLayout();
+
     this->ResetCustomTuning();
 }
 
@@ -618,6 +620,22 @@ int ScoreDef::CalcDrawingWidth(const Doc *doc) const
     }
 
     return width;
+}
+
+void ScoreDef::CacheLayout(bool restore)
+{
+    if (restore) {
+        m_drawingLabelsWidth = m_cachedLabelsWidth;
+    }
+    else {
+        m_cachedLabelsWidth = m_drawingLabelsWidth;
+    }
+}
+
+void ScoreDef::ResetCachedLayout()
+{
+    ScoreDefElement::ResetCachedLayout();
+    m_cachedLabelsWidth = 0;
 }
 
 void ScoreDef::SetDrawingLabelsWidth(int width)

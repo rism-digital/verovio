@@ -242,6 +242,14 @@ public:
     ///@}
 
     /**
+     * @name Save, restore, or clear the cached layout
+     */
+    ///@{
+    void CacheLayout(bool restore = false);
+    void ResetCachedLayout() override;
+    ///@}
+
+    /**
      * @name Getters for running elements
      */
     ///@{
@@ -324,6 +332,8 @@ private:
     bool m_drawLabels;
     /** Store the label drawing width of the scoreDef */
     int m_drawingLabelsWidth;
+    /** The cached labels width for caching the horizontal layout */
+    int m_cachedLabelsWidth;
     /** Custom tuning */
     CustomTuning *m_customTuning;
 };

@@ -188,7 +188,7 @@ public:
      * @name Save, restore, or clear the cached layout
      */
     ///@{
-    void CacheLayout(bool restore = false);
+    virtual void CacheLayout(bool restore = false);
     void ResetCachedLayout() override;
     ///@}
 

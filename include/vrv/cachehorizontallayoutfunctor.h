@@ -40,12 +40,20 @@ public:
     void SetRestore(bool restore) { m_restore = restore; }
 
     /*
+     * Return true if the cached alignments of a measure did not match its alignments
+     */
+    bool HasMismatch() const { return m_mismatch; }
+
+    /*
      * Functor interface
      */
     ///@{
     FunctorCode VisitArpeg(Arpeg *arpeg) override;
     FunctorCode VisitLayerElement(LayerElement *layerElement) override;
     FunctorCode VisitMeasure(Measure *measure) override;
+    FunctorCode VisitScoreDef(ScoreDef *scoreDef) override;
+    FunctorCode VisitSystem(System *system) override;
+    FunctorCode VisitTempo(Tempo *tempo) override;
     ///@}
 
 protected:
@@ -57,6 +65,8 @@ public:
 private:
     // Indicates if the cache should be stored (default) or restored
     bool m_restore;
+    // Indicates if a measure could not be restored
+    bool m_mismatch;
 };
 
 } // namespace vrv
