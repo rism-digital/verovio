@@ -402,7 +402,7 @@ private:
         pugi::xml_node, Measure *measure, const std::string &measureNum, const short int staffOffset, Section *section);
     void ReadMusicXmlFigures(pugi::xml_node, Measure *measure);
     void ReadMusicXmlForward(pugi::xml_node, Measure *measure, const std::string &measureNum);
-    void ReadMusicXmlHarmony(pugi::xml_node, Measure *measure);
+    void ReadMusicXmlHarmony(pugi::xml_node, Measure *measure, const short int staffOffset);
     void ReadMusicXmlNote(pugi::xml_node, Measure *measure, const short int staffOffset, Section *section);
     void ReadMusicXmlPrint(pugi::xml_node, Section *section);
     void ReadMusicXmlSound(pugi::xml_node, Measure *measure, Section *section);
@@ -585,6 +585,13 @@ private:
      */
     ///@{
     bool IsMultirestMeasure(int index) const;
+    ///@}
+
+    /*
+     * @name Helper method for the placement of an element relative to its staff
+     */
+    ///@{
+    data_STAFFREL InferPlace(const pugi::xml_node placed, const pugi::xml_node positioned, int staffN) const;
     ///@}
 
     /*
