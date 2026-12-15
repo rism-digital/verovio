@@ -73,7 +73,7 @@ if __name__ == '__main__':
         with open(args.shortlist) as f:
             for line in f:
                 shortlist.append(line.strip('\n'))
-                print('File {} added to the shortlist'.format(line))
+                print(f'File {line} added to the shortlist')
 
     suite_dir = Path(args.test_suite_dir.replace(r"\ ", " "))
     path2 = args.output_dir.replace(r"\ ", " ")

@@ -1,19 +1,18 @@
 # This script can be run with an installed verovio package or from a CMake
 # build directory such as ./bindings/python.
 import argparse
-import importlib.resources as resources
 import json
 import os
 import sys
+from importlib import resources
 from pathlib import Path
 
-import lxml.etree as etree
+from lxml import etree
 from xmldiff.main import diff_trees as xmldiff
 
 # Add path for toolkit built in-place
 sys.path.append('./verovio')
 import verovio
-
 from musicxml_export_tests import run_musicxml_export_tests
 
 ns = {'mei': 'http://www.music-encoding.org/ns/mei'}
@@ -155,4 +154,4 @@ if __name__ == '__main__':
     if total_changes > 0:
         with open(os.path.join(output_dir_fpath, 'log.md'), 'a') as f:
             f.write(f"\n\n{total_changes} round-trip change(s) detected\n")
-            f.writelines((f"{ll}\n" for ll in log))
+            f.writelines(f"{ll}\n" for ll in log)

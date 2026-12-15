@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+
 # We can 1-to-1 replace ElementTree with lxml to support such features like
 # pretty_print and retaining order of attributes during the output
 # import xml.etree.ElementTree as ET
