@@ -673,6 +673,11 @@ private:
 public:
     //
 private:
+    /**
+     * The octave offset of a staff, also for a staff number the part does not declare
+     */
+    int &GetOctDis(int staffN);
+
     /* octave offset */
     std::vector<int> m_octDis;
     /* measure repeats */

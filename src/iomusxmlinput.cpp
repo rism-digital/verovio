@@ -209,6 +209,14 @@ std::string MusicXmlInput::GetContentOfChild(const pugi::xml_node node, const st
     return "";
 }
 
+int &MusicXmlInput::GetOctDis(int staffN)
+{
+    // A staff the part does not declare has no octave shift yet
+    staffN = std::max(staffN, 0);
+    if (static_cast<int>(m_octDis.size()) <= staffN) m_octDis.resize(staffN + 1, 0);
+    return m_octDis[staffN];
+}
+
 Measure *MusicXmlInput::FindMeasureByCount(int measureCount) const
 {
     auto measureIter = std::find_if(m_measureCounts.begin(), m_measureCounts.end(),
@@ -2724,7 +2732,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
     if (xmlShift) {
         const short int staffNum = (!staffNode) ? 1 : staffNode.text().as_int() + staffOffset;
         if (HasAttributeWithValue(xmlShift, "type", "stop")) {
-            m_octDis[staffNum] = 0;
+            this->GetOctDis(staffNum) = 0;
             for (auto iter = m_controlElements.begin(); iter != m_controlElements.end(); ++iter) {
                 if (iter->second->Is(OCTAVE)) {
                     Octave *octave = dynamic_cast<Octave *>(iter->second);
@@ -2748,10 +2756,10 @@ void MusicXmlInput::ReadMusicXmlDirection(
             octave->SetN(xmlShift.attribute("number").as_string());
             const short int octDisNum = xmlShift.attribute("size") ? xmlShift.attribute("size").as_int() : 8;
             octave->SetDis(octave->AttOctaveDisplacement::StrToOctaveDis(std::to_string(octDisNum)));
-            m_octDis[staffNum] = (octDisNum + 2) / 8;
+            this->GetOctDis(staffNum) = (octDisNum + 2) / 8;
             if (HasAttributeWithValue(xmlShift, "type", "up")) {
                 octave->SetDisPlace(STAFFREL_basic_below);
-                m_octDis[staffNum] *= -1;
+                this->GetOctDis(staffNum) *= -1;
             }
             else {
                 octave->SetDisPlace(STAFFREL_basic_above);
@@ -3287,8 +3295,8 @@ void MusicXmlInput::ReadMusicXmlNote(
             // The written octave follows the octave shift of the staff the note is drawn on. The sounding octave
             // is also made explicit when the staff of the layer is shifted, since a cross-staff note is not
             // affected by it.
-            if ((m_octDis[notationStaffN] != 0) || (m_octDis[staff->GetN()] != 0)) {
-                note->SetOct(octaveNum - m_octDis[notationStaffN]);
+            if ((this->GetOctDis(notationStaffN) != 0) || (this->GetOctDis(staff->GetN()) != 0)) {
+                note->SetOct(octaveNum - this->GetOctDis(notationStaffN));
                 note->SetOctGes(octaveNum);
             }
             else {
