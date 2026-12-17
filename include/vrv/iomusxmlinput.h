@@ -702,6 +702,7 @@ private:
     std::string m_ID;
     /* A map of stacks for piling open LayerElements (beams, tuplets, chords, btrem, ftrem) separately per layer */
     std::map<Layer *, std::vector<LayerElement *>> m_elementStackMap;
+    std::map<const LayerElement *, int> m_openTupletNumbers;
     /* A maps of time stamps (score time) to indicate write pointer of a given layer */
     std::map<Layer *, int> m_layerEndTimes;
     std::map<Layer *, std::multimap<int, LayerElement *>> m_layerTimes;
