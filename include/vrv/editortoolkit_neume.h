@@ -22,7 +22,9 @@
 #include "vrv.h"
 #include "zone.h"
 
-#include "jsonxx.h"
+#include "json.hpp"
+
+#ifndef NO_EDIT_SUPPORT
 
 namespace vrv {
 
@@ -40,7 +42,7 @@ public:
      */
     ///@{
     bool AddSyl(std::string elementId, std::string sylText);
-    bool Chain(jsonxx::Array actions);
+    bool Chain(const nlohmann::json &actions);
     bool DisplaceClefOctave(std::string elementId, std::string direction);
     bool Drag(std::string elementId, int x, int y, bool topLevel = true);
     bool Insert(std::string elementType, std::string staffId, int ulx, int uly, int lrx, int lry,
@@ -74,34 +76,37 @@ protected:
      * Parse JSON instructions for experimental editor functions.
      */
     ///@{
-    bool ParseAddSylAction(jsonxx::Object param, std::string *elementId, std::string *sylText);
-    bool ParseDisplaceClefAction(jsonxx::Object param, std::string *elementId, std::string *direction);
-    bool ParseDragAction(jsonxx::Object param, std::string *elementId, int *x, int *y);
-    bool ParseInsertAction(jsonxx::Object param, std::string *elementType, std::string *startId, std::string *endId);
-    bool ParseInsertAction(jsonxx::Object param, std::string *elementType, std::string *staffId, int *ulx, int *uly,
-        int *lrx, int *lry, std::vector<std::pair<std::string, std::string>> *attributes);
-    bool ParseInsertToSyllableAction(jsonxx::Object param, std::string *elementId);
-    bool ParseMatchHeightAction(jsonxx::Object param, std::string *elementId);
-    bool ParseMergeAction(jsonxx::Object param, std::vector<std::string> *elementIds);
-    bool ParseMoveOutsideSyllableAction(jsonxx::Object param, std::string *elementId);
-    bool ParseSetAction(jsonxx::Object param, std::string *elementId, std::string *attrType, std::string *attrValue);
-    bool ParseSetTextAction(jsonxx::Object param, std::string *elementId, std::string *text);
-    bool ParseSetClefAction(jsonxx::Object param, std::string *elementId, std::string *shape);
-    bool ParseSetLiquescentAction(jsonxx::Object param, std::string *elementId, std::string *shape);
-    bool ParseSetAquitanianElementAction(jsonxx::Object param, std::string *elementId, std::string *shape);
-    bool ParseSplitAction(jsonxx::Object param, std::string *elementId, int *x);
-    bool ParseSplitNeumeAction(jsonxx::Object param, std::string *elementId, std::string *ncId);
-    bool ParseRemoveAction(jsonxx::Object param, std::string *elementId);
-    bool ParseResizeAction(jsonxx::Object param, std::string *elementId, int *ulx, int *uly, int *lrx, int *lry);
+    bool ApplyEditorAction(const nlohmann::json &json);
+    bool ParseAddSylAction(const nlohmann::json &param, std::string *elementId, std::string *sylText);
+    bool ParseDisplaceClefAction(const nlohmann::json &param, std::string *elementId, std::string *direction);
+    bool ParseDragAction(const nlohmann::json &param, std::string *elementId, int *x, int *y);
+    bool ParseInsertAction(
+        const nlohmann::json &param, std::string *elementType, std::string *startId, std::string *endId);
+    bool ParseInsertAction(const nlohmann::json &param, std::string *elementType, std::string *staffId, int *ulx,
+        int *uly, int *lrx, int *lry, std::vector<std::pair<std::string, std::string>> *attributes);
+    bool ParseInsertToSyllableAction(const nlohmann::json &param, std::string *elementId);
+    bool ParseMatchHeightAction(const nlohmann::json &param, std::string *elementId);
+    bool ParseMergeAction(const nlohmann::json &param, std::vector<std::string> *elementIds);
+    bool ParseMoveOutsideSyllableAction(const nlohmann::json &param, std::string *elementId);
+    bool ParseSetAction(
+        const nlohmann::json &param, std::string *elementId, std::string *attrType, std::string *attrValue);
+    bool ParseSetTextAction(const nlohmann::json &param, std::string *elementId, std::string *text);
+    bool ParseSetClefAction(const nlohmann::json &param, std::string *elementId, std::string *shape);
+    bool ParseSetLiquescentAction(const nlohmann::json &param, std::string *elementId, std::string *shape);
+    bool ParseSetAquitanianElementAction(const nlohmann::json &param, std::string *elementId, std::string *shape);
+    bool ParseSplitAction(const nlohmann::json &param, std::string *elementId, int *x);
+    bool ParseSplitNeumeAction(const nlohmann::json &param, std::string *elementId, std::string *ncId);
+    bool ParseRemoveAction(const nlohmann::json &param, std::string *elementId);
+    bool ParseResizeAction(const nlohmann::json &param, std::string *elementId, int *ulx, int *uly, int *lrx, int *lry);
     bool ParseResizeRotateAction(
-        jsonxx::Object param, std::string *elementId, int *ulx, int *uly, int *lrx, int *lry, float *rotate);
-    bool ParseGroupAction(jsonxx::Object param, std::string *groupType, std::vector<std::string> *elementIds);
-    bool ParseUngroupAction(jsonxx::Object param, std::string *groupType, std::vector<std::string> *elementIds);
-    bool ParseChangeGroupAction(jsonxx::Object param, std::string *elementId, std::string *contour);
-    bool ParseToggleLigatureAction(jsonxx::Object param, std::vector<std::string> *elementIds);
-    bool ParseToggleNeumeConnectionAction(jsonxx::Object param, std::vector<std::string> *elementIds);
-    bool ParseChangeStaffAction(jsonxx::Object param, std::string *elementId);
-    bool ParseChangeStaffToAction(jsonxx::Object param, std::string *elementId, std::string *staffId);
+        const nlohmann::json &param, std::string *elementId, int *ulx, int *uly, int *lrx, int *lry, float *rotate);
+    bool ParseGroupAction(const nlohmann::json &param, std::string *groupType, std::vector<std::string> *elementIds);
+    bool ParseUngroupAction(const nlohmann::json &param, std::string *groupType, std::vector<std::string> *elementIds);
+    bool ParseChangeGroupAction(const nlohmann::json &param, std::string *elementId, std::string *contour);
+    bool ParseToggleLigatureAction(const nlohmann::json &param, std::vector<std::string> *elementIds);
+    bool ParseToggleNeumeConnectionAction(const nlohmann::json &param, std::vector<std::string> *elementIds);
+    bool ParseChangeStaffAction(const nlohmann::json &param, std::string *elementId);
+    bool ParseChangeStaffToAction(const nlohmann::json &param, std::string *elementId, std::string *staffId);
     ///@}
 
     /**
@@ -159,19 +164,19 @@ struct ClosestNeume {
     {
         // check if neume has neume components
         if (!a->GetFirst(NC)) {
-            LogError("Neume %s doesn't have neume components.", a->GetID().c_str());
+            LogError("Neume {} doesn't have neume components.", a->GetID());
             return true;
         }
         if (!b->GetFirst(NC)) {
-            LogError("Neume %s doesn't have neume components.", b->GetID().c_str());
+            LogError("Neume {} doesn't have neume components.", b->GetID());
             return true;
         }
         if (!a->GetFirst(NC)->GetFacsimileInterface()) {
-            LogError("Neume component %s doesn't have facsimile.", a->GetFirst(NC)->GetID().c_str());
+            LogError("Neume component {} doesn't have facsimile.", a->GetFirst(NC)->GetID());
             return true;
         }
         if (!b->GetFirst(NC)->GetFacsimileInterface()) {
-            LogError("Neume component %s doesn't have facsimile.", b->GetFirst(NC)->GetID().c_str());
+            LogError("Neume component {} doesn't have facsimile.", b->GetFirst(NC)->GetID());
             return true;
         }
         Zone *zoneA = a->GetFirst(NC)->GetFacsimileInterface()->GetZone();
@@ -263,5 +268,7 @@ struct StaffSort {
 };
 
 } // namespace vrv
+
+#endif /* NO_EDIT_SUPPORT */
 
 #endif

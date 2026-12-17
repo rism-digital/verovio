@@ -10,12 +10,12 @@
 //----------------------------------------------------------------------------
 
 #include "doc.h"
-#include "iomusxml.h"
+#include "iomusxmlinput.h"
 #include "note.h"
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 namespace vrv {
 
@@ -41,7 +41,7 @@ CustomTuning::CustomTuning(const std::string &tuningDef, Doc *doc, bool useMusic
         CreateNoteMapping(useMusicXmlAccidentals);
     }
     catch (Tunings::TuningError &e) {
-        LogError("Custom tuning: Invalid tuning definition: %s", e.what());
+        LogError("Custom tuning: Invalid tuning definition: {}", e.what());
     }
 }
 
@@ -54,20 +54,21 @@ void CustomTuning::CreateGlyphMapping(Doc *doc)
 
     std::ifstream glyphnames(doc->GetResources().GetPath() + "/tuning-glyphnames.json");
     std::string json((std::istreambuf_iterator<char>(glyphnames)), std::istreambuf_iterator<char>());
-    jsonxx::Object glyphs;
-    if (!glyphs.parse(json)) {
+    const nlohmann::json glyphs = nlohmann::json::parse(json, nullptr, false);
+    if (!glyphs.is_object()) {
         LogError("Custom tuning: Invalid or missing file tuning-glyphnames.json");
         return;
     }
-    for (const auto &glyph : glyphs.kv_map()) {
-        std::string codepoint = glyph.second->get<jsonxx::String>();
+    for (nlohmann::json::const_iterator glyph = glyphs.begin(); glyph != glyphs.end(); ++glyph) {
+        if (!glyph->is_string()) continue;
+        const std::string &codepoint = glyph->get_ref<const std::string &>();
         if (!codepoint.starts_with("U+")) {
-            LogError("Custom tuning: SMuFL glyph '%s' has invalid codepoint in glyph table", glyph.first.c_str());
+            LogError("Custom tuning: SMuFL glyph '{}' has invalid codepoint in glyph table", glyph.key());
             continue;
         }
         char32_t code = static_cast<char32_t>(std::stoul(codepoint.c_str() + 2, nullptr, 16));
-        s_glyphNames.insert({ glyph.first, code });
-        s_glyphCodes.insert({ code, glyph.first });
+        s_glyphNames.insert({ glyph.key(), code });
+        s_glyphCodes.insert({ code, glyph.key() });
     }
 }
 
@@ -103,8 +104,8 @@ void CustomTuning::CreateNoteMapping(bool useMusicXmlAccidentals)
                     glyphName = GetGlyphName(glyph);
                 }
                 if (!glyph) {
-                    LogError("Custom tuning: Tuning accidental \"%s\" is neither a %s accidental nor a SMuFL glyph",
-                        accid.c_str(), useMusicXmlAccidentals ? "MusicXML" : "MEI");
+                    LogError("Custom tuning: Tuning accidental \"{}\" is neither a {} accidental nor a SMuFL glyph",
+                        accid, useMusicXmlAccidentals ? "MusicXML" : "MEI");
                 }
                 else if (glyph != SMUFL_E261_accidentalNatural && !glyphName.empty()) {
                     if (accid_start != accids.cbegin()) mei += "+";
@@ -130,7 +131,7 @@ char32_t CustomTuning::GetGlyphCode(const std::string &glyphName, Doc *doc)
         CreateGlyphMapping(doc);
     }
     if (!s_glyphNames.count(glyphName)) {
-        LogDebug("Custom tuning: SMuFL glyph '%s' not found in glyph table", glyphName.c_str());
+        LogDebug("Custom tuning: SMuFL glyph '{}' not found in glyph table", glyphName);
         return 0;
     }
     return s_glyphNames.at(glyphName);
@@ -146,7 +147,7 @@ std::string CustomTuning::GetGlyphName(char32_t glyphCode, Doc *doc)
         CreateGlyphMapping(doc);
     }
     if (!s_glyphCodes.count(glyphCode)) {
-        LogError("Custom tuning: SMuFL glyph U+%04X not found in glyph table", glyphCode);
+        LogError("Custom tuning: SMuFL glyph U+{:04X} not found in glyph table", static_cast<uint32_t>(glyphCode));
         return "";
     }
     return s_glyphCodes.at(glyphCode);
@@ -157,10 +158,12 @@ std::string CustomTuning::GetGlyphName(char32_t glyphCode, Doc *doc)
  */
 char32_t CustomTuning::GetAccidGlyph(const std::string &accid, bool useMusicXmlAccidentals)
 {
+#ifndef NO_MUSICXML_SUPPORT
     if (useMusicXmlAccidentals) {
         data_ACCIDENTAL_WRITTEN accidental = MusicXmlInput::ConvertAccidentalToAccid(accid);
         return Accid::GetAccidGlyph(accidental);
     }
+#endif // NO_MUSICXML_SUPPORT
 
     InstAccidental accidental;
     return Accid::GetAccidGlyph(accidental.StrToAccidentalWritten(accid));
@@ -218,10 +221,10 @@ int CustomTuning::GetMIDIPitch(const Note *note, const int shift, const int octa
         return m_tuning.midiNoteForNoteName(m_noteMap.at(noteName), oct);
     }
     catch (Tunings::TuningError &e) {
-        LogError("Custom tuning: Error mapping note to tuning: %s", e.what());
+        LogError("Custom tuning: Error mapping note to tuning: {}", e.what());
     }
     catch (std::out_of_range &e) {
-        LogError("Custom tuning: Error mapping note to tuning: %s not mapped", noteName.c_str());
+        LogError("Custom tuning: Error mapping note to tuning: {} not mapped", noteName);
     }
     return note->GetMIDIPitch(shift, octaveShift);
 }

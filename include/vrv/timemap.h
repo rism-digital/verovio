@@ -19,7 +19,7 @@
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 namespace vrv {
 
@@ -72,7 +72,7 @@ public:
      */
     void ToJson(std::string &output, bool includeRests, bool includeMeasures, bool useFractions);
 
-    static jsonxx::Array ToArray(const Fraction &fraction);
+    static nlohmann::json ToArray(const Fraction &fraction);
 
 private:
     //

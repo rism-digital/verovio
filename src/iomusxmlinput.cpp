@@ -1,11 +1,11 @@
 /////////////////////////////////////////////////////////////////////////////
-// Name:        iomusxml.cpp
+// Name:        iomusxmlinput.cpp
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
 /////////////////////////////////////////////////////////////////////////////
 
-#include "iomusxml.h"
+#include "iomusxmlinput.h"
 
 //----------------------------------------------------------------------------
 
@@ -114,7 +114,21 @@ enum class MetronomeElements { BEAT_UNIT, BEAT_UNIT_DOT, PER_MINUTE, SEPARATOR }
 // MusicXmlInput
 //----------------------------------------------------------------------------
 
-MusicXmlInput::MusicXmlInput(Doc *doc) : Input(doc) {}
+MusicXmlInput::MusicXmlInput(Doc *doc)
+    : Input(doc)
+#ifndef NO_MUSICXML_SUPPORT
+    , m_slurs([](const std::pair<Slur *, musicxml::OpenSlur> &start,
+                  const std::pair<LayerElement *, curvature_CURVEDIR> &stop) {
+        start.first->SetEndid("#" + stop.first->GetID());
+        start.first->SetCurvedir(CombineCurvedir(start.second.m_curvedir, stop.second));
+    })
+    , m_dashes([](const std::pair<ControlElement *, int> &start, const std::pair<int, double> &stop) {
+        start.first->GetTimeSpanningInterface()->SetTstamp2({ stop.first - start.second, stop.second });
+    })
+    , m_glisses([](Gliss *const &gliss, const std::string &endid) { gliss->SetEndid(endid); })
+#endif // NO_MUSICXML_SUPPORT
+{
+}
 
 MusicXmlInput::~MusicXmlInput()
 {
@@ -137,7 +151,7 @@ bool MusicXmlInput::Import(const std::string &musicxml)
         return ReadMusicXml(root);
     }
     catch (char *str) {
-        LogError("%s", str);
+        LogError("{}", str);
         return false;
     }
 }
@@ -209,7 +223,7 @@ void MusicXmlInput::ProcessClefChangeQueue(Section *section)
         m_clefChangeQueue.pop_front();
         Measure *currentMeasure = this->FindMeasureByCount(clefChange.m_measureCount);
         if (!currentMeasure) {
-            LogWarning("MusicXML import: Clef change at measure %d, staff %d, time %d not inserted",
+            LogWarning("MusicXML import: Clef change at measure {}, staff {}, time {} not inserted",
                 clefChange.m_measureCount + 1, clefChange.m_staff->GetN(), clefChange.m_scoreOnset);
             delete clefChange.m_clef;
             continue;
@@ -402,7 +416,7 @@ void MusicXmlInput::AddMeasure(Section *section, Measure *measure, int i)
         }
         else {
             // The measure was not transferred and not added to the tree. Its entire content will be deleted at the end.
-            LogError("MusicXML import: Mismatching measure number %s", measure->GetN().c_str());
+            LogError("MusicXML import: Mismatching measure number {}", measure->GetN());
         }
         contentMeasure = existingMeasure;
 
@@ -431,6 +445,8 @@ void MusicXmlInput::AddMeasure(Section *section, Measure *measure, int i)
         if (m_sectionStop && !m_sections.empty()) {
             if (m_sectionStop->m_classId == ENDING) {
                 m_sections.back().first.m_endingInfo = m_sectionStop->m_endingInfo;
+                // keep only @after-jump of a repeat closing an ending, to keep its endings after a jump back
+                m_sections.back().first.m_repeatInfo.m_afterJump = m_sectionStop->m_repeatInfo.m_afterJump;
             }
             else {
                 m_sections.back().first.m_repeatInfo = m_sectionStop->m_repeatInfo;
@@ -478,7 +494,7 @@ Layer *MusicXmlInput::SelectLayer(pugi::xml_node node, Measure *measure)
     // Find voice number of node
     short int layerNum = (node.child("voice")) ? node.child("voice").text().as_int() : 1;
     if (layerNum < 1) {
-        LogWarning("MusicXML import: Layer %d cannot be found", layerNum);
+        LogWarning("MusicXML import: Layer {} cannot be found", layerNum);
         layerNum = 1;
     }
 
@@ -494,7 +510,7 @@ Layer *MusicXmlInput::SelectLayer(pugi::xml_node node, Measure *measure)
     // if not, take staff info of node element
     short int staffNum = (node.child("staff")) ? node.child("staff").text().as_int() : 1;
     if ((staffNum < 1) || (staffNum > measure->GetStaffCount())) {
-        LogWarning("MusicXML import: Staff %d cannot be found", staffNum);
+        LogWarning("MusicXML import: Staff {} cannot be found", staffNum);
         staffNum = 1;
     }
     staffNum--;
@@ -628,12 +644,9 @@ void MusicXmlInput::OpenTie(Note *note, Tie *tie, int layerNum)
 
 void MusicXmlInput::CloseTie(Note *note, int layerNum)
 {
-    // Add notes matching an open tie to m_tieStopStack.
-    for (const musicxml::OpenTie &tie : m_tieStack) {
-        if (this->MatchTieNotes(tie.m_note, note)) {
-            m_tieStopStack.push_back(musicxml::CloseTie(note, layerNum));
-        }
-    }
+    const int matchingTies = (int)std::count_if(m_tieStack.begin(), m_tieStack.end(),
+        [this, note](const musicxml::OpenTie &tie) { return this->MatchTieNotes(tie.m_note, note); });
+    m_tieStopStack.insert(m_tieStopStack.end(), std::max(matchingTies, 1), musicxml::CloseTie(note, layerNum));
 }
 
 bool MusicXmlInput::MatchTieNotes(const Note *start, const Note *end) const
@@ -644,39 +657,6 @@ bool MusicXmlInput::MatchTieNotes(const Note *start, const Note *end) const
             && (start->GetTabCourse() == end->GetTabCourse()) && (start->GetTabFret() == end->GetTabFret());
     }
     return start->IsEnharmonicWith(end);
-}
-
-void MusicXmlInput::OpenSlur(Measure *measure, short int number, Slur *slur, curvature_CURVEDIR dir)
-{
-    // try to match open slur with slur stops within that measure
-    for (auto iter = m_slurStopStack.begin(); iter != m_slurStopStack.end(); ++iter) {
-        if ((iter->second.m_number == number) && (iter->second.m_measureCount == m_measureCounts.at(measure))) {
-            slur->SetEndid("#" + iter->first->GetID());
-            slur->SetCurvedir(CombineCurvedir(dir, iter->second.m_curvedir));
-            m_slurStopStack.erase(iter);
-            return;
-        }
-    }
-    // create new slur otherwise
-    musicxml::OpenSlur openSlur(m_measureCounts.at(measure), number, dir);
-    m_slurStack.push_back({ slur, openSlur });
-}
-
-void MusicXmlInput::CloseSlur(Measure *measure, short int number, LayerElement *element, curvature_CURVEDIR dir)
-{
-    // try to match slur stop to open slurs by slur number
-    std::vector<std::pair<Slur *, musicxml::OpenSlur>>::reverse_iterator riter;
-    for (riter = m_slurStack.rbegin(); riter != m_slurStack.rend(); ++riter) {
-        if (riter->second.m_number == number) {
-            riter->first->SetEndid("#" + element->GetID());
-            riter->first->SetCurvedir(CombineCurvedir(riter->second.m_curvedir, dir));
-            m_slurStack.erase(std::next(riter).base());
-            return;
-        }
-    }
-    // add to m_slurStopStack, if not able to be closed
-    musicxml::CloseSlur closeSlur(m_measureCounts.at(measure), number, dir);
-    m_slurStopStack.push_back({ element, closeSlur });
 }
 
 void MusicXmlInput::CloseBeamSpan(Staff *staff, Layer *layer, LayerElement *element)
@@ -1083,8 +1063,8 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
             const pugi::xml_node partFirstMeasure = part.child("measure");
             if (!partFirstMeasure.child("attributes")) {
                 LogWarning("MusicXML import: Could not find the 'attributes' element in the first "
-                           "measure of part '%s'",
-                    partId.c_str());
+                           "measure of part '{}'",
+                    partId);
                 continue;
             }
             // part-name should be revised, as soon MEI can suppress labels
@@ -1203,8 +1183,8 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
             measureCount = iter.first;
         }
         if (!measure) {
-            LogWarning("MusicXML import: Element '%s' could not be added to measure %d",
-                iter.second->GetClassName().c_str(), iter.first + 1);
+            LogWarning("MusicXML import: Element '{}' could not be added to measure {}", iter.second->GetClassName(),
+                iter.first + 1);
             delete iter.second;
             continue;
         }
@@ -1283,38 +1263,24 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
 
     // clean up stacks
     if (!m_beamspanStack.empty()) {
-        LogWarning("MusicXML import: There are %d beamspans left without ending", m_beamspanStack.size());
+        LogWarning("MusicXML import: There are {} beamspans left without ending", m_beamspanStack.size());
         m_beamspanStack.clear();
     }
 
     if (!m_tieStack.empty()) {
-        LogWarning("MusicXML import: There are %d ties left open", m_tieStack.size());
+        LogWarning("MusicXML import: There are {} ties left open", m_tieStack.size());
         m_tieStack.clear();
     }
-    if (!m_slurStack.empty()) { // There are slurs left open
-        for (auto iter : m_slurStack) {
-            LogWarning("MusicXML import: slur %d from measure %d could not be ended", iter.second.m_number,
-                iter.second.m_measureCount + 1);
-        }
-        m_slurStack.clear();
+    for (const auto &[number, slur] : m_slurs.DropStarts()) {
+        LogWarning(
+            "MusicXML import: slur {} from measure {} could not be ended", number, slur.second.m_measureCount + 1);
     }
-    if (!m_slurStopStack.empty()) { // There are slurs ends without opening
-        for (auto iter : m_slurStopStack) {
-            LogWarning("MusicXML import: slur ending for element '%s' could not be "
-                       "matched to a start element",
-                iter.first->GetID().c_str());
-        }
-        m_slurStopStack.clear();
-    }
-    if (!m_glissStack.empty()) {
-        for (Gliss *gliss : m_glissStack) {
-            LogWarning("MusicXML import: gliss for '%s' could not be closed", gliss->GetID().c_str());
-        }
-        m_glissStack.clear();
+    for (const auto &open : m_glisses.DropStarts()) {
+        LogWarning("MusicXML import: gliss for '{}' could not be closed", open.second->GetID());
     }
     if (!m_trillStack.empty()) { // open trills without ending
         for (auto iter : m_trillStack) {
-            LogWarning("MusicXML import: trill extender for '%s' could not be ended", iter.first->GetID().c_str());
+            LogWarning("MusicXML import: trill extender for '{}' could not be ended", iter.first->GetID());
         }
         m_trillStack.clear();
     }
@@ -1347,6 +1313,12 @@ void MusicXmlInput::CreateExpansion(Section *section)
     Expansion *expansion = new Expansion();
     section->InsertChild(expansion, 0);
 
+    // add a section to the expansion, counting each time it is played
+    auto addRef = [expansion](musicxml::SectionInfo &sectionInfo) {
+        expansion->GetPlistInterface()->AddRefAllowDuplicate("#" + sectionInfo.m_target->GetID());
+        sectionInfo.m_played++;
+    };
+
     // iterate on sections to create expansion
     // prepopulate the labels map because there are forward jumps (tocoda)
     bool jumpBack = false;
@@ -1370,15 +1342,13 @@ void MusicXmlInput::CreateExpansion(Section *section)
         // handle section
         if (iter->first.m_classId == SECTION) {
             // add the section
-            std::string ref = "#" + iter->first.m_target->GetID();
-            expansion->GetPlistInterface()->AddRefAllowDuplicate(ref);
+            addRef(iter->first);
 
             // repeat the sections, beginning with the repeat start
             int times = (jumpBack && !iter->first.m_repeatInfo.m_afterJump) ? 1 : iter->first.m_repeatInfo.m_times;
             for (int t = 2; t <= times; ++t) {
                 for (auto it = rptIter; it != std::next(iter); ++it) {
-                    std::string ref = "#" + it->first.m_target->GetID();
-                    expansion->GetPlistInterface()->AddRefAllowDuplicate(ref);
+                    addRef(it->first);
                 }
             }
 
@@ -1404,8 +1374,10 @@ void MusicXmlInput::CreateExpansion(Section *section)
                 if (endIter != begIter) endIter->first.m_visited++;
             }
 
-            // when jumping back, keep only last ending
-            if (jumpBack && endings.size() > 0) {
+            // when jumping back, keep only last ending, unless the repeat is also taken after the jump
+            bool afterJump = std::ranges::any_of(
+                endings, [](const auto &ending) { return ending.second->first.m_repeatInfo.m_afterJump; });
+            if (jumpBack && !afterJump && endings.size() > 0) {
                 endings.erase(endings.begin(), std::prev(endings.end()));
                 endIter = endings.begin()->second;
             }
@@ -1415,20 +1387,20 @@ void MusicXmlInput::CreateExpansion(Section *section)
             for (auto ending = endings.begin(); ending != endings.end(); ++ending) {
                 if (ending != endings.begin()) {
                     for (auto it = rptIter; it != std::next(secIter); ++it) {
-                        std::string ref = "#" + it->first.m_target->GetID();
-                        expansion->GetPlistInterface()->AddRefAllowDuplicate(ref);
+                        addRef(it->first);
                     }
                 }
-                std::string endref = "#" + ending->second->first.m_target->GetID();
-                expansion->GetPlistInterface()->AddRefAllowDuplicate(endref);
+                addRef(ending->second->first);
             }
 
             // set the repetition to the (latest) nested one
             if (rptNestedIter) rptIter = *rptNestedIter;
         }
 
-        // fine
-        if (jumpBack && endIter->first.m_fineInfo.m_fine) {
+        // fine, only on the passes given by its @time-only, if any, counting each time through a repeat
+        const std::list<int> &fineTimes = endIter->first.m_fineInfo.m_times;
+        if (jumpBack && endIter->first.m_fineInfo.m_fine
+            && (fineTimes.empty() || std::ranges::find(fineTimes, endIter->first.m_played) != fineTimes.end())) {
             break;
         }
 
@@ -1442,14 +1414,24 @@ void MusicXmlInput::CreateExpansion(Section *section)
         }
 
         // dalsegno / tocoda
-        if ((endIter->first.m_jumpInfo.m_jump == musicxml::JumpInfo::DALSEGNO
-                || endIter->first.m_jumpInfo.m_jump == musicxml::JumpInfo::TOCODA)
-            && endIter->first.m_jumpInfo.m_times.end()
-                != std::find(endIter->first.m_jumpInfo.m_times.begin(), endIter->first.m_jumpInfo.m_times.end(),
-                    endIter->first.m_visited)) {
+        bool jump = false;
+        const std::list<int> &jumpTimes = endIter->first.m_jumpInfo.m_times;
+        if (endIter->first.m_jumpInfo.m_jump == musicxml::JumpInfo::DALSEGNO) {
+            jump = (std::ranges::find(jumpTimes, endIter->first.m_visited) != jumpTimes.end());
+        }
+        else if (endIter->first.m_jumpInfo.m_jump == musicxml::JumpInfo::TOCODA) {
+            // without @time-only, the second time through, after a jump back (MusicXML's default); with it, on
+            // those times through, counting each time through a repeat as for a Fine
+            if (jumpTimes.empty()) {
+                jump = (endIter->first.m_visited == 2);
+            }
+            else {
+                jump = (std::ranges::find(jumpTimes, endIter->first.m_played) != jumpTimes.end());
+            }
+        }
+        if (jump) {
             if (!labels.contains(endIter->first.m_jumpInfo.m_label)) {
-                LogWarning(
-                    "MusicXML import: Segno/Coda label '%s' not found", endIter->first.m_jumpInfo.m_label.c_str());
+                LogWarning("MusicXML import: Segno/Coda label '{}' not found", endIter->first.m_jumpInfo.m_label);
             }
             else {
                 iter = labels.at(endIter->first.m_jumpInfo.m_label);
@@ -1550,7 +1532,7 @@ void MusicXmlInput::ReadMusicXmlTitle(pugi::xml_node root)
     // isodate and version
     time_t t = time(0); // get time now
     struct tm *now = localtime(&t);
-    std::string dateStr = StringFormat("%d-%02d-%02dT%02d:%02d:%02d", now->tm_year + 1900, now->tm_mon + 1,
+    std::string dateStr = StringFormat("{}-{:02}-{:02}T{:02}:{:02}:{:02}", now->tm_year + 1900, now->tm_mon + 1,
         now->tm_mday, now->tm_hour, now->tm_min, now->tm_sec);
     app.append_attribute("isodate").set_value(dateStr.c_str());
     app.append_attribute("version").set_value(GetVersion().c_str());
@@ -1620,7 +1602,7 @@ short int MusicXmlInput::ReadMusicXmlPartAttributesAsStaffDef(
             }
 
             // clef sign - first look if we have a clef-sign with the corresponding staff @number
-            std::string xpath = StringFormat("clef[@number='%d']", i + 1);
+            std::string xpath = StringFormat("clef[@number='{}']", i + 1);
             pugi::xpath_node clef = child.select_node(xpath.c_str());
             // if not, look at a common one
             if (!clef) {
@@ -1635,7 +1617,7 @@ short int MusicXmlInput::ReadMusicXmlPartAttributesAsStaffDef(
             }
 
             // key sig
-            xpath = StringFormat("key[@number='%d']", i + 1);
+            xpath = StringFormat("key[@number='{}']", i + 1);
             pugi::xpath_node key = child.select_node(xpath.c_str());
             if (!key) {
                 key = child.select_node("key[not(@number)]");
@@ -1650,7 +1632,7 @@ short int MusicXmlInput::ReadMusicXmlPartAttributesAsStaffDef(
 
             // staff details
             pugi::xpath_node staffDetails;
-            xpath = StringFormat("staff-details[@number='%d']", i + 1);
+            xpath = StringFormat("staff-details[@number='{}']", i + 1);
             staffDetails = child.select_node(xpath.c_str());
             if (!staffDetails) {
                 staffDetails = child.select_node("staff-details[not(@number)]");
@@ -1733,7 +1715,7 @@ short int MusicXmlInput::ReadMusicXmlPartAttributesAsStaffDef(
 
             // time
             pugi::xpath_node time;
-            xpath = StringFormat("time[@number='%d']", i + 1);
+            xpath = StringFormat("time[@number='{}']", i + 1);
             time = child.select_node(xpath.c_str());
             if (!time) {
                 time = child.select_node("time[not(@number)]");
@@ -1746,7 +1728,7 @@ short int MusicXmlInput::ReadMusicXmlPartAttributesAsStaffDef(
 
             // transpose
             pugi::xpath_node transpose;
-            xpath = StringFormat("transpose[@number='%d']", i + 1);
+            xpath = StringFormat("transpose[@number='{}']", i + 1);
             transpose = child.select_node(xpath.c_str());
             if (!transpose) {
                 transpose = child.select_node("transpose");
@@ -1942,21 +1924,17 @@ bool MusicXmlInput::ReadMusicXmlPart(pugi::xml_node node, Section *section, shor
     }
 
     // clean up part specific stacks
-    if (!m_openDashesStack.empty()) { // open dashes without ending
-        for (auto iter : m_openDashesStack) {
-            LogWarning(
-                "MusicXML import: dashes/extender lines for '%s' could not be closed", iter.first->GetID().c_str());
-        }
-        m_openDashesStack.clear();
+    for (const auto &open : m_dashes.DropStarts()) {
+        LogWarning("MusicXML import: dashes/extender lines for '{}' could not be closed", open.second.first->GetID());
     }
     if (!m_bracketStack.empty()) { // open brackets without ending
         for (auto iter : m_bracketStack) {
-            LogWarning("MusicXML import: bracketSpan for '%s' could not be closed", iter.first->GetID().c_str());
+            LogWarning("MusicXML import: bracketSpan for '{}' could not be closed", iter.first->GetID());
         }
         m_bracketStack.clear();
     }
     if (!m_hairpinStack.empty()) {
-        LogWarning("MusicXML import: There are %d hairpins left open", m_hairpinStack.size());
+        LogWarning("MusicXML import: There are {} hairpins left open", m_hairpinStack.size());
         m_hairpinStack.clear();
     }
 
@@ -1994,7 +1972,7 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
     }
 
     // Normally the stack should be empty
-    // LogDebug("Measure %s", node.attribute("number").as_string());
+    // LogDebug("Measure {}", node.attribute("number").as_string());
     // assert(m_elementStack.empty());
     m_elementStackMap.erase(m_elementStackMap.begin(), m_elementStackMap.end());
 
@@ -2079,7 +2057,7 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
             this->ReadMusicXmlForward(child, measure, measureNum);
         }
         else if (IsElement(child, "harmony")) {
-            this->ReadMusicXmlHarmony(child, measure);
+            this->ReadMusicXmlHarmony(child, measure, staffOffset);
         }
         else if (IsElement(child, "note")) {
             if (isMultiRest) {
@@ -2111,6 +2089,12 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
     // clear stop stacks after each measure
     m_hairpinStopStack.clear();
     m_tieStopStack.clear();
+    m_glisses.DropStops();
+    m_dashes.DropStops();
+    for (const auto &waiting : m_slurs.DropStops()) {
+        LogWarning("MusicXML import: slur ending for element '{}' could not be matched to a start element",
+            waiting.second.first->GetID());
+    }
 
     for (Object *staff : measure->GetChildren()) {
         if (!staff->Is(STAFF)) {
@@ -2302,7 +2286,7 @@ void MusicXmlInput::ReadMusicXmlBarLine(pugi::xml_node node, Measure *measure)
             measure->SetLeft(BARRENDITION_rptstart);
         }
         else if (HasAttributeWithValue(node, "location", "middle")) {
-            LogWarning("MusicXML import: Unsupported barline location 'middle' in %s", measure->GetN().c_str());
+            LogWarning("MusicXML import: Unsupported barline location 'middle' in {}", measure->GetN());
         }
         else {
             measure->SetRight(BARRENDITION_rptend);
@@ -2325,7 +2309,7 @@ void MusicXmlInput::ReadMusicXmlBarLine(pugi::xml_node node, Measure *measure)
         std::string endingText = ending.text().as_string();
         if (endingType == "start") {
             // check for corresponding stop points
-            std::string xpath = StringFormat("following::ending[@number='%s'][@type != 'start']", endingNumber.c_str());
+            std::string xpath = StringFormat("following::ending[@number='{}'][@type != 'start']", endingNumber);
             pugi::xpath_node endingEnd = node.select_node(xpath.c_str());
             if (endingEnd) {
                 if (!m_sectionStart) m_sectionStart = musicxml::SectionInfo();
@@ -2379,8 +2363,9 @@ void MusicXmlInput::ReadMusicXmlDirection(
     assert(node);
     assert(measure);
 
-    const std::string placeStr = node.attribute("placement").as_string();
     const std::string directionId = node.attribute("id").as_string();
+    // Shown only on top of the system: draw it on the top visible staff, which may not be its own
+    const bool onlyTop = (std::strcmp(node.attribute("system").as_string(), "only-top") == 0);
 
     const pugi::xml_node typeNode = node.child("direction-type");
     const pugi::xpath_node voice = node.select_node("voice");
@@ -2400,6 +2385,16 @@ void MusicXmlInput::ReadMusicXmlDirection(
         m_currentLayer = currentLayer;
         m_isLayerInitialized = isLayerInitialized;
     }
+
+    int staffN = 1 + staffOffset;
+    if (staffNode) {
+        staffN = staffNode.text().as_int() + staffOffset;
+    }
+    else if (m_prevLayer) {
+        staffN = vrv_cast<Staff *>(m_prevLayer->GetParent())->GetN();
+    }
+    const auto place
+        = [this, &node, staffN](const pugi::xml_node positioned) { return this->InferPlace(node, positioned, staffN); };
 
     // Bracket
     pugi::xml_node bracket = typeNode.child("bracket");
@@ -2444,27 +2439,11 @@ void MusicXmlInput::ReadMusicXmlDirection(
         short int staffNum = 1;
         if (staffNode) staffNum = staffNode.text().as_int() + staffOffset;
         if (HasAttributeWithValue(dashes.node(), "type", "stop")) {
-            std::vector<std::pair<ControlElement *, musicxml::OpenDashes>>::iterator iter = m_openDashesStack.begin();
-            while (iter != m_openDashesStack.end()) {
-                if (iter->second.m_dirN == dashesNumber && iter->second.m_staffNum == staffNum) {
-                    const int measureDifference = m_measureCounts.at(measure) - iter->second.m_measureCount;
-                    if (measureDifference >= 0) {
-                        if (iter->first->Is(DYNAM))
-                            dynamic_cast<Dynam *>(iter->first)
-                                ->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
-                        if (iter->first->Is(DIR))
-                            dynamic_cast<Dir *>(iter->first)
-                                ->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
-                    }
-                    iter = m_openDashesStack.erase(iter);
-                }
-                else {
-                    ++iter;
-                }
-            }
+            m_dashes.CloseAll({ dashesNumber, staffNum }, { m_measureCounts.at(measure), timeStamp });
         }
         else if (std::strncmp(dashes.node().name(), "dashes", 6) == 0) {
             ControlElement *controlElement = NULL;
+            const data_STAFFREL dashesPlace = place(dashes.node());
             // find last ControlElement of type dynam or dir and activate extender
             // this is bad MusicXML and shouldn't happen
             const int measureCount = m_measureCounts.at(measure);
@@ -2474,7 +2453,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                     Dynam *dynam = dynamic_cast<Dynam *>(riter->second);
                     std::vector<int> staffAttr = dynam->GetStaff();
                     if (std::find(staffAttr.begin(), staffAttr.end(), staffNum + staffOffset) != staffAttr.end()
-                        && dynam->GetPlace() == dynam->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str())
+                        && (dashesPlace == STAFFREL_NONE || dynam->GetPlace() == dashesPlace)
                         && riter->first == measureCount) {
                         dynam->SetExtender(BOOLEAN_true);
                         controlElement = dynam;
@@ -2485,7 +2464,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                     Dir *dir = dynamic_cast<Dir *>(riter->second);
                     std::vector<int> staffAttr = dir->GetStaff();
                     if (std::find(staffAttr.begin(), staffAttr.end(), staffNum + staffOffset) != staffAttr.end()
-                        && dir->GetPlace() == dir->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str())
+                        && (dashesPlace == STAFFREL_NONE || dir->GetPlace() == dashesPlace)
                         && riter->first == measureCount) {
                         dir->SetExtender(BOOLEAN_true);
                         controlElement = dir;
@@ -2494,12 +2473,10 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 }
             }
             if (controlElement) {
-                musicxml::OpenDashes openDashes(dashesNumber, staffNum, m_measureCounts.at(measure));
-                m_openDashesStack.push_back({ controlElement, openDashes });
+                m_dashes.Open({ dashesNumber, staffNum }, { controlElement, m_measureCounts.at(measure) });
             }
             else {
-                LogInfo("MusicXmlImport: dashes could not be matched to <dir> or <dynam> in measure %s.",
-                    measureNum.c_str());
+                LogInfo("MusicXmlImport: dashes could not be matched to <dir> or <dynam> in measure {}.", measureNum);
             }
         }
     }
@@ -2526,7 +2503,10 @@ void MusicXmlInput::ReadMusicXmlDirection(
             if (words.size() == 1) {
                 dir->SetLang(words.first().node().attribute("xml:lang").as_string());
             }
-            dir->SetPlace(dir->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+            dir->SetPlace(place(
+                node.select_node(
+                        "direction-type/*[self::words or self::symbol or self::coda or self::segno][@default-y]")
+                    .node()));
             dir->SetTstamp(timeStamp);
             dir->SetType(soundNode.first_attribute().name());
             if (staffNode) {
@@ -2541,6 +2521,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 dir->SetStaff(dir->AttStaffIdent::StrToXsdPositiveIntegerList(std::to_string(1 + staffOffset)));
             }
 
+            if (onlyTop) dir->SetPart("%all");
             this->TextRendition(words, dir);
             if (defaultY) {
                 defaultY = (defaultY < 0) ? std::abs(defaultY) : defaultY + 2000;
@@ -2563,8 +2544,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 else {
                     dir->SetLform(LINEFORM_dashed);
                 }
-                musicxml::OpenDashes openDashes(extNumber, staffNum, m_measureCounts.at(measure));
-                m_openDashesStack.push_back({ dir, openDashes });
+                m_dashes.Open({ extNumber, staffNum }, { dir, m_measureCounts.at(measure) });
             }
         }
     }
@@ -2573,7 +2553,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
     pugi::xpath_node xmlJump = typeNode.select_node("coda|segno");
     if (xmlJump && !containsWords) {
         RepeatMark *mark = new RepeatMark();
-        mark->SetPlace(mark->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+        mark->SetPlace(place(xmlJump.node()));
         mark->SetTstamp(timeStamp);
         mark->SetFunc(ConvertJumpType(xmlJump.node().name()));
         mark->SetStaff(mark->AttStaffIdent::StrToXsdPositiveIntegerList("1"));
@@ -2593,7 +2573,10 @@ void MusicXmlInput::ReadMusicXmlDirection(
         dynamics.sort();
 
         Dynam *dynam = new Dynam();
-        dynam->SetPlace(dynam->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+        dynam->SetPlace(place(
+            node.select_node(containsWords ? "direction-type/*[self::dynamics or self::words][@default-y]"
+                                           : "direction-type/dynamics[@default-y]")
+                .node()));
         dynam->SetTstamp(timeStamp);
         if (staffNode) {
             dynam->SetStaff(dynam->AttStaffIdent::StrToXsdPositiveIntegerList(
@@ -2640,8 +2623,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 else {
                     dynam->SetLform(LINEFORM_dashed);
                 }
-                musicxml::OpenDashes openDashes(extNumber, staffNum, m_measureCounts.at(measure));
-                m_openDashesStack.push_back({ dynam, openDashes });
+                m_dashes.Open({ extNumber, staffNum }, { dynam, m_measureCounts.at(measure) });
             }
         }
     }
@@ -2705,7 +2687,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 hairpin->SetNiente(ConvertWordToBool(wedge->node().attribute("niente").as_string()));
             }
             hairpin->SetColor(wedge->node().attribute("color").as_string());
-            hairpin->SetPlace(hairpin->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+            hairpin->SetPlace(place(wedge->node()));
             hairpin->SetTstamp(timeStamp);
             if (wedge->node().attribute("id")) hairpin->SetID(wedge->node().attribute("id").as_string());
             if (staffNode) {
@@ -2762,7 +2744,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                         octave->SetEndid(m_ID);
                     }
                     else {
-                        LogWarning("MusicXML import: octave for '%s' could not be closed", octave->GetID().c_str());
+                        LogWarning("MusicXML import: octave for '{}' could not be closed", octave->GetID());
                     }
                 }
             }
@@ -2770,7 +2752,6 @@ void MusicXmlInput::ReadMusicXmlDirection(
         else {
             Octave *octave = new Octave();
             octave->SetColor(xmlShift.attribute("color").as_string());
-            octave->SetDisPlace(octave->AttOctaveDisplacement::StrToStaffrelBasic(placeStr.c_str()));
             octave->SetN(xmlShift.attribute("number").as_string());
             const short int octDisNum = xmlShift.attribute("size") ? xmlShift.attribute("size").as_int() : 8;
             octave->SetDis(octave->AttOctaveDisplacement::StrToOctaveDis(std::to_string(octDisNum)));
@@ -2799,7 +2780,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             Pedal *pedal = new Pedal();
             pedal->SetColor(xmlPedal.attribute("color").as_string());
             // pedal->SetN(xmlPedal.attribute("number").as_string());
-            if (!placeStr.empty()) pedal->SetPlace(pedal->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+            pedal->SetPlace(place(xmlPedal));
             pedal->SetDir(pedalDir);
             if (pedalLine) pedal->SetForm(PEDALSTYLE_line);
             if (xmlPedal.attribute("abbreviated")) {
@@ -2868,7 +2849,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
     pugi::xml_node rehearsal = typeNode.child("rehearsal");
     if (rehearsal) {
         Reh *reh = new Reh();
-        reh->SetPlace(reh->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+        reh->SetPlace(place(rehearsal));
         const std::string halign = rehearsal.attribute("halign").as_string();
         const std::string lang = rehearsal.attribute("xml:lang") ? rehearsal.attribute("xml:lang").as_string() : "it";
         const std::string textStr = GetContent(rehearsal);
@@ -2877,6 +2858,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
         staffNum = (staffNum < 1) ? 1 : staffNum;
         reh->SetStaff(reh->AttStaffIdent::StrToXsdPositiveIntegerList(std::to_string(staffNum)));
         reh->SetLang(lang);
+        if (onlyTop) reh->SetPart("%all");
         Rend *rend = new Rend();
         rend->SetFontweight(rend->AttTypography::StrToFontweight(rehearsal.attribute("font-weight").as_string()));
         rend->SetHalign(rend->AttHorizontalAlign::StrToHorizontalalignment(halign));
@@ -2898,7 +2880,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 : "it";
             tempo->SetLang(lang);
         }
-        tempo->SetPlace(tempo->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+        tempo->SetPlace(place(node.select_node("direction-type/*[self::words or self::metronome][@default-y]").node()));
         if (words.size() != 0) TextRendition(words, tempo);
         pugi::xpath_node metronome = node.select_node("direction-type/metronome[not(@print-object='no')]");
         if (metronome) PrintMetronome(metronome.node(), tempo);
@@ -2910,6 +2892,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             tempo->SetStaff(tempo->AttStaffIdent::StrToXsdPositiveIntegerList(
                 std::to_string(staffNode.text().as_int() + staffOffset)));
         }
+        if (onlyTop) tempo->SetPart("%all");
         m_controlElements.push_back({ m_measureCounts.at(measure), tempo });
         m_tempoStack.push_back(tempo);
     }
@@ -2917,7 +2900,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
     // other cases
     if (!containsDynamics && !containsTempo && !containsWords && !xmlJump && !bracket && !lead && !xmlShift && !xmlPedal
         && wedges.empty() && !dashes && !rehearsal) {
-        LogWarning("MusicXML import: Unsupported direction-type '%s'", typeNode.first_child().name());
+        LogWarning("MusicXML import: Unsupported direction-type '{}'", typeNode.first_child().name());
     }
 
     // Sound
@@ -2982,7 +2965,7 @@ void MusicXmlInput::ReadMusicXmlForward(pugi::xml_node node, Measure *measure, c
     m_durTotal += node.child("duration").text().as_int();
 }
 
-void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure)
+void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure, const short int staffOffset)
 {
     assert(node);
     assert(measure);
@@ -3022,7 +3005,7 @@ void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure)
     Harm *harm = new Harm();
     Text *text = new Text();
     text->SetText(UTF8to32(harmText));
-    harm->SetPlace(harm->AttPlacementRelStaff::StrToStaffrel(node.attribute("placement").as_string()));
+    harm->SetPlace(this->InferPlace(node, node, std::max(1, node.child("staff").text().as_int()) + staffOffset));
     harm->SetType(node.attribute("type").as_string());
     harm->AddChild(text);
     pugi::xml_node offset = node.child("offset");
@@ -3379,7 +3362,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                         }
                     }
                     catch (std::out_of_range &e) {
-                        LogWarning("MusicXML import: Unexpected pitch %d", note->GetPname());
+                        LogWarning("MusicXML import: Unexpected pitch {}", note->GetPname());
                     }
                 }
                 else {
@@ -3575,9 +3558,7 @@ void MusicXmlInput::ReadMusicXmlNote(
             if (!lyric.child("text")) continue;
             Verse *verse = new Verse();
             verse->SetColor(lyric.attribute("color").as_string());
-            if (lyric.attribute("placement")) {
-                verse->SetPlace(verse->AttPlacementRelStaff::StrToStaffrel(lyric.attribute("placement").as_string()));
-            }
+            verse->SetPlace(this->InferPlace(lyric, lyric, staff->GetN()));
             verse->SetLabel(lyric.attribute("name").as_string());
             verse->SetN(lyricNumber);
             std::string syllabic = "single";
@@ -3700,7 +3681,7 @@ void MusicXmlInput::ReadMusicXmlNote(
             slurNumber = (slurNumber < 1) ? 1 : slurNumber;
             const curvature_CURVEDIR dir = InferCurvedir(slur);
             if (HasAttributeWithValue(slur, "type", "stop")) {
-                this->CloseSlur(measure, slurNumber, note, dir);
+                m_slurs.Close(slurNumber, { note, dir });
             }
             else if (HasAttributeWithValue(slur, "type", "start")) {
                 Slur *meiSlur = new Slur();
@@ -3712,7 +3693,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                 meiSlur->SetStartid("#" + note->GetID());
                 // add it to the stack
                 m_controlElements.push_back({ m_measureCounts.at(measure), meiSlur });
-                this->OpenSlur(measure, slurNumber, meiSlur, dir);
+                m_slurs.Open(slurNumber, { meiSlur, musicxml::OpenSlur(m_measureCounts.at(measure), dir) });
             }
         }
 
@@ -3929,6 +3910,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         // prevent from using chords or tabGrps
         if (element->Is(CHORD) || element->Is(TABGRP)) noteID = "#" + element->GetChild(0)->GetID();
         pugi::xml_node xmlGlissando = it->node();
+        const std::pair<int, std::string> key(xmlGlissando.attribute("number").as_int(), xmlGlissando.name());
         if (HasAttributeWithValue(xmlGlissando, "type", "start")) {
             Gliss *gliss = new Gliss();
             m_controlElements.push_back({ m_measureCounts.at(measure), gliss });
@@ -3939,20 +3921,10 @@ void MusicXmlInput::ReadMusicXmlNote(
             gliss->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
             gliss->SetType(xmlGlissando.name());
             if (xmlGlissando.attribute("id")) gliss->SetID(xmlGlissando.attribute("id").as_string());
-            m_glissStack.push_back(gliss);
+            m_glisses.Open(key, gliss);
         }
-        else if (!m_glissStack.empty()) {
-            short int extNumber = xmlGlissando.attribute("number").as_int();
-            std::vector<Gliss *>::iterator iter = m_glissStack.begin();
-            while (iter != m_glissStack.end()) {
-                if ((atoi(((*iter)->GetN()).c_str()) == extNumber) && ((*iter)->GetType() == xmlGlissando.name())) {
-                    (*iter)->SetEndid(noteID);
-                    iter = m_glissStack.erase(iter);
-                }
-                else {
-                    ++iter;
-                }
-            }
+        else {
+            m_glisses.CloseAll(key, noteID);
         }
     }
 
@@ -4338,7 +4310,7 @@ void MusicXmlInput::ReadMusicXmlSound(pugi::xml_node node, Measure *measure, Sec
         else if (value == "pythagorean")
             temperament = TEMPERAMENT_pythagorean;
         else
-            LogWarning("MusicXML import: Invalid MEI temperament '%s'", value.c_str());
+            LogWarning("MusicXML import: Invalid MEI temperament '{}'", value);
         ScoreDef *scoreDef = GetOrCreateLastScoreDef(section);
         assert(scoreDef);
         scoreDef->SetTuneTemper(temperament);
@@ -4401,14 +4373,14 @@ void MusicXmlInput::ReadMusicXmlSound(pugi::xml_node node, Measure *measure, Sec
         if (!m_sectionStop) m_sectionStop = musicxml::SectionInfo();
         std::string label = node.attribute("tocoda").as_string();
         if (label.empty()) label = "coda";
-        m_jumpInfo = musicxml::JumpInfo(
-            musicxml::JumpInfo::TOCODA, label, parseInts(node.attribute("time-only").as_string("2")));
+        m_jumpInfo
+            = musicxml::JumpInfo(musicxml::JumpInfo::TOCODA, label, parseInts(node.attribute("time-only").as_string()));
     }
 
     // fine
     if (node.attribute("fine")) {
         if (!m_sectionStop) m_sectionStop = musicxml::SectionInfo();
-        m_fineInfo = musicxml::FineInfo(true);
+        m_fineInfo = musicxml::FineInfo(true, parseInts(node.attribute("time-only").as_string()));
     }
 
     // A tempo within a direction is already handled by ReadMusicXmlDirection
@@ -4476,7 +4448,7 @@ bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Laye
                 std::string measureName = (currentMeasure.node().attribute("id"))
                     ? currentMeasure.node().attribute("id").as_string()
                     : currentMeasure.node().attribute("number").as_string();
-                LogDebug("MusicXML import: Beam without end in measure %s treated as <beamSpan>", measureName.c_str());
+                LogDebug("MusicXML import: Beam without end in measure {} treated as <beamSpan>", measureName);
                 return false;
             }
             // form vector of the beam nodes and find whether there are tuplets that start or end within the beam
@@ -4663,10 +4635,10 @@ KeySig *MusicXmlInput::ConvertKey(const pugi::xml_node &key)
         short int fifths = key.child("fifths").text().as_int();
         std::string keySigStr;
         if (fifths < 0) {
-            keySigStr = StringFormat("%df", abs(fifths));
+            keySigStr = StringFormat("{}f", abs(fifths));
         }
         else if (fifths > 0) {
-            keySigStr = StringFormat("%ds", fifths);
+            keySigStr = StringFormat("{}s", fifths);
         }
         else {
             keySigStr = "0";
@@ -4815,7 +4787,7 @@ data_ACCIDENTAL_WRITTEN MusicXmlInput::ConvertAccidentalToAccid(const std::strin
         return result->second;
     }
 
-    LogWarning("MusicXML import: Unsupported accidental value '%s'", value.c_str());
+    LogWarning("MusicXML import: Unsupported accidental value '{}'", value);
     return ACCIDENTAL_WRITTEN_NONE;
 }
 
@@ -4899,7 +4871,7 @@ data_BARRENDITION MusicXmlInput::ConvertStyleToRend(const std::string &value, co
     if (value == "regular") return BARRENDITION_single;
     if (value == "short") return BARRENDITION_single;
     if (value == "tick") return BARRENDITION_single;
-    LogWarning("MusicXML import: Unsupported bar-style '%s'", value.c_str());
+    LogWarning("MusicXML import: Unsupported bar-style '{}'", value);
     return BARRENDITION_NONE;
 }
 
@@ -4935,7 +4907,7 @@ data_DURATION MusicXmlInput::ConvertTypeToDur(const std::string &value)
         return result->second;
     }
 
-    LogWarning("MusicXML import: Unsupported note-type-value '%s'", value.c_str());
+    LogWarning("MusicXML import: Unsupported note-type-value '{}'", value);
     return DURATION_NONE;
 }
 
@@ -4996,7 +4968,7 @@ std::u32string MusicXmlInput::ConvertTypeToVerovioText(const std::string &value)
         return result->second;
     }
 
-    LogWarning("MusicXML import: Unsupported type '%s'", value.c_str());
+    LogWarning("MusicXML import: Unsupported type '{}'", value);
     return std::u32string();
 }
 
@@ -5075,7 +5047,7 @@ data_PITCHNAME MusicXmlInput::ConvertStepToPitchName(const std::string &value)
         return result->second;
     }
 
-    LogWarning("MusicXML import: Unsupported step value '%s'", value.c_str());
+    LogWarning("MusicXML import: Unsupported step value '{}'", value);
     return PITCHNAME_NONE;
 }
 
@@ -5090,6 +5062,23 @@ curvature_CURVEDIR MusicXmlInput::InferCurvedir(const pugi::xml_node slurOrTie)
     if (placement == "below") return curvature_CURVEDIR_below;
 
     return curvature_CURVEDIR_NONE;
+}
+
+data_STAFFREL MusicXmlInput::InferPlace(const pugi::xml_node placed, const pugi::xml_node positioned, int staffN) const
+{
+    const std::string placement = placed.attribute("placement").as_string();
+    if (placement == "above") return STAFFREL_above;
+    if (placement == "below") return STAFFREL_below;
+
+    const pugi::xml_attribute defaultY = positioned.attribute("default-y");
+    if (!defaultY) return STAFFREL_NONE;
+    const double y = defaultY.as_double() + positioned.attribute("relative-y").as_double();
+    AttNIntegerComparison isStaffDef(STAFFDEF, staffN);
+    const StaffDef *staffDef = vrv_cast<StaffDef *>(m_doc->GetFirstScoreDef()->FindDescendantByComparison(&isStaffDef));
+    const int lines = (staffDef && staffDef->HasLines()) ? staffDef->GetLines() : 5;
+    if (y > 0) return STAFFREL_above;
+    if (y < -10 * (lines - 1)) return STAFFREL_below;
+    return STAFFREL_NONE;
 }
 
 fermataVis_SHAPE MusicXmlInput::ConvertFermataShape(const std::string &value)
@@ -5124,7 +5113,7 @@ pedalLog_DIR MusicXmlInput::ConvertPedalTypeToDir(const std::string &value)
         return result->second;
     }
 
-    LogWarning("MusicXML import: Unsupported type '%s' for pedal", value.c_str());
+    LogWarning("MusicXML import: Unsupported type '{}' for pedal", value);
     return pedalLog_DIR_NONE;
 }
 
@@ -5166,7 +5155,7 @@ sylLog_CON MusicXmlInput::ConvertElisionToCon(const pugi::xml_node elision)
             return glyphResult->second;
         }
 
-        LogWarning("MusicXML import: Unsupported elision glyph '%s'", glyph.c_str());
+        LogWarning("MusicXML import: Unsupported elision glyph '{}'", glyph);
         return sylLog_CON_b;
     }
 
@@ -5175,7 +5164,7 @@ sylLog_CON MusicXmlInput::ConvertElisionToCon(const pugi::xml_node elision)
         return result->second;
     }
 
-    LogWarning("MusicXML import: Unsupported elision symbol '%s'", value.c_str());
+    LogWarning("MusicXML import: Unsupported elision symbol '{}'", value);
     return sylLog_CON_b;
 }
 

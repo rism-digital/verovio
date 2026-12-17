@@ -142,9 +142,9 @@ FunctorCode InitOnsetOffsetFunctor::VisitLayerElement(LayerElement *layerElement
         }
         double realTimeIncrementSeconds = incrementScoreTime.ToDouble() * 60.0 / m_currentTempo;
 
-        // LogDebug("Note Alignment Duration %f - Dur %d - Diatonic Pitch %d - Track %d", GetAlignmentDuration(),
+        // LogDebug("Note Alignment Duration {} - Dur {} - Diatonic Pitch {} - Track {}", GetAlignmentDuration(),
         // note->GetNoteOrChordDur(element), note->GetDiatonicPitch(), *midiTrack);
-        // LogDebug("Oct %d - Pname %d - Accid %d", note->GetOct(), note->GetPname(), note->GetAccid());
+        // LogDebug("Oct {} - Pname {} - Accid {}", note->GetOct(), note->GetPname(), note->GetAccid());
 
         // When we have a @sameas, do store the onset / offset values of the pointed note in the pointing note
         Note *storeNote = (layerElement == element) ? note : dynamic_cast<Note *>(layerElement);
@@ -908,17 +908,29 @@ FunctorCode GenerateMIDIFunctor::VisitPedal(const Pedal *pedal)
     }
     if (!applies) return FUNCTOR_CONTINUE;
 
-    double pedalTime = pedal->GetStart()->GetAlignment()->GetTime().ToDouble() * SCORE_TIME_UNIT;
-    double startTime = m_totalTime + pedalTime;
-    int tpq = m_midiBuilder.GetTPQ();
+    const std::string func = pedal->GetFunc();
+    int controller = 64;
+    if (func == "sostenuto") {
+        controller = 66;
+    }
+    else if (func == "soft") {
+        controller = 67;
+    }
+    else if (!func.empty() && (func != "sustain")) {
+        // An explicitly unsupported pedal must not change the damper pedal.
+        return FUNCTOR_CONTINUE;
+    }
 
-    // todo: check pedal @func to switch between sustain/soften/damper pedals?
+    const double pedalTime = pedal->GetStart()->GetAlignment()->GetTime().ToDouble() * SCORE_TIME_UNIT;
+    const double startTick = (m_totalTime + pedalTime) * m_midiBuilder.GetTPQ();
+    const int tick = static_cast<int>(startTick);
     switch (pedal->GetDir()) {
-        case pedalLog_DIR_down: this->AddSustainPedal((startTime * tpq), true); break;
-        case pedalLog_DIR_up: this->AddSustainPedal((startTime * tpq), false); break;
+        case pedalLog_DIR_down: this->AddControlChange(tick, controller, 127); break;
+        case pedalLog_DIR_half: this->AddControlChange(tick, controller, 64); break;
+        case pedalLog_DIR_up: this->AddControlChange(tick, controller, 0); break;
         case pedalLog_DIR_bounce:
-            this->AddSustainPedal((startTime * tpq), false);
-            this->AddSustainPedal((startTime * tpq) + 0.1, true);
+            this->AddControlChange(tick, controller, 0);
+            this->AddControlChange(static_cast<int>(startTick + 0.1), controller, 127);
             break;
         default: return FUNCTOR_CONTINUE;
     }
@@ -1148,9 +1160,9 @@ void GenerateMIDIFunctor::AddNoteOff(int tick, int pitch)
     m_midiBuilder.AddNoteOff(m_midiTrack, tick, m_midiChannel, pitch);
 }
 
-void GenerateMIDIFunctor::AddSustainPedal(int tick, bool on)
+void GenerateMIDIFunctor::AddControlChange(int tick, int controller, int value)
 {
-    m_midiBuilder.AddSustainPedal(m_midiTrack, tick, m_midiChannel, on);
+    m_midiBuilder.AddControlChange(m_midiTrack, tick, m_midiChannel, controller, value);
 }
 
 int GenerateMIDIFunctor::GetMIDIPitch(const Note *note)

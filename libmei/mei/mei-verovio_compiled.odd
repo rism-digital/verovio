@@ -585,19 +585,22 @@
     <content xmlns:xi="http://www.w3.org/2001/XInclude">
       <valList type="closed">
         <valItem ident="G">
-          <desc xml:lang="en">G clef (Unicode 1D11E).</desc>
+          <desc xml:lang="en">G clef (<abbr>e.g.</abbr>, Unicode 1D11E).</desc>
         </valItem>
         <valItem ident="GG">
-          <desc xml:lang="en">Double G clef. Sounds one octave lower than G clef. (See remarks on usage below.)</desc>
-        </valItem>
-        <valItem ident="F">
-          <desc xml:lang="en">F clef (Unicode 1D122).</desc>
+          <desc xml:lang="en">Double G clef. Sounds one octave lower than G clef. (<abbr>e.g.</abbr>, SMuFL E055) See remarks on usage below.</desc>
         </valItem>
         <valItem ident="C">
-          <desc xml:lang="en">C clef (Unicode 1D121).</desc>
+          <desc xml:lang="en">C clef (<abbr>e.g.</abbr>, Unicode 1D121).</desc>
+        </valItem>
+        <valItem ident="F">
+          <desc xml:lang="en">F clef (<abbr>e.g.</abbr>, Unicode 1D122).</desc>
+        </valItem>
+        <valItem ident="gamma">
+          <desc xml:lang="en">Gamma clef depicting the locus of gamma-ut</desc>
         </valItem>
         <valItem ident="perc">
-          <desc xml:lang="en">Drum clef (Unicode 1D125 or Unicode 1D126).</desc>
+          <desc xml:lang="en">Drum clef (<abbr>e.g.</abbr>, Unicode 1D125 or Unicode 1D126).</desc>
         </valItem>
         <valItem ident="TAB">
           <desc xml:lang="en">Tablature "clef"; <abbr>i.e.</abbr>, usually "TAB" rendered vertically.</desc>
@@ -1154,6 +1157,13 @@
         </valItem>
       </valList>
     </content>
+  </macroSpec><macroSpec rend="add" ident="data.DECIMALORTIMEINTERVAL" module="MEI" type="dt">
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Time interval datatype.</desc>
+    <content xmlns:xi="http://www.w3.org/2001/XInclude">
+      <choice xmlns="http://relaxng.org/ns/structure/1.0"><rng:data xmlns="http://www.tei-c.org/ns/1.0" type="decimal">
+          <rng:param name="minInclusive">1</rng:param>
+        </rng:data><rng:data xmlns="http://www.tei-c.org/ns/1.0" type="time"/></choice>
+    </content>
   </macroSpec><macroSpec rend="add" ident="data.DEGREES" module="MEI" type="dt">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">360th-unit measure of a circle’s circumference; optionally signed decimal number between
       -360 and 360.</desc>
@@ -1290,19 +1300,6 @@
         </valItem>
       </valList>
     </content>
-  </macroSpec><macroSpec rend="add" ident="data.FINGER.FRET" module="MEI" type="dt">
-    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">In a guitar chord diagram, a label indicating which finger, if any, should be used to play
-      an individual string. The index, middle, ring, and little fingers are represented by the
-      values 1-4, while 't' is for the thumb. The values 'x' and 'o' indicate stopped and open
-      strings, respectively.</desc>
-    <content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <choice xmlns="http://relaxng.org/ns/structure/1.0"><rng:data xmlns="http://www.tei-c.org/ns/1.0" type="positiveInteger">
-          <rng:param name="minInclusive">1</rng:param>
-          <rng:param name="maxInclusive">4</rng:param>
-        </rng:data><rng:data xmlns="http://www.tei-c.org/ns/1.0" type="token">
-          <rng:param name="pattern">x|o|t</rng:param>
-        </rng:data></choice>
-    </content>
   </macroSpec><macroSpec rend="add" ident="data.FONTFAMILY" module="MEI" type="dt">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Font family (for text) attribute values.</desc>
     <content xmlns:xi="http://www.w3.org/2001/XInclude">
@@ -1322,19 +1319,7 @@
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Font size expressed as numbers; <abbr>i.e.</abbr>, points or virtual units.</desc>
     <content xmlns:xi="http://www.w3.org/2001/XInclude">
       <rng:data type="token">
-        <rng:param name="pattern">\d*(\.\d+)?(pt|vu)</rng:param>
-        <rng:except>
-          
-          <choice xmlns="http://relaxng.org/ns/structure/1.0"><rng:data xmlns="http://www.tei-c.org/ns/1.0" type="token">
-              <rng:param name="pattern">(pt|vu)</rng:param>
-            </rng:data><rng:data xmlns="http://www.tei-c.org/ns/1.0" type="token">
-              <rng:param name="pattern">0+(pt|vu)</rng:param>
-            </rng:data><rng:data xmlns="http://www.tei-c.org/ns/1.0" type="token">
-              <rng:param name="pattern">0+(\.0+)?(pt|vu)</rng:param>
-            </rng:data><rng:data xmlns="http://www.tei-c.org/ns/1.0" type="token">
-              <rng:param name="pattern">\.0+(pt|vu)</rng:param>
-            </rng:data></choice>
-        </rng:except>
+          <rng:param name="pattern">([1-9]\d*(\.\d+)?|\d*\.[0-9]*[1-9][0-9]*)(pt|vu)</rng:param>
       </rng:data>
     </content>
   </macroSpec><macroSpec rend="add" ident="data.FONTSIZESCALE" module="MEI" type="dt">
@@ -1410,6 +1395,15 @@
       string.</desc>
     <content xmlns:xi="http://www.w3.org/2001/XInclude">
       <rng:data type="nonNegativeInteger"/>
+    </content>
+  </macroSpec><macroSpec rend="add" ident="data.FRETNUMBER.omit" module="MEI" type="dt">
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">In cases like those in chord tablature grids where a string is omitted, the value <val>omit</val> is used.</desc>
+    <content xmlns:xi="http://www.w3.org/2001/XInclude">
+      <valList type="closed">
+        <valItem ident="omit">
+          <desc xml:lang="en">The string is omitted, not sounding.</desc>
+        </valItem>
+      </valList>
     </content>
   </macroSpec><macroSpec rend="add" ident="data.GLISSANDO" module="MEI" type="dt">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Analytical glissando attribute values.</desc>
@@ -1671,6 +1665,11 @@
         </valItem>
       </valList>
     </content>
+  </macroSpec><macroSpec rend="add" ident="data.LINEHEIGHT" module="MEI" type="dt">
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Datatype for line height measurements.</desc>
+    <content xmlns:xi="http://www.w3.org/2001/XInclude">
+      <choice xmlns="http://relaxng.org/ns/structure/1.0"><ref name="data.MEASUREMENTTYPOGRAPHYUNSIGNED"/><ref name="data.PERCENT"/></choice>
+    </content>
   </macroSpec><macroSpec rend="add" ident="data.LINESTARTENDSYMBOL" module="MEI" type="dt">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Symbol that may begin/end a line.</desc>
     <content xmlns:xi="http://www.w3.org/2001/XInclude">
@@ -1682,12 +1681,13 @@
           <desc xml:lang="en">90 degree turn up (similar to Unicode 231F at end of line, 231E at start).</desc>
         </valItem>
         <valItem ident="angleright">
-          <desc xml:lang="en">90 degree turn right (syntactic sugar for "angledown" for vertical or angled
-            lines).</desc>
+          <desc xml:lang="en">90 degree turn right (syntactic sugar for "angledown" for vertical or angled lines).</desc>
         </valItem>
         <valItem ident="angleleft">
-          <desc xml:lang="en">90 degree turn left (syntactic sugar for "angleup" for vertical or angled
-            lines).</desc>
+          <desc xml:lang="en">90 degree turn left (syntactic sugar for "angleup" for vertical or angled lines).</desc>
+        </valItem>
+        <valItem ident="angleboth">
+          <desc xml:lang="en">90 degree turn left and right (T-shaped anchor).</desc>
         </valItem>
         <valItem ident="arrow">
           <desc xml:lang="en">Filled, triangular arrowhead (similar to Unicode U+25C0 or SMuFL U+EB78).</desc>
@@ -1699,12 +1699,10 @@
           <desc xml:lang="en">Unfilled, triangular arrowhead (similar to Unicode U+25C1 or SMuFL U+EB82).</desc>
         </valItem>
         <valItem ident="harpoonleft">
-          <desc xml:lang="en">Harpoon-shaped arrowhead left of line (similar to arrowhead of Unicode
-            U+21BD).</desc>
+          <desc xml:lang="en">Harpoon-shaped arrowhead left of line (similar to arrowhead of Unicode U+21BD).</desc>
         </valItem>
         <valItem ident="harpoonright">
-          <desc xml:lang="en">Harpoon-shaped arrowhead right of line (similar to arrowhead of Unicode
-            U+21BC).</desc>
+          <desc xml:lang="en">Harpoon-shaped arrowhead right of line (similar to arrowhead of Unicode U+21BC).</desc>
         </valItem>
         <valItem ident="H">
           <desc xml:lang="en">Hauptstimme (Unicode U+1D1A6 or SMuFL U+E860).</desc>
@@ -2804,7 +2802,7 @@
         <valItem ident="neume">
           <desc xml:lang="en">Neumatic notation.</desc>
         </valItem>
-
+        
         <valItem ident="tab">
           <desc xml:lang="en">Tablature notation.</desc>
         </valItem>
@@ -2918,6 +2916,18 @@
         <rng:param name="minInclusive">1</rng:param>
         <rng:param name="maxInclusive">2</rng:param>
       </rng:data>
+    </content>
+  </macroSpec><macroSpec rend="add" ident="data.PART" module="MEI" type="dt">
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Reference to parts.</desc>
+    <content xmlns:xi="http://www.w3.org/2001/XInclude">
+      <choice xmlns="http://relaxng.org/ns/structure/1.0"><value>all</value><value>none</value><list><oneOrMore><ref name="data.URI"/></oneOrMore></list></choice>
+    </content>
+  </macroSpec><macroSpec rend="add" ident="data.PARTSTAFF" module="MEI" type="dt">
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Reference to part staves.</desc>
+    <content xmlns:xi="http://www.w3.org/2001/XInclude">
+      <choice xmlns="http://relaxng.org/ns/structure/1.0"><value>all</value><rng:data xmlns="http://www.tei-c.org/ns/1.0" type="token">
+          <rng:param name="pattern">\d+(-\d+)?</rng:param>
+        </rng:data></choice>
     </content>
   </macroSpec><macroSpec rend="add" ident="data.PEDALSTYLE" module="MEI" type="dt">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Styling of piano pedal marks.</desc>
@@ -3100,7 +3110,7 @@
         <rng:param name="pattern">[i|m|t][1-6]</rng:param>
       </rng:data>
     </content>
-    <exemplum xmlns:xi="http://www.w3.org/2001/XInclude">
+    <exemplum xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <egXML xmlns="http://www.tei-c.org/ns/Examples" xml:space="preserve" valid="feasible">
 <note slur="i1 i2"/>
 <note slur="t1"/>
@@ -3288,11 +3298,6 @@
           <desc xml:lang="en">Stem is originates from center of note head.</desc>
         </valItem>
       </valList>
-    </content>
-  </macroSpec><macroSpec rend="add" ident="data.STRINGNUMBER" module="MEI" type="dt">
-    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">This datatype is deprecated in favor of data.COURSENUMBER and will be removed in a future version. In string tablature, the number of the string to be played.</desc>
-    <content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <rng:data type="positiveInteger"/>
     </content>
   </macroSpec><macroSpec rend="add" ident="data.TEMPERAMENT" module="MEI" type="dt">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Temperament or tuning system.</desc>
@@ -3668,6 +3673,53 @@
         <datatype>
           <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.INTERVAL.MELODIC"/>
         </datatype>
+        <exemplum xml:lang="en">
+          <p>The following example shows interval relationships indicated by the Parsons Code:</p>
+          <egXML xmlns="http://www.tei-c.org/ns/Examples">
+            <measure n="1">
+              <staff n="1">
+                <layer>
+                  <note dur="4" oct="4" pname="c"/>
+                  <note dur="4" oct="4" pname="d" intm="u"/>
+                  <note dur="4" oct="4" pname="e" intm="u"/>
+                  <note dur="4" oct="4" pname="f" intm="u"/>
+                  <note dur="2" oct="4" pname="g" intm="u"/>
+                  <note dur="2" oct="4" pname="g" intm="s"/>
+                  <note dur="4" oct="4" pname="f" intm="d"/>
+                </layer>
+              </staff>
+            </measure>
+          </egXML>
+        </exemplum>
+        <exemplum xml:lang="en">
+          <egXML xmlns="http://www.tei-c.org/ns/Examples">
+            <measure>
+              <staff>
+                <layer>
+                  <note dur="4" oct="5" pname="c"/>
+                  <note dur="4" oct="5" pname="d" intm="+M2"/>
+                  <note dur="4" oct="5" pname="c" intm="-M2"/>
+                  <note dur="4" oct="4" pname="b" intm="-m2"/>
+                  <note dur="4" oct="3" pname="b" intm="-P8"/>
+                </layer>
+              </staff>
+            </measure>
+          </egXML>
+        </exemplum>
+        <exemplum xml:lang="en">
+          <egXML xmlns="http://www.tei-c.org/ns/Examples">
+            <measure>
+              <staff>
+                <layer>
+                  <note dur="4" oct="4" pname="c"/>
+                  <note dur="4" oct="4" pname="d" intm="2hs"/>
+                  <note dur="4" oct="5" pname="d" intm="12hs"/>
+                  <note dur="4" oct="5" pname="c" intm="-2.334hs"/>
+                </layer>
+              </staff>
+            </measure>
+          </egXML>
+        </exemplum>
       </attDef>
     </attList>
   </classSpec><classSpec rend="add" ident="att.keyAccid.anl" module="MEI.analytical" type="atts">
@@ -4214,9 +4266,11 @@
         </datatype>
       </attDef>
       <attDef ident="slope" usage="opt">
-        <desc xml:lang="en">Records the slope of the beam.</desc>
+        <desc xml:lang="en">Records the slope of a beam; e.g., in MEI virtual units. Positive values indicate 
+          upward slope, negative values indicate slope downward, and a zero value indicates the beam 
+          is horizontal.</desc>
         <datatype>
-          <rng:data type="decimal"/>
+          <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.MEASUREMENTSIGNED"/>
         </datatype>
       </attDef>
     </attList>
@@ -5017,16 +5071,19 @@
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <empty/>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
-      <p>The modern arpeggiation symbol is a vertical wavy line preceding the chord. When the notes
-        of the chord are to be performed from highest to lowest, an arrowhead may be added to the
-        lower end of the line. Even though it is redundant, an arrowhead is sometimes added to the
-        upper end of the line for the sake of consistency or when the direction of successive
-        arpeggios alternates. In music for keyboard instruments, sometimes a distinction is made
-        between a single arpeggio in which both hands play successively and simultaneous arpeggios
-        in two hands. In the case of the former, multiple values may be required in the
-        <att>staff</att> and <att>layer</att> attributes. Arpeggios that do not cross staves, but
-        still involve more than one layer require multiple values for the <att>layer</att>
-        attribute.</p>
+      <p>The modern arpeggiation symbol is a vertical, usually wavy line preceding the chord. When
+        the notes of the chord are to be performed from highest to lowest, an arrowhead may be added
+        to the lower end of the line. Even though it is redundant, an arrowhead is sometimes added
+        to the upper end of the line for the sake of consistency or when the direction of successive
+        arpeggios alternates.</p>
+      <p>In music for keyboard instruments, sometimes a distinction is made between a single
+        arpeggio in which both hands play successively and simultaneous arpeggios in two hands. In
+        the case of the former, multiple values may be required in the <att>staff</att> and
+          <att>layer</att> attributes. Arpeggios that do not cross staves, but still involve more
+        than one layer require multiple values for the <att>layer</att> attribute.</p>
+      <p>For arpeggios written as a straight line, which are common in guitar music,
+        <att>lform</att> takes the value <val>solid</val>. Such arpeggios always have an
+        arrowhead.</p>
     </remarks></elementSpec><elementSpec rend="add" ident="attacca" module="MEI.cmn"><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">An instruction to begin the next section or movement of a composition without
       pause.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
@@ -5036,6 +5093,7 @@
       <memberOf key="att.attacca.ges"/>
       <memberOf key="att.attacca.log"/>
       <memberOf key="att.attacca.vis"/>
+      <memberOf key="att.staffGrpIdent"/>
       <memberOf key="model.controlEventLike.cmn"/>
       
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
@@ -5216,6 +5274,7 @@
       <memberOf key="att.fermata.vis"/>
       <memberOf key="att.fermata.ges"/>
       <memberOf key="att.fermata.anl"/>
+      <memberOf key="att.staffGrpIdent"/>
       <memberOf key="model.controlEventLike.cmn"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <empty/>
@@ -5629,6 +5688,7 @@
       <memberOf key="att.reh.vis"/>
       <memberOf key="att.reh.ges"/>
       <memberOf key="att.reh.anl"/>
+      <memberOf key="att.staffGrpIdent"/>
       <memberOf key="model.controlEventLike.cmn"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.lbLike"/><ref name="model.rendLike"/></choice></zeroOrMore>
@@ -5646,17 +5706,18 @@
       <memberOf key="att.repeatMark.vis"/>
       <memberOf key="att.repeatMark.ges"/>
       <memberOf key="att.repeatMark.anl"/>
+      <memberOf key="att.staffGrpIdent"/>
       <memberOf key="model.controlEventLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.textPhraseLike.limited"/><ref name="model.graphicPrimitiveLike"/><ref name="model.editLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
-    </content><constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="repeatMark_start-type_attributes_required" scheme="isoschematron">
+    </content><constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="repeatMark_start-type_attributes_required" scheme="schematron">
       <constraint>
         <sch:rule context="mei:repeatMark">
           <sch:assert test="@startid or @tstamp or @tstamp.ges or @tstamp.real">Must have one of the
             attributes: startid, tstamp, tstamp.ges or tstamp.real.</sch:assert>
         </sch:rule>
       </constraint>
-    </constraintSpec><constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="repeatMark_with_glyph_has_to_be_empty" scheme="isoschematron">
+    </constraintSpec><constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="repeatMark_with_glyph_has_to_be_empty" scheme="schematron">
       <constraint>
         <sch:rule context="mei:repeatMark[@glyph.num or @glyph.name]">
           <sch:assert test="not(element()) and not(text())">When @glyph.name or @glyph.num is present, repeatMark must not have content.</sch:assert>
@@ -6150,6 +6211,7 @@
       <memberOf key="att.stageDir.anl"/>
       <memberOf key="att.stageDir.ges"/>
       <memberOf key="att.stageDir.log"/>
+      <memberOf key="att.staffGrpIdent"/>
       <memberOf key="att.stageDir.vis"/>
       <memberOf key="model.stageDirLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
@@ -6290,7 +6352,7 @@
       <memberOf key="att.trans"/>
       <memberOf key="model.transcriptionLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/><ref name="tabDurSym"/></choice></zeroOrMore>
     </content><attList><attDef ident="place" usage="opt">
         <desc xml:lang="en">Location of the addition.</desc>
         <datatype maxOccurs="unbounded">
@@ -6331,7 +6393,7 @@
       <memberOf key="model.choicePart"/>
       <memberOf key="model.transcriptionLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/><ref name="tabDurSym"/></choice></zeroOrMore>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The <att>cert</att> attribute signifies the degree of certainty ascribed to correction. The
         <att>resp</att> attribute contains an ID reference to an element containing the name of the
@@ -6363,15 +6425,15 @@
             dur, dur.ges, endid, or tstamp2</sch:assert>
         </sch:rule>
       </constraint>
-    </constraintSpec><exemplum xmlns:xi="http://www.w3.org/2001/XInclude">
+    </constraintSpec><exemplum xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <egXML xmlns="http://www.tei-c.org/ns/Examples" xml:space="preserve">
           <cpMark tstamp="1" tstamp2="5m+4" staff="8" origin.tstamp="-6m+1">a. b. c. d. e. f. g.</cpMark>
         </egXML>
-    </exemplum><exemplum xmlns:xi="http://www.w3.org/2001/XInclude">
+    </exemplum><exemplum xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <egXML xmlns="http://www.tei-c.org/ns/Examples" xml:space="preserve">
           <cpMark tstamp="1.5" tstamp2="1m+3.5" staff="9" origin.staff="8">unis:</cpMark>
         </egXML>
-    </exemplum><exemplum xmlns:xi="http://www.w3.org/2001/XInclude">
+    </exemplum><exemplum xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <egXML xmlns="http://www.tei-c.org/ns/Examples" xml:space="preserve">
           <cpMark tstamp="2" tstamp2="2m+3.5" staff="9" origin.staff="8" dis="8" dis.place="below">in 8va</cpMark>
         </egXML>
@@ -6401,7 +6463,7 @@
       <memberOf key="att.lang"/>
       <memberOf key="model.transcriptionLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/><ref name="tabDurSym"/></choice></zeroOrMore>
     </content><attList><attDef ident="degree" usage="opt">
         <desc xml:lang="en">Records the degree of damage.</desc>
         <datatype>
@@ -6423,7 +6485,7 @@
       <memberOf key="att.trans"/>
       <memberOf key="model.transcriptionLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/><ref name="tabDurSym"/></choice></zeroOrMore>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The <att>resp</att> attribute contains an ID reference to an element containing the name of
         the editor or transcriber responsible for identifying the hand of the deletion. The
@@ -6613,7 +6675,7 @@
       <memberOf key="model.choicePart"/>
       <memberOf key="model.transcriptionLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/><ref name="tabDurSym"/></choice></zeroOrMore>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>This element will often be combined with a regularized form within a choice element. The
         editor(s) responsible for asserting that the material is original may be recorded in the
@@ -6634,7 +6696,7 @@
       <memberOf key="model.choicePart"/>
       <memberOf key="model.transcriptionLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/><ref name="tabDurSym"/></choice></zeroOrMore>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>It is possible to identify the individual responsible for the regularization, and, using
         the <gi scheme="MEI">choice</gi> and <gi scheme="MEI">orig</gi> elements, to provide both
@@ -6657,7 +6719,7 @@
       <memberOf key="att.trans"/>
       <memberOf key="model.transcriptionLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/><ref name="tabDurSym"/></choice></zeroOrMore>
     </content><attList><attDef ident="desc" usage="opt">
         <gloss xml:lang="en">description</gloss>
         <desc xml:lang="en">Provides a description of the means of restoration, <val>stet</val> or <val>strike-down</val>, 
@@ -6679,7 +6741,7 @@
       <memberOf key="model.choicePart"/>
       <memberOf key="model.transcriptionLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/><ref name="tabDurSym"/></choice></zeroOrMore>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>A correction for the apparent error may be given in an accompanying child or sibling <gi scheme="MEI">corr</gi> element.</p>
       <p>In no case should <gi scheme="MEI">sic</gi> contain elements that would not otherwise be
@@ -6708,7 +6770,7 @@
       <memberOf key="att.reasonIdent"/>
       <memberOf key="model.transcriptionLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/><ref name="tabDurSym"/></choice></zeroOrMore>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>When the presumed loss of text arises from an identifiable cause, agent signifies the
         causative agent. When the presumed loss of text arises from action (partial deletion, etc.)
@@ -6738,7 +6800,7 @@
       <memberOf key="model.choicePart"/>
       <memberOf key="model.transcriptionLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.divLike"/><ref name="model.editLike"/><ref name="model.editTransPart"/><ref name="model.fLike"/><ref name="model.graphicPrimitiveLike"/><ref name="model.keyAccidLike"/><ref name="model.layerPart"/><ref name="model.milestoneLike.music"/><ref name="model.neumeComponentModifierLike"/><ref name="model.neumeModifierLike"/><ref name="model.neumePart"/><ref name="model.sectionPart"/><ref name="model.staffGrpLike"/><ref name="model.transcriptionLike"/><ref name="tabDurSym"/></choice></zeroOrMore>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>Where the difficulty in transcription arises from an identifiable cause, the
         <att>agent</att> attribute signifies the causative agent. The <att>cert</att> attribute
@@ -7023,7 +7085,21 @@
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>More precise rendition of the table and its cells can be specified in a style sheet.</p>
       <p>The model of this element is based on the <ref target="https://html.spec.whatwg.org/#the-tr-element">tr</ref> element of <abbr>HTML</abbr>.</p>
-    </remarks></elementSpec><classSpec rend="add" ident="att.fing.log" module="MEI.fingering" type="atts">
+    </remarks></elementSpec><macroSpec rend="add" ident="data.HANDROLE" module="MEI.fingering" type="dt">
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Role of hand in fingering indication relevant to plucked string instruments.
+      One of 'sounding' and 'stopping'.
+    </desc>
+    <content xmlns:xi="http://www.w3.org/2001/XInclude">
+      <valList type="closed">
+        <valItem ident="sounding">
+          <desc xml:lang="en">The plucking or strumming hand.</desc>
+        </valItem>
+        <valItem ident="stopping">
+          <desc xml:lang="en">The stopping or fretting hand.</desc>
+        </valItem>
+      </valList>
+    </content>
+  </macroSpec><classSpec rend="add" ident="att.fing.log" module="MEI.fingering" type="atts">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Logical domain attributes.</desc>
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.controlEvent"/>
@@ -7031,6 +7107,59 @@
       <memberOf key="att.startEndId"/>
       <memberOf key="att.timestamp2.log"/>
     </classes>
+  </classSpec><classSpec rend="add" ident="att.fing.finger" module="MEI.fingering" type="atts">
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Attributes used for a description of the finger (in physical terms).</desc>
+    <constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="finger_none_not_allowed" scheme="schematron">
+      <constraint>
+        <sch:rule context="mei:barre[@finger]">
+          <sch:assert test="not(@finger eq 'none')">The value "none" is not permitted for
+            the @finger attribute on barre element.
+          </sch:assert>
+        </sch:rule>
+      </constraint>
+    </constraintSpec>
+    <attList xmlns:xi="http://www.w3.org/2001/XInclude">
+      <attDef ident="finger" usage="opt">
+        <valList type="closed">
+          <valItem ident="t">
+            <desc xml:lang="en">Thumb</desc>
+          </valItem>
+          <valItem ident="i">
+            <desc xml:lang="en">Index finger</desc>
+          </valItem>
+          <valItem ident="m">
+            <desc xml:lang="en">Middle finger</desc>
+          </valItem>
+          <valItem ident="r">
+            <desc xml:lang="en">Ring finger</desc>
+          </valItem>
+          <valItem ident="l">
+            <desc xml:lang="en">Little finger</desc>
+          </valItem>
+          <valItem ident="none">
+            <desc xml:lang="en">No fingers in use</desc>
+          </valItem>
+        </valList>
+      </attDef>
+    </attList>
+  </classSpec><classSpec rend="add" ident="att.fing.hand" module="MEI.fingering" type="atts">
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Attributes used for a description of the hand role (in physical terms).</desc>
+    <attList xmlns:xi="http://www.w3.org/2001/XInclude">
+      <attDef ident="handRole" usage="opt">
+        <desc xml:lang="en">Records the role of the hand in a fingering indication.</desc>
+        <datatype>
+          <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.HANDROLE"/>
+        </datatype>
+        <constraintSpec ident="When_sounding_hand" scheme="schematron">
+          <constraint>
+            <sch:rule context="mei:*[@handRole eq 'sounding']">
+              <sch:assert test="not(@finger eq 'none')">A sounding hand requires a finger. The value "none"
+                is not permitted for @finger when @handRole is "sounding".</sch:assert>
+            </sch:rule>
+          </constraint>
+        </constraintSpec>
+      </attDef>
+    </attList>
   </classSpec><classSpec rend="add" ident="att.fingGrp.log" module="MEI.fingering" type="atts">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Logical domain attributes.</desc>
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">
@@ -7067,6 +7196,8 @@
       <memberOf key="att.fing.ges"/>
       <memberOf key="att.fing.log"/>
       <memberOf key="att.fing.vis"/>
+      <memberOf key="att.fing.finger"/>
+      <memberOf key="att.fing.hand"/>
       <memberOf key="model.fingeringLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.textPhraseLike.limited"/><ref name="model.editLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
@@ -7260,27 +7391,29 @@
       <memberOf key="model.expressionLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.headLike"/></zeroOrMore>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.identifierLike"/></zeroOrMore>
-      <oneOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.titleLike"/></oneOrMore>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="respStmt"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="dedication"/></optional>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.workIdent"/></zeroOrMore>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="otherChar"/></zeroOrMore>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="creation"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="history"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="langUsage"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="perfMedium"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="perfDuration"/></optional>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="extent"/></zeroOrMore>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="scoreFormat"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="contents"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="context"/></optional>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="biblList"/></zeroOrMore>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="notesStmt"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="classification"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="componentList"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="relationList"/></optional>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="extMeta"/></zeroOrMore>
+      <rng:interleave>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.identifierLike"/></zeroOrMore>
+        <oneOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.titleLike"/></oneOrMore>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="respStmt"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="dedication"/></optional>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.workIdent"/></zeroOrMore>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="otherChar"/></zeroOrMore>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="creation"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="history"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="langUsage"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="perfMedium"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="perfDuration"/></optional>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="extent"/></zeroOrMore>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="scoreFormat"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="contents"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="context"/></optional>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="biblList"/></zeroOrMore>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="notesStmt"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="classification"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="componentList"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="relationList"/></optional>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="extMeta"/></zeroOrMore>
+      </rng:interleave>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The <gi scheme="MEI">perfDuration</gi> element captures the <emph>intended duration</emph>
         of the expression, while <gi scheme="MEI">extent</gi> records scope of the expression in
@@ -7300,17 +7433,19 @@
       <memberOf key="model.itemLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.headLike"/></zeroOrMore>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.identifierLike"/></zeroOrMore>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="dedication"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="availability"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="physDesc"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="physLoc"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="history"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="notesStmt"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="classification"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="componentList"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="relationList"/></optional>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="extMeta"/></zeroOrMore>
+      <rng:interleave>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.identifierLike"/></zeroOrMore>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="dedication"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="availability"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="physDesc"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="physLoc"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="history"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="notesStmt"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="classification"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="componentList"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="relationList"/></optional>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="extMeta"/></zeroOrMore>
+      </rng:interleave>
     </content></elementSpec><elementSpec rend="add" ident="itemList" module="MEI.frbr"><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Gathers bibliographic item entities.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
@@ -7328,22 +7463,24 @@
       <memberOf key="model.manifestationLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.headLike"/></zeroOrMore>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><ref name="locus"/><ref name="locusGrp"/></choice></zeroOrMore>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.identifierLike"/></zeroOrMore>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="titleStmt"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="dedication"/></optional>
-      <ref xmlns="http://relaxng.org/ns/structure/1.0" name="macro.bibldescPart"/>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="creation"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="history"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="langUsage"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="contents"/></optional>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="biblList"/></zeroOrMore>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="notesStmt"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="classification"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="itemList"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="componentList"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="relationList"/></optional>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="extMeta"/></zeroOrMore>
+      <rng:interleave>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><ref name="locus"/><ref name="locusGrp"/></choice></zeroOrMore>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.identifierLike"/></zeroOrMore>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="titleStmt"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="dedication"/></optional>
+        <ref xmlns="http://relaxng.org/ns/structure/1.0" name="macro.bibldescPart"/>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="creation"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="history"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="langUsage"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="contents"/></optional>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="biblList"/></zeroOrMore>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="notesStmt"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="classification"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="itemList"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="componentList"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="relationList"/></optional>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="extMeta"/></zeroOrMore>
+      </rng:interleave>
     </content><constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="check_singleton" scheme="schematron">
       <constraint>
         <sch:rule context="mei:manifestation[@singleton eq 'true']">
@@ -7972,7 +8109,6 @@
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Gestural domain attributes for staffDef in the CMN repertoire.</desc>
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.instrumentIdent"/>
-      <memberOf key="att.stringtab.tuning"/>
       <memberOf key="att.timeBase"/>
       <memberOf key="att.tuning"/>
     </classes>
@@ -8078,13 +8214,13 @@
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Logical domain attributes.</desc>
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.stringtab.position"/>
-      <memberOf key="att.stringtab.tuning"/>
     </classes>
   </classSpec><classSpec rend="add" ident="att.chordMember.log" module="MEI.harmony" type="atts">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Logical domain attributes.</desc>
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.pitched"/>
       <memberOf key="att.stringtab"/>
+      <memberOf key="att.fing.finger"/>
     </classes>
   </classSpec><classSpec rend="add" ident="att.f.log" module="MEI.harmony" type="atts">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Logical domain attributes.</desc>
@@ -8138,7 +8274,8 @@
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="model.controlEventLike.harmony"/>
     </classes>
-  </classSpec><elementSpec rend="add" ident="chordDef" module="MEI.harmony"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">chord definition</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Chord tablature definition.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
+  </classSpec><elementSpec rend="add" ident="chordDef" module="MEI.harmony"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">chord definition</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Complements <gi scheme="MEI">harm</gi> with a more detailed description of
+      the notes in a chord. Can describe chord tablature grids.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
       <memberOf key="att.chordDef.anl"/>
       <memberOf key="att.chordDef.ges"/>
@@ -8161,8 +8298,15 @@
       <memberOf key="att.chordMember.vis"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <empty/>
-    </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
-      <p>The <att>string</att>, <att>fret</att>, and <att>fing</att> attributes are provided in
+    </content><constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="chordMember_finger_requires_stopped_string" scheme="schematron">
+      <constraint>
+        <sch:rule context="mei:chordMember[@tab.fret = ('0', 'omit')]">
+          <sch:assert test="not(@finger)">When the @tab.fret attribute indicates an open or omitted string
+            (has the value "0" or "omit"), the @finger attribute must not be used.</sch:assert>
+        </sch:rule>
+      </constraint>
+    </constraintSpec><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
+      <p>The <att>tab.course</att>, <att>tab.fret</att> and <att>finger</att> attributes are provided in
         order to create displayable chord tablature grids. The <att>inth</att> (harmonic interval)
         attribute may be used to facilitate automated performance of a chord. It gives the number of
         diatonic steps above the bass. Of course, for the bass note itself, <att>inth</att> should be set
@@ -8226,6 +8370,11 @@
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="physDesc"/></zeroOrMore>
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="physLoc"/></zeroOrMore>
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="seriesStmt"/></zeroOrMore>
+    </content>
+  </macroSpec><macroSpec rend="add" ident="macro.histAccount" module="MEI.header" type="pe">
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Content model for elements that can be used to describe historical account.</desc>
+    <content xmlns:xi="http://www.w3.org/2001/XInclude">
+      <choice xmlns="http://relaxng.org/ns/structure/1.0"><group><zeroOrMore><ref name="model.headLike"/></zeroOrMore><zeroOrMore><choice><ref name="eventList"/><ref name="model.pLike"/></choice></zeroOrMore></group><zeroOrMore><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.textPhraseLike.limited"/></choice></zeroOrMore></choice>
     </content>
   </macroSpec><classSpec rend="add" ident="att.bifoliumSurfaces" module="MEI.header" type="atts">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Attributes that link a bifolium element with a <gi scheme="MEI">surface</gi>
@@ -8513,7 +8662,7 @@
       <memberOf key="att.datable"/>
       <memberOf key="att.lang"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <choice xmlns="http://relaxng.org/ns/structure/1.0"><group><zeroOrMore><ref name="model.headLike"/></zeroOrMore><zeroOrMore><choice><ref name="eventList"/><ref name="model.pLike"/></choice></zeroOrMore></group><zeroOrMore><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.textPhraseLike.limited"/></choice></zeroOrMore></choice>
+      <ref xmlns="http://relaxng.org/ns/structure/1.0" name="macro.histAccount"/>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The model of this element is based on the <ref target="https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-acquisition.html">acquisition</ref> element of the Text Encoding Initiative (TEI).</p>
     </remarks></elementSpec><elementSpec rend="add" ident="altId" module="MEI.header"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">alternative identifier</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">May contain a bibliographic identifier that does not fit within
@@ -8552,24 +8701,13 @@
     </remarks></elementSpec><elementSpec rend="add" ident="attUsage" module="MEI.header"><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Documents the usage of a specific attribute of the element.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
       <memberOf key="att.bibl"/>
+      
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="desc"/></optional>
-    </content><constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="context_attribute_requires_content" scheme="schematron">
-      <constraint>
-        <sch:rule context="@context">
-          <sch:assert role="warning" test="not(normalize-space(.) eq '')">@context attribute should
-            contain an XPath expression.</sch:assert>
-        </sch:rule>
-      </constraint>
-    </constraintSpec><attList><attDef ident="name" usage="req">
+    </content><attList><attDef ident="name" usage="req">
         <desc xml:lang="en">Name of the attribute.</desc>
         <datatype>
           <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.NMTOKEN"/>
-        </datatype>
-      </attDef><attDef ident="context" usage="opt">
-        <desc xml:lang="en">Circumstances in which the attribute appears, an XPath expression.</desc>
-        <datatype>
-          <rng:data type="string"/>
         </datatype>
       </attDef></attList></elementSpec><elementSpec rend="add" ident="audience" module="MEI.header"><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Defines the class of user for which the work is intended, as defined by age group (<abbr>e.g.</abbr>,
       children, young adults, adults, etc.), educational level (<abbr>e.g.</abbr>, primary, secondary, etc.), or
@@ -8801,14 +8939,14 @@
             are used, usually each content item has one.</sch:assert>
         </sch:rule>
       </constraint>
-    </constraintSpec><exemplum xmlns:xi="http://www.w3.org/2001/XInclude">
+    </constraintSpec><exemplum xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <egXML xmlns="http://www.tei-c.org/ns/Examples" xml:space="preserve">
 <contents>
   <p>A suitable tone ; Left hand coloring ; Rhythm and accent ; Tempo ; 
     Flexibility ; Ornaments</p>
 </contents>
             </egXML>
-    </exemplum><exemplum xmlns:xi="http://www.w3.org/2001/XInclude">
+    </exemplum><exemplum xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <egXML xmlns="http://www.tei-c.org/ns/Examples" xml:space="preserve">
 <contents>
   <head>Contents</head>
@@ -8820,7 +8958,7 @@
      Couperin</contentItem>
 </contents>
             </egXML>
-    </exemplum><exemplum xmlns:xi="http://www.w3.org/2001/XInclude">
+    </exemplum><exemplum xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <egXML xmlns="http://www.tei-c.org/ns/Examples" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve">
 <contents target="http://www.contentProvider.org/toc/toc01.html"/>
             </egXML>
@@ -8999,7 +9137,7 @@
       <memberOf key="att.datable"/>
       <memberOf key="att.lang"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <choice xmlns="http://relaxng.org/ns/structure/1.0"><group><zeroOrMore><ref name="model.headLike"/></zeroOrMore><zeroOrMore><choice><ref name="eventList"/><ref name="model.pLike"/></choice></zeroOrMore></group><zeroOrMore><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.textPhraseLike.limited"/></choice></zeroOrMore></choice>
+      <ref xmlns="http://relaxng.org/ns/structure/1.0" name="macro.histAccount"/>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The model of this element is based on the <abbr>MARC</abbr> <ref target="https://www.loc.gov/marc/bibliographic/bd585.html">585</ref> field.</p>
     </remarks></elementSpec><elementSpec rend="add" ident="extMeta" module="MEI.header"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">extended metadata</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Provides a container element for non-MEI metadata formats.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
@@ -9417,7 +9555,6 @@
       <memberOf key="att.bibl"/>
       <memberOf key="att.facsimile"/>
       <memberOf key="att.lang"/>
-      <memberOf key="model.biblPart"/>
       <memberOf key="model.physDescPart"/>
       <memberOf key="model.titlePagePart"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
@@ -9562,7 +9699,7 @@
       <memberOf key="att.datable"/>
       <memberOf key="att.lang"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <choice xmlns="http://relaxng.org/ns/structure/1.0"><group><zeroOrMore><ref name="model.headLike"/></zeroOrMore><zeroOrMore><choice><ref name="eventList"/><ref name="model.pLike"/></choice></zeroOrMore></group><zeroOrMore><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.textPhraseLike.limited"/></choice></zeroOrMore></choice>
+      <ref xmlns="http://relaxng.org/ns/structure/1.0" name="macro.histAccount"/>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The model of this element is based on the respective element of the Encoded Archival Description (EAD) and the <ref target="https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-provenance.html">provenance</ref> element of the Text
         Encoding Initiative (TEI).</p>
@@ -9691,7 +9828,7 @@
       <memberOf key="att.common"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.headLike"/></zeroOrMore>
-      <oneOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="source"/></oneOrMore>
+      <choice xmlns="http://relaxng.org/ns/structure/1.0"><ref name="p"/><oneOrMore><ref name="source"/></oneOrMore></choice>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>This element is recommended where the MEI file is a transcription of existing music, but is
         not required when the data is originally created in MEI form.</p>
@@ -9736,25 +9873,14 @@
     </remarks></elementSpec><elementSpec rend="add" ident="tagUsage" module="MEI.header"><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Documents the usage of a specific element within the document.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
       <memberOf key="att.bibl"/>
+      
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="desc"/></optional>
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="attUsage"/></zeroOrMore>
-    </content><constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="context_attribute_requires_content" scheme="schematron">
-      <constraint>
-        <sch:rule context="@context">
-          <sch:assert role="warning" test="not(normalize-space(.) eq '')">@context attribute should
-            contain an XPath expression.</sch:assert>
-        </sch:rule>
-      </constraint>
-    </constraintSpec><attList><attDef ident="name" usage="req">
+    </content><attList><attDef ident="name" usage="req">
         <desc xml:lang="en">Name of the element.</desc>
         <datatype>
           <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.NMTOKEN"/>
-        </datatype>
-      </attDef><attDef ident="context" usage="opt">
-        <desc xml:lang="en">Circumstances in which the element appears, an XPath expression.</desc>
-        <datatype>
-          <rng:data type="string"/>
         </datatype>
       </attDef><attDef ident="occurs" usage="opt">
         <desc xml:lang="en">Number of occurrences in the defined context.</desc>
@@ -9801,7 +9927,9 @@
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.headLike"/></zeroOrMore>
       <oneOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.titleLike"/></oneOrMore>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.respLike"/></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.nameLike.agent"/></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="name"/></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="respStmt"/></zeroOrMore>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The model of this element is based on the <ref target="https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-titleStmt.html">titleStmt</ref> element of the Text Encoding Initiative (TEI).</p>
     </remarks></elementSpec><elementSpec rend="add" ident="trackConfig" module="MEI.header"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">track configuration</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Number of physical/input tracks on a sound medium (<abbr>e.g.</abbr>, eight
@@ -9832,7 +9960,7 @@
       <memberOf key="att.datable"/>
       <memberOf key="att.lang"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <choice xmlns="http://relaxng.org/ns/structure/1.0"><group><zeroOrMore><ref name="model.headLike"/></zeroOrMore><zeroOrMore><choice><ref name="eventList"/><ref name="model.pLike"/></choice></zeroOrMore></group><zeroOrMore><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.textPhraseLike.limited"/></choice></zeroOrMore></choice>
+      <ref xmlns="http://relaxng.org/ns/structure/1.0" name="macro.histAccount"/>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>Treatment history may also comprise details of the treatment process (<abbr>e.g.</abbr>, chemical
         solutions used, techniques applied, etc.), the date the treatment was applied, etc.</p>
@@ -9844,7 +9972,7 @@
       <memberOf key="att.datable"/>
       <memberOf key="att.lang"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <choice xmlns="http://relaxng.org/ns/structure/1.0"><group><zeroOrMore><ref name="model.headLike"/></zeroOrMore><zeroOrMore><choice><ref name="eventList"/><ref name="model.pLike"/></choice></zeroOrMore></group><zeroOrMore><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.textPhraseLike.limited"/></choice></zeroOrMore></choice>
+      <ref xmlns="http://relaxng.org/ns/structure/1.0" name="macro.histAccount"/>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The model of this element is based on the respective element of the Encoded Archival Description (EAD).</p>
     </remarks></elementSpec><elementSpec rend="add" ident="unpub" module="MEI.header"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">unpublished</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Used to explicitly indicate that a bibliographic resource is
@@ -9881,7 +10009,7 @@
       <memberOf key="att.lang"/>
       <memberOf key="model.physDescPart"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <choice xmlns="http://relaxng.org/ns/structure/1.0"><group><zeroOrMore><ref name="head"/></zeroOrMore><zeroOrMore><choice><ref name="watermarkList"/><ref name="watermark"/><ref name="p"/></choice></zeroOrMore></group></choice>
+      <group xmlns="http://relaxng.org/ns/structure/1.0"><zeroOrMore><ref name="head"/></zeroOrMore><zeroOrMore><choice><ref name="watermarkList"/><ref name="watermark"/><ref name="p"/></choice></zeroOrMore></group>
     </content></elementSpec><elementSpec rend="add" ident="watermarkList" module="MEI.header"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">list of watermarks</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Grouping several watermarks.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
       <memberOf key="att.authorized"/>
@@ -9914,27 +10042,29 @@
       <memberOf key="model.workLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.headLike"/></zeroOrMore>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.identifierLike"/></zeroOrMore>
-      <oneOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.titleLike"/></oneOrMore>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="respStmt"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="dedication"/></optional>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.workIdent"/></zeroOrMore>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="otherChar"/></zeroOrMore>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="creation"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="history"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="langUsage"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="perfMedium"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="perfDuration"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="audience"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="contents"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="context"/></optional>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="biblList"/></zeroOrMore>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="notesStmt"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="classification"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="expressionList"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="componentList"/></optional>
-      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="relationList"/></optional>
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="extMeta"/></zeroOrMore>
+      <rng:interleave>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.identifierLike"/></zeroOrMore>
+        <oneOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.titleLike"/></oneOrMore>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="respStmt"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="dedication"/></optional>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.workIdent"/></zeroOrMore>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="otherChar"/></zeroOrMore>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="creation"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="history"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="langUsage"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="perfMedium"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="perfDuration"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="audience"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="contents"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="context"/></optional>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="biblList"/></zeroOrMore>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="notesStmt"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="classification"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="expressionList"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="componentList"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="relationList"/></optional>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="extMeta"/></zeroOrMore>
+      </rng:interleave>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The <gi scheme="MEI">perfDuration</gi> element captures the <emph>intended duration</emph>
         of the work.</p>
@@ -10532,7 +10662,8 @@
     </constraintSpec>
     <attList xmlns:xi="http://www.w3.org/2001/XInclude">
       <attDef ident="midi.instrnum" usage="opt">
-        <desc xml:lang="en">Captures the General MIDI instrument number. Use an integer for a 0-based value.</desc>
+        <desc xml:lang="en">Captures the General MIDI instrument number. Use an integer for a 0-based value.
+          Use an integer followed by an "o" (oh) for a 1-based value.</desc>
         <datatype>
           <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.MIDIVALUE"/>
         </datatype>
@@ -10544,9 +10675,10 @@
         </datatype>
       </attDef>
       <attDef ident="midi.pan" usage="opt">
-        <desc xml:lang="en">Sets the instrument’s position in a stereo field. MIDI values of 0 and 1 both pan
-          left, 127 or 128 pans right, and 63 or 64 pans to the center. Positve percentage values
-          pan to the right, negative ones to the left. 0% is centered.</desc>
+        <desc xml:lang="en">Sets the instrument’s position in a stereo field. Values of 0 and 
+          1 both pan left, 127 and 128o both pan right, and 63 and 64o both pan to the center.
+          Positive percentage values pan to the right, negative ones to the left, and 0% pans
+          to the center.</desc>
         <datatype>
           <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.MIDIVALUE_PAN"/>
         </datatype>
@@ -11607,12 +11739,7 @@
           since attribute. This attribute can only be interpreted meaningfully in conjunction with
           the inttype attribute.</desc>
         <datatype>
-          <rng:choice>
-            <rng:data type="decimal">
-              <rng:param name="minInclusive">1</rng:param>
-            </rng:data>
-            <rng:data type="time"/>
-          </rng:choice>
+          <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.DECIMALORTIMEINTERVAL"/>
         </datatype>
       </attDef><attDef ident="abstype" usage="opt">
         <desc xml:lang="en">Specifies the kind of values used in the absolute attribute.</desc>
@@ -11713,6 +11840,23 @@
       <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.frontLike"/></optional>
       <optional xmlns="http://relaxng.org/ns/structure/1.0"><choice><ref name="body"/><ref name="group"/></choice></optional>
       <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.backLike"/></optional>
+    </content>
+  </macroSpec><macroSpec rend="add" ident="macro.profileDescPart" module="MEI.shared" type="pe">
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Groups elements that capture a portion of a bibliographic description.</desc>
+    <content xmlns:xi="http://www.w3.org/2001/XInclude">
+      <rng:interleave>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="audience"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="classification"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="contents"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="context"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="creation"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="dedication"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="history"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="langUsage"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="otherChar"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="perfDuration"/></optional>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="perfMedium"/></optional>
+      </rng:interleave>
     </content>
   </macroSpec><macroSpec rend="add" ident="macro.struc-unstrucContent" module="MEI.shared" type="pe">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Provides a choice between structured and unstructured/mixed content.</desc>
@@ -12007,7 +12151,7 @@
         <desc xml:lang="en">Indicates the function intended for this annotation. In particular,
           to distinguish annotations suitable for display (e.g. via an engraving tool), the value 
           "display" may be used.</desc>
-        <valList type="semi">
+        <valList type="closed">
           <valItem ident="display">
             <desc xml:lang="en">Indicates that the annotation is suitable for display 
               (e.g. via an engraving tool)</desc>
@@ -12241,7 +12385,7 @@
           database or a unique value in the coded list identified by the <att>auth</att> or
           <att>auth.uri</att> attributes.</desc>
         <datatype maxOccurs="unbounded">
-          <rng:data type="NMTOKEN"/>
+          <rng:data type="token"/>
         </datatype>
       </attDef>
     </attList>
@@ -13194,6 +13338,7 @@
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Logical domain attributes.</desc>
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.duration.default"/>
+      <memberOf key="att.duration.ratio"/>
       <memberOf key="att.layerDef.log.cmn"/>
       <memberOf key="att.octaveDefault"/>
       <memberOf key="att.transposition"/>
@@ -13303,9 +13448,9 @@
         <constraintSpec ident="When_copyof_element_empty" scheme="schematron">
           <constraint>
             <sch:rule context="mei:*[@copyof]">
-              <sch:assert test="count(child::*[not(comment() or processing-instruction())]) = 0">An
-                element with a copyof attribute can only have comment or processing instruction
-                descendents.</sch:assert>
+              <sch:assert test="count(child::*[not(comment() or processing-instruction())]) = 0">An 
+                element with a @copyof attribute can only have comment or processing instruction
+                descendants.</sch:assert>
             </sch:rule>
           </constraint>
         </constraintSpec>
@@ -13775,9 +13920,9 @@
     <attList xmlns:xi="http://www.w3.org/2001/XInclude">
       <attDef ident="mm" usage="opt">
         <desc xml:lang="en">Used to describe tempo in terms of beats (often the meter signature denominator) per
-          minute, ala M.M. (Maelzel’s Metronome). Do not confuse this attribute with midi.bpm or
-          midi.mspb. In MIDI, a beat is always defined as a quarter note, *not the numerator of the
-          time signature or the metronomic indication*.</desc>
+          minute; e.g., M.M. (Maelzel’s Metronome) markings. Do not confuse this attribute with <att>midi.bpm</att> or 
+          <att>midi.mspb</att>. In MIDI, a beat is always defined as a quarter note, <emph>not the numerator of the
+          time signature or the metronomic indication</emph>.</desc>
         <datatype>
           <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.TEMPOVALUE"/>
         </datatype>
@@ -14194,34 +14339,22 @@
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Attributes for identifying the part in which the current feature appears.</desc>
     <attList xmlns:xi="http://www.w3.org/2001/XInclude">
       <attDef ident="part" usage="opt">
-        <desc xml:lang="en">Indicates the part in which the current feature should appear. Use '%all' when the
-          feature should occur in every part.</desc>
-        <datatype maxOccurs="unbounded">
-          <rng:data type="token">
-            <rng:param name="pattern">(%all|#[\i][\c]+)</rng:param>
-          </rng:data>
+        <desc xml:lang="en">Indicates the part in which the current feature should appear. Use 'all' when the feature
+          should occur in every part or 'none' when the feature should not appear in any part.</desc>
+        <datatype>
+          <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.PART"/>
         </datatype>
-        <constraintSpec ident="check_part_attr_all" scheme="schematron">
-          <constraint>
-            <sch:rule context="@part[some $i in tokenize(., '\s+') satisfies (matches($i, '^%all$'))]">
-              <sch:assert test="count(tokenize(., '\s+')) = 1">'%all' cannot be mixed with other
-                values.</sch:assert>
-            </sch:rule>
-          </constraint>
-        </constraintSpec>
       </attDef>
       <attDef ident="partstaff" usage="opt">
-        <desc xml:lang="en">Signifies the part staff on which a notated feature occurs. Use '%all' when the
+        <desc xml:lang="en">Signifies the part staff on which a notated feature occurs. Use 'all' when the
           feature should occur on every staff.</desc>
         <datatype maxOccurs="unbounded">
-          <rng:data type="token">
-            <rng:param name="pattern">(%all|\d+(-\d+)?)</rng:param>
-          </rng:data>
+          <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.PARTSTAFF"/>
         </datatype>
         <constraintSpec ident="check_partstaff_attr_all" scheme="schematron">
           <constraint>
-            <sch:rule context="@partstaff[some $i in tokenize(., '\s+') satisfies (matches($i, '^%all$'))]">
-              <sch:assert test="count(tokenize(., '\s+')) = 1">'%all' cannot be mixed with other
+            <sch:rule context="@partstaff[some $i in tokenize(., '\s+') satisfies (matches($i, '^all$'))]">
+              <sch:assert test="count(tokenize(., '\s+')) = 1">'all' cannot be mixed with other
                 values.</sch:assert>
             </sch:rule>
           </constraint>
@@ -14565,6 +14698,7 @@
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.cleffing.log"/>
       <memberOf key="att.duration.default"/>
+      <memberOf key="att.duration.ratio"/>
       <memberOf key="att.keySigDefault.log"/>
       <memberOf key="att.meterSigDefault.log"/>
       <memberOf key="att.octaveDefault"/>
@@ -14700,6 +14834,7 @@
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.cleffing.log"/>
       <memberOf key="att.duration.default"/>
+      <memberOf key="att.duration.ratio"/>
       <memberOf key="att.keySigDefault.log"/>
       <memberOf key="att.meterSigDefault.log"/>
       <memberOf key="att.notationType"/>
@@ -14743,8 +14878,29 @@
     </attList>
   </classSpec><classSpec rend="add" ident="att.staffGrp.log" module="MEI.shared" type="atts">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Logical domain attributes.</desc>
+  </classSpec><classSpec rend="add" ident="att.staffGrpIdent" module="MEI.shared" type="atts">
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Attributes for identifying the staff group associated with the current feature.</desc>
+    <attList xmlns:xi="http://www.w3.org/2001/XInclude">
+      <attDef ident="staffgrp" usage="opt">
+        <desc xml:lang="en">Signifies the staff group to which a control event applies. Mandatory when applicable.</desc>
+        <datatype maxOccurs="unbounded"> 
+          <rng:data type="positiveInteger"/>
+        </datatype>
+        <constraintSpec ident="check_staffgrpTarget" scheme="schematron">
+          <constraint>
+            <sch:rule context="@staffgrp">
+              <sch:assert role="warning" test="not(normalize-space(.) eq '')">@staffgrp attribute
+                should have content.</sch:assert>
+              <sch:assert role="warning" test="every $i in tokenize(., '\s+') satisfies $i=//mei:staffGrp/@n">Each
+                value in @staffgrp should correspond to the @n attribute of a staffGrp
+                element.</sch:assert>
+            </sch:rule>
+          </constraint>
+        </constraintSpec>
+      </attDef>
+    </attList>
   </classSpec><classSpec rend="add" ident="att.staffIdent" module="MEI.shared" type="atts">
-    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Attributes for identifying the staff associated with the current feature.</desc>
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Attributes for identifying the staff or staff group associated with the current feature.</desc>
     <attList xmlns:xi="http://www.w3.org/2001/XInclude">
       <attDef ident="staff" usage="opt">
         <desc xml:lang="en">Signifies the staff on which a notated event occurs or to which a control event
@@ -14908,6 +15064,29 @@
             </sch:rule>
           </constraint>
         </constraintSpec>
+      </attDef>
+      <attDef ident="stem.split" usage="opt">
+        <desc xml:lang="en">Determines if and how a stem should be split within a chord.</desc>
+        <constraintSpec ident="check_stem.split" scheme="schematron">
+          <constraint>
+            <sch:rule context="@stem.split">
+              <sch:assert role="error" test="not(parent::node()/local-name() = 'chord')">
+                @stem.split must not be used directly on chord elements.
+              </sch:assert>
+              <sch:assert role="error" test="self::node()/ancestor::mei:chord">
+                Split stem notes are expected to be chord notes.
+              </sch:assert>
+            </sch:rule>
+          </constraint>
+        </constraintSpec>
+        <valList type="closed">
+          <valItem ident="left">
+            <desc xml:lang="en">The stem branches off to the left.</desc>
+          </valItem>
+          <valItem ident="right">
+            <desc xml:lang="en">The stem branches off to the right.</desc>
+          </valItem>
+        </valList>
       </attDef>
       <attDef ident="stem.visible" usage="opt">
         <desc xml:lang="en">Determines whether a stem should be displayed.</desc>
@@ -15310,7 +15489,7 @@
       <attDef ident="lineheight" usage="opt">
         <desc xml:lang="en">Indicates line height in analogy to the CSS line-height property.</desc>
         <datatype>
-          <choice xmlns="http://relaxng.org/ns/structure/1.0"><ref name="data.MEASUREMENTTYPOGRAPHYUNSIGNED"/><ref name="data.PERCENT"/></choice>
+          <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.LINEHEIGHT"/>
         </datatype>
       </attDef>
     </attList>
@@ -15741,6 +15920,7 @@
   </classSpec><classSpec rend="add" predeclare="true" ident="model.repositoryLike" module="MEI.shared" type="model">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Groups elements that denote a corporate entity that holds a bibliographic item.</desc>
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">
+      <memberOf key="model.biblPart"/>
       <memberOf key="model.nameLike.place"/>
     </classes>
   </classSpec><classSpec rend="add" predeclare="true" ident="model.resourceLike" module="MEI.shared" type="model">
@@ -15944,6 +16124,7 @@
       <memberOf key="att.lang"/>
       <memberOf key="att.plist"/>
       <memberOf key="att.source"/>
+      <memberOf key="att.staffGrpIdent"/>
       <memberOf key="att.targetEval"/>
       <memberOf key="att.annot.anl"/>
       <memberOf key="att.annot.ges"/>
@@ -16039,6 +16220,36 @@
       </constraint>
     </constraintSpec><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The model of this element is based on the <ref target="https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-listBibl.html">listBibl</ref> element of the Text Encoding Initiative (TEI).</p>
+    </remarks></elementSpec><elementSpec rend="add" ident="biblFull" module="MEI.shared"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" versionDate="2022-05-18" xml:lang="en">structured bibliographic description</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Contains a structured bibliographic description in which many, 
+      but not all, components must appear in a specified order.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
+      <memberOf key="att.common"/>
+      <memberOf key="att.bibl"/>
+      <memberOf key="att.facsimile"/>
+      <memberOf key="att.lang"/>
+      <memberOf key="att.pointing"/>
+      <memberOf key="model.biblLike"/>
+    </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.identifierLike"/></zeroOrMore>
+      <ref xmlns="http://relaxng.org/ns/structure/1.0" name="titleStmt"/>
+      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="editionStmt"/></optional>
+      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="physDesc"/></optional>
+      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="physLoc"/></optional>
+      <ref xmlns="http://relaxng.org/ns/structure/1.0" name="pubStmt"/>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="seriesStmt"/></zeroOrMore>
+      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="notesStmt"/></optional>
+      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="sourceDesc"/></optional>
+      <rng:interleave>
+        <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="macro.profileDescPart"/></optional>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="relatedItem"/></zeroOrMore>
+        <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.workIdent"/></zeroOrMore>
+      </rng:interleave>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="extMeta"/></zeroOrMore>
+    </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
+      <p>This element shares its name with the Text Encoding Initiative (TEI) 
+        <ref target="https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-biblFull.html">biblFull</ref> 
+        element. Its content model is different, however. The MEI element accommodates a greater
+        number of sub-elements necessary for the description of music-related bibliographic
+        objects.</p>
     </remarks></elementSpec><elementSpec rend="add" ident="biblScope" module="MEI.shared"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">scope of citation</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Defines the scope of a bibliographic reference, for example as a
       list of page numbers, or a named subdivision of a larger work.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
@@ -16273,7 +16484,6 @@
       <memberOf key="att.datable"/>
       <memberOf key="att.facsimile"/>
       <memberOf key="att.lang"/>
-      <memberOf key="model.biblPart"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.headLike"/></zeroOrMore>
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.textPhraseLike.limited"/></choice></zeroOrMore>
@@ -16435,6 +16645,7 @@
       <memberOf key="att.dir.ges"/>
       <memberOf key="att.dir.log"/>
       <memberOf key="att.dir.vis"/>
+      <memberOf key="att.staffGrpIdent"/>
       <memberOf key="model.controlEventLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.textPhraseLike.limited"/><ref name="model.graphicPrimitiveLike"/><ref name="model.editLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
@@ -16465,8 +16676,8 @@
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.textPhraseLike.limited"/></choice></zeroOrMore>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The model of this element is based on the <ref target="https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-distributor.html">distributor</ref> element of the Text Encoding Initiative (TEI).</p>
-    </remarks></elementSpec><elementSpec rend="add" ident="div" module="MEI.shared"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">division</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Major structural division of text, such as a preface, chapter or
-      section.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
+    </remarks></elementSpec><elementSpec rend="add" ident="div" module="MEI.shared"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">division</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Major structural division of text, such as a preface, chapter,
+      section, or a text division within the score.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.basic"/>
       <memberOf key="att.classed"/>
       <memberOf key="att.facsimile"/>
@@ -16480,7 +16691,17 @@
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><ref name="model.headLike"/><ref name="model.milestoneLike.text"/></choice></zeroOrMore>
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><ref name="model.divLike"/><ref name="model.figureLike"/><ref name="model.textComponentLike"/><ref name="sp"/></choice><zeroOrMore><ref name="model.milestoneLike.text"/></zeroOrMore></zeroOrMore>
-    </content><attList><attDef ident="type" usage="opt">
+    </content><attList><attDef ident="flow" usage="opt">
+        <desc xml:lang="en">Specifies how the element is treated in terms of page flow: as inline element like a measure, or as block element like a system.</desc>
+        <valList type="closed">
+          <valItem ident="inline">
+            <desc xml:lang="en">A measure-like division.</desc>
+          </valItem>
+          <valItem ident="block">
+            <desc xml:lang="en">A system-like division.</desc>
+          </valItem>
+        </valList>
+      </attDef><attDef ident="type" usage="opt">
         <desc xml:lang="en">Characterizes the textual division in some sense, using any convenient classification
           scheme or typology that employs single-token labels.</desc>
         <datatype>
@@ -17045,7 +17266,7 @@
       <memberOf key="att.recordType"/>
       <memberOf key="att.targetEval"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <group xmlns="http://relaxng.org/ns/structure/1.0"><optional><choice><group><choice><ref name="model.respLikePart"/><ref name="respStmt"/></choice><zeroOrMore><choice><ref name="model.respLikePart"/><ref name="respStmt"/></choice></zeroOrMore><oneOrMore><ref name="model.titleLike"/></oneOrMore><zeroOrMore><choice><ref name="editor"/><ref name="model.identifierLike"/><ref name="respStmt"/></choice></zeroOrMore></group><group><oneOrMore><ref name="model.titleLike"/></oneOrMore><zeroOrMore><choice><ref name="model.respLikePart"/><ref name="model.identifierLike"/></choice></zeroOrMore></group></choice></optional><zeroOrMore><choice><ref name="model.annotLike"/><ref name="corpName"/></choice></zeroOrMore><zeroOrMore><ref name="model.editionLike"/><zeroOrMore><choice><ref name="model.identifierLike"/><ref name="editor"/><ref name="respStmt"/></choice></zeroOrMore></zeroOrMore><ref name="imprint"/><zeroOrMore><choice><ref name="imprint"/><ref name="extent"/></choice></zeroOrMore></group>
+      <group xmlns="http://relaxng.org/ns/structure/1.0"><optional><choice><group><choice><ref name="model.respLikePart"/><ref name="respStmt"/></choice><zeroOrMore><choice><ref name="model.respLikePart"/><ref name="respStmt"/></choice></zeroOrMore><oneOrMore><ref name="title"/></oneOrMore><zeroOrMore><choice><ref name="editor"/><ref name="model.identifierLike"/><ref name="respStmt"/></choice></zeroOrMore></group><group><oneOrMore><ref name="title"/></oneOrMore><zeroOrMore><choice><ref name="model.respLikePart"/><ref name="model.identifierLike"/></choice></zeroOrMore></group></choice></optional><zeroOrMore><choice><ref name="model.annotLike"/><ref name="corpName"/></choice></zeroOrMore><zeroOrMore><ref name="model.editionLike"/><zeroOrMore><choice><ref name="model.identifierLike"/><ref name="editor"/><ref name="respStmt"/></choice></zeroOrMore></zeroOrMore><ref name="imprint"/><zeroOrMore><choice><ref name="imprint"/><ref name="extent"/></choice></zeroOrMore></group>
     </content></elementSpec><elementSpec rend="add" ident="music" module="MEI.shared"><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Contains a single musical text of any kind, whether unitary or composite, for example, an
       etude, opera, song cycle, symphony, or anthology of piano solos.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
@@ -17190,8 +17411,10 @@
     </remarks></elementSpec><elementSpec rend="add" ident="p" module="MEI.shared"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">paragraph</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">One or more text phrases that form a logical prose passage.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
       <memberOf key="att.facsimile"/>
+      <memberOf key="att.horizontalAlign"/>
       <memberOf key="att.lang"/>
       <memberOf key="att.metadataPointing"/>
+      <memberOf key="att.verticalAlign"/>
       <memberOf key="att.xy"/>
       <memberOf key="model.pLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
@@ -17349,7 +17572,6 @@
       <memberOf key="att.common"/>
       <memberOf key="att.bibl"/>
       <memberOf key="att.facsimile"/>
-      <memberOf key="model.biblPart"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.headLike"/></zeroOrMore>
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><group><ref name="model.repositoryLike"/><zeroOrMore><ref name="model.identifierLike"/></zeroOrMore></group></zeroOrMore>
@@ -17601,6 +17823,7 @@
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.chordTableLike"/></optional>
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.symbolTableLike"/></zeroOrMore>
+      <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="clef"/></optional>
       <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.keySigLike"/></optional>
       <optional xmlns="http://relaxng.org/ns/structure/1.0"><ref name="model.meterSigLike"/></optional>
       <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><ref name="pgHead"/></zeroOrMore>
@@ -17644,7 +17867,7 @@
       <memberOf key="model.biblPart"/>
       <memberOf key="model.titlePagePart"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.identifierLike"/><ref name="model.locrefLike"/><ref name="model.milestoneLike.text"/><ref name="model.titleLike"/><ref name="editor"/><ref name="extent"/><ref name="respStmt"/><ref name="textLang"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.identifierLike"/><ref name="model.locrefLike"/><ref name="model.milestoneLike.text"/><ref name="editor"/><ref name="extent"/><ref name="respStmt"/><ref name="textLang"/><ref name="title"/></choice></zeroOrMore>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The model of this element is based on the <ref target="https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-series.html">series</ref> element of the Text Encoding Initiative (TEI).</p>
     </remarks></elementSpec><elementSpec rend="add" ident="space" module="MEI.shared"><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">A placeholder used to fill an incomplete measure, layer, etc. most often so that the
@@ -17790,24 +18013,6 @@
             less than or equal to the number of lines on the staff.</sch:assert>
         </sch:rule>
       </constraint>
-    </constraintSpec><constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="Check_tab_strings_lines" scheme="schematron">
-      <constraint>
-        <sch:rule context="mei:staffDef[@tab.strings and @lines]">
-          <sch:let name="countTokens" value="count(tokenize(normalize-space(@tab.strings), '\s'))"/>
-          <sch:assert test="$countTokens = @lines">The tab.strings attribute must have the same
-            number of values as there are staff lines.</sch:assert>
-        </sch:rule>
-      </constraint>
-    </constraintSpec><constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="Check_tab_strings_nolines" scheme="schematron">
-      <constraint>
-        <sch:rule context="mei:staffDef[@tab.strings and not(@lines)]">
-          <sch:let name="countTokens" value="count(tokenize(normalize-space(@tab.strings), '\s'))"/>
-          <sch:let name="thisstaff" value="@n"/>
-          <sch:assert test="$countTokens = preceding::mei:staffDef[@n=$thisstaff and @lines][1]/@lines">The
-            tab.strings attribute must have the same number of values as there are staff
-            lines.</sch:assert>
-        </sch:rule>
-      </constraint>
     </constraintSpec><constraintSpec xmlns:xi="http://www.w3.org/2001/XInclude" ident="Check_lines_color" scheme="schematron">
       <constraint>
         <sch:pattern>
@@ -17848,7 +18053,12 @@
         </sch:pattern>
       </constraint>
     </constraintSpec></elementSpec><elementSpec rend="add" ident="staffGrp" module="MEI.shared"><gloss xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">staff group</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">A group of bracketed or braced staves.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
-      <memberOf key="att.common"/>
+      <memberOf key="att.basic"/>
+      <memberOf key="att.labelled"/>
+      <memberOf key="att.linking"/>
+      <memberOf key="att.nInteger"/>
+      <memberOf key="att.responsibility"/>
+      <memberOf key="att.typed"/>
       <memberOf key="att.facsimile"/>
       <memberOf key="att.metadataPointing"/>
       <memberOf key="att.staffGrp.anl"/>
@@ -17923,6 +18133,7 @@
       <memberOf key="att.bibl"/>
       <memberOf key="att.facsimile"/>
       <memberOf key="att.lang"/>
+      <memberOf key="att.staffGrpIdent"/>
       <memberOf key="att.tempo.anl"/>
       <memberOf key="att.tempo.ges"/>
       <memberOf key="att.tempo.log"/>
@@ -17948,6 +18159,7 @@
       </constraint>
     </constraintSpec></elementSpec><elementSpec rend="add" ident="term" module="MEI.shared"><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Keyword or phrase which describes a resource.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
+      <memberOf key="att.authorized"/>
       <memberOf key="att.bibl"/>
       <memberOf key="att.dataPointing"/>
       <memberOf key="att.lang"/>
@@ -18110,9 +18322,9 @@
       <memberOf key="att.linking"/>
       <memberOf key="att.nInteger"/>
       <memberOf key="att.responsibility"/>
-      <memberOf key="model.titlePagePart"/>
+      <memberOf key="model.titleLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
-      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="macro.titlePart"/><ref name="model.editLike"/><ref name="model.titleLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
+      <zeroOrMore xmlns="http://relaxng.org/ns/structure/1.0"><choice><rng:text xmlns="http://www.tei-c.org/ns/1.0"/><ref name="model.editLike"/><ref name="macro.titlePart"/><ref name="model.titleLike"/><ref name="model.transcriptionLike"/></choice></zeroOrMore>
     </content><attList><attDef ident="type" usage="opt">
         <desc xml:lang="en">Characterizes this title component in some sense, using any convenient classification
           scheme or typology that employs single-token labels.</desc>
@@ -18251,28 +18463,16 @@
   </classSpec><classSpec rend="add" ident="att.stringtab" module="MEI.stringtab" type="atts">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">String tablature string and fret information.</desc>
     <attList xmlns:xi="http://www.w3.org/2001/XInclude">
-      <attDef ident="tab.fing" usage="opt">
-        <desc xml:lang="en">This attribute is deprecated and will be removed in a future version. Indicates which finger, if any, should be used to play an individual string. The index, middle, ring, and little fingers are represented by the values 1-4, while <val>t</val> is for the thumb. The values <val>x</val> and <val>o</val> indicate muffled and open strings, respectively.</desc>
-        <datatype>
-          <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.FINGER.FRET"/>
-        </datatype>
-      </attDef>
       <attDef ident="tab.fret" usage="opt">
-        <desc xml:lang="en">Records the location at which a string should be stopped against a fret.</desc>
+        <desc xml:lang="en">Records the location at which a string should be stopped against a fret. The value <val>0</val> (zero) indicates the open string. The value <val>omit</val> indicates an omitted string that does not sound.</desc>
         <datatype>
-          <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.FRETNUMBER"/>
+          <choice xmlns="http://relaxng.org/ns/structure/1.0"><ref name="data.FRETNUMBER"/><ref name="data.FRETNUMBER.omit"/></choice>
         </datatype>
       </attDef>
       <attDef ident="tab.line" usage="opt">
         <desc xml:lang="en">Used in German lute tablature in cases where vertical positioning deviates from the norm which can be specified by <att>tab.align</att>. Indicates the position of the tab note on one of the horizontal strands corresponding to the <att>lines</att> attribute on <gi scheme="MEI">staffDef</gi>. (Note that in this case, the lines are conceptual rather than visible).</desc>
         <datatype>
           <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.CLEFLINE"/>
-        </datatype>
-      </attDef>
-      <attDef ident="tab.string" usage="opt">
-        <desc xml:lang="en">This attribute is deprecated in favor of <att>tab.course</att> and will be removed in a future version. Records which string is to be played.</desc>
-        <datatype>
-          <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.STRINGNUMBER"/>
         </datatype>
       </attDef>
       <attDef ident="tab.course" usage="opt">
@@ -18289,29 +18489,6 @@
         <desc xml:lang="en">Records fret position.</desc>
         <datatype>
           <rng:data type="positiveInteger"/>
-        </datatype>
-      </attDef>
-    </attList>
-  </classSpec><classSpec rend="add" ident="att.stringtab.tuning" module="MEI.stringtab" type="atts">
-    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">This collection of attributes is deprecated in favor of the new <gi scheme="MEI">tuning</gi> element and will be removed in a future version. String tablature tuning information.</desc>
-    <attList xmlns:xi="http://www.w3.org/2001/XInclude">
-      <attDef ident="tab.strings" usage="opt">
-        <desc xml:lang="en">This attribute is deprecated in favor of the new <gi scheme="MEI">tuning</gi> element and will be removed in a future version. Provides a *written* pitch and octave for each open string or course of
-          strings.</desc>
-        <datatype>
-          <list xmlns="http://relaxng.org/ns/structure/1.0"><oneOrMore><rng:data xmlns="http://www.tei-c.org/ns/1.0" type="token">
-                <rng:param name="pattern">
-                  [a-g][0-9](s|f|ss|x|ff|xs|sx|ts|tf|n|nf|ns|su|sd|fu|fd|nu|nd|1qf|3qf|1qs|3qs)?([a-g][0-9](s|f|ss|x|ff|xs|sx|ts|tf|n|nf|ns|su|sd|fu|fd|nu|nd|1qf|3qf|1qs|3qs)?)*</rng:param>
-              </rng:data></oneOrMore></list>
-        </datatype>
-      </attDef>
-      <attDef ident="tab.courses" usage="opt">
-        <desc xml:lang="en">This attribute is deprecated in favor of the new <gi scheme="MEI">tuning</gi> element and will be removed in a future version. Provides a *written* pitch and octave for each open string or course of strings.</desc>
-        <datatype>
-          <list xmlns="http://relaxng.org/ns/structure/1.0"><oneOrMore><rng:data xmlns="http://www.tei-c.org/ns/1.0" type="token">
-                <rng:param name="pattern">
-                  [a-g][0-9](s|f|ss|x|ff|xs|sx|ts|tf|n|nf|ns|su|sd|fu|fd|nu|nd|1qf|3qf|1qs|3qs)?([a-g][0-9](s|f|ss|x|ff|xs|sx|ts|tf|n|nf|ns|su|sd|fu|fd|nu|nd|1qf|3qf|1qs|3qs)?)*</rng:param>
-              </rng:data></oneOrMore></list>
         </datatype>
       </attDef>
     </attList>
@@ -18334,19 +18511,13 @@
   </classSpec><elementSpec rend="add" ident="barre" module="MEI.stringtab"><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">A barre in a chord tablature grid.</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
       <memberOf key="att.startEndId"/>
+      <memberOf key="att.stringtab"/>
+      <memberOf key="att.fing.finger"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <empty/>
-    </content><attList><attDef ident="fret" usage="opt">
-        <desc xml:lang="en">This attribute is deprecated in favor of <att>tab.fret</att>, and will be removed in a future version. Records the location at which the strings should be stopped against a fret in a fretboard diagram. This may or may not be the same as the actual location on the fretboard of the instrument in performance.</desc>
-        <datatype>
-          <rng:data type="positiveInteger">
-            <rng:param name="minInclusive">1</rng:param>
-            <rng:param name="maxInclusive">5</rng:param>
-          </rng:data>
-        </datatype>
-      </attDef></attList><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
+    </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
       <p>The <att>startid</att> and <att>endid</att> attributes are used to indicate the <gi scheme="MEI">chordMember</gi> elements on which the barre starts and finishes
-        respectively. The fret at which the barre should be created is recorded by the <att>fret</att>
+        respectively. The fret at which the barre should be created is recorded by the <att>tab.fret</att>
         attribute.</p>
     </remarks></elementSpec><elementSpec rend="add" ident="course" module="MEI.stringtab"><gloss xmlns:xi="http://www.w3.org/2001/XInclude">individual course tuning information</gloss><desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Describes the tuning of a course on a stringed instrument (<abbr>e.g.</abbr>, guitar, lute).</desc><classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.common"/>
@@ -18373,7 +18544,6 @@
       <memberOf key="att.tabDurSym.vis"/>
       <memberOf key="att.tabDurSym.ges"/>
       <memberOf key="att.tabDurSym.anl"/>
-      <memberOf key="model.eventLike"/>
     </classes><content xmlns:xi="http://www.w3.org/2001/XInclude">
       <empty/>
     </content><remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
@@ -19107,9 +19277,11 @@
         </valList>
       </attDef>
       <attDef ident="beam.slope" usage="opt">
-        <desc xml:lang="en">Captures beam slope.</desc>
+        <desc xml:lang="en">Records the slope of a beam; e.g., in terms of MEI virtual units. Positive values 
+          indicate upward slope, negative values indicate slope downward, and a zero value indicates the beam 
+          is horizontal.</desc>
         <datatype>
-          <rng:data type="decimal"/>
+          <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.MEASUREMENTSIGNED"/>
         </datatype>
       </attDef>
     </attList>
@@ -20138,7 +20310,8 @@
       <memberOf key="att.xy"/>
     </classes>
   </classSpec><classSpec rend="add" ident="att.note.vis" module="MEI.visual" type="atts">
-    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Visual domain attributes.</desc>
+    <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Visual domain attributes. <att>glyph.name</att> and <att>glyph.num</att>
+      describe the entirety of the note, while <att>head.shape</att> encodes the head only.</desc>
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">
       <memberOf key="att.altSym"/>
       <memberOf key="att.color"/>
@@ -20732,6 +20905,14 @@
           <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.STAFFREL.basic"/>
         </datatype>
       </attDef>
+      <attDef ident="bracket.slope" usage="opt">
+         <desc xml:lang="en">Records the slope of a bracket; e.g., in terms of MEI virtual units. Positive 
+           values indicate upward slope, negative values indicate slope downward, and a zero value indicates 
+           the bracket is horizontal.</desc>
+        <datatype>
+          <ref xmlns="http://relaxng.org/ns/structure/1.0" name="data.MEASUREMENTSIGNED"/>
+        </datatype>
+      </attDef>
       <attDef ident="bracket.visible" usage="opt">
         <desc xml:lang="en">States whether a bracket should be rendered with a tuplet.</desc>
         <datatype>
@@ -20750,6 +20931,10 @@
         </valList>
       </attDef>
     </attList>
+    <remarks xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">
+      <p>The value in <att>bracket.slope</att> is independent of the slope of the beam (if any) encompassing 
+        the events of the tuplet.</p>
+    </remarks>
   </classSpec><classSpec rend="add" ident="att.tupletSpan.vis" module="MEI.visual" type="atts">
     <desc xmlns:xi="http://www.w3.org/2001/XInclude" xml:lang="en">Visual domain attributes.</desc>
     <classes xmlns:xi="http://www.w3.org/2001/XInclude">

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Reproduce the tiny ffi test font committed beside this script."""
 
-from pathlib import Path
-from copy import deepcopy
 import json
+from copy import deepcopy
+from pathlib import Path
 
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder

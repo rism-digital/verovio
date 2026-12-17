@@ -1,7 +1,7 @@
-"""MusicXML export checks for the musicxml-export directory of the test suite."""
+"""MusicXML export checks for the _musicxml-export directory of the test suite."""
 
-from difflib import unified_diff
 import os
+from difflib import unified_diff
 
 from lxml import etree
 

@@ -14,10 +14,11 @@
 
 //--------------------------------------------------------------------------------
 
+#include "clipboard.h"
 #include "doc.h"
 #include "view.h"
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 namespace vrv {
 
@@ -29,19 +30,7 @@ class Cursor;
 
 class EditorToolkit {
 public:
-    EditorToolkit(Doc *doc, View *view)
-    {
-        m_doc = doc;
-        m_view = view;
-        m_editStatus.reset();
-
-        m_selectionId = "";
-        m_selectionClassId = UNSPECIFIED;
-        m_selectionSecondaryId = "";
-        m_cursor = NULL;
-
-        m_options = 0;
-    }
+    EditorToolkit(Doc *doc, View *view);
     virtual ~EditorToolkit() {}
 
     /**
@@ -51,11 +40,11 @@ public:
     /**
      * Get status of the editor (undo, selection, etc.)
      */
-    virtual std::string EditStatus() { return m_editStatus.json(); }
+    virtual std::string EditStatus() { return m_editStatus.dump(2); }
     /**
      * Get response on the last editor function used
      */
-    virtual std::string EditResponse() { return m_editResponse.json(); }
+    virtual std::string EditResponse() { return m_editResponse.dump(2); }
 
     /**
      * Increase the option change count
@@ -68,7 +57,7 @@ protected:
     bool AppendChild(std::string &elementId, const std::string &elementName, bool unique);
     bool InsertBefore(std::string &elementId, const std::string &elementName);
     bool InsertAfter(std::string &elementId, const std::string &elementName);
-    Object *GetElement(const std::string &elementId);
+    Object *GetElement(const std::string &elementId, bool logError = true);
     Object *PrepareInsertion(Object *parent, const std::string &elementName);
     Object *ResolveElement(std::string &elementId, bool chain = true);
     bool InsertMode() const { return (m_cursor); }
@@ -83,11 +72,15 @@ protected:
 
     Doc *m_doc;
     View *m_view;
-    jsonxx::Object m_editStatus;
-    jsonxx::Object m_editResponse;
+    nlohmann::json m_editStatus;
+    nlohmann::json m_editResponse;
 
     /** Record option changes  */
     int m_options;
+
+#ifndef NO_EDIT_SUPPORT
+    Clipboard m_clipboard;
+#endif
 };
 } // namespace vrv
 

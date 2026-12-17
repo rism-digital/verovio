@@ -75,6 +75,7 @@ public:
     FunctorCode VisitSlur(Slur *slur) override;
     FunctorCode VisitSpace(Space *space) override;
     FunctorCode VisitStaff(Staff *staff) override;
+    FunctorCode VisitStaffAlignment(StaffAlignment *staffAlignment) override;
     FunctorCode VisitStaffDef(StaffDef *staffDef) override;
     FunctorCode VisitStem(Stem *stem) override;
     FunctorCode VisitSyl(Syl *syl) override;
@@ -145,6 +146,7 @@ public:
     FunctorCode VisitRest(Rest *rest) override;
     FunctorCode VisitScoreDef(ScoreDef *scoreDef) override;
     FunctorCode VisitSystem(System *system) override;
+    FunctorCode VisitTempo(Tempo *tempo) override;
     FunctorCode VisitTuplet(Tuplet *tuplet) override;
     FunctorCode VisitTupletBracket(TupletBracket *tupletBracket) override;
     FunctorCode VisitTupletNum(TupletNum *tupletNum) override;

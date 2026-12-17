@@ -62,6 +62,22 @@ void Tempo::Reset()
     this->ResetMmTempo();
 }
 
+void Tempo::CacheLayout(bool restore)
+{
+    if (restore) {
+        m_drawingXRels = m_cachedXRels;
+    }
+    else {
+        m_cachedXRels = m_drawingXRels;
+    }
+}
+
+void Tempo::ResetCachedLayout()
+{
+    ControlElement::ResetCachedLayout();
+    m_cachedXRels.clear();
+}
+
 bool Tempo::IsSupportedChild(ClassId classId)
 {
     static const std::vector<ClassId> supported{ LB, REND, SYMBOL, TEXT };
@@ -117,12 +133,8 @@ double Tempo::CalcTempo(const AttMmTempo *attMmTempo)
     if (attMmTempo->HasMmUnit() && (attMmTempo->GetMmUnit() > DURATION_breve)) {
         mmUnit = pow(2, (int)attMmTempo->GetMmUnit() - 2);
     }
-    if (attMmTempo->HasMmDots()) {
-        double dotsUnit = 0.0;
-        for (int d = 0; d < attMmTempo->GetMmDots(); d++) {
-            dotsUnit += mmUnit / 4.0 / pow(2, d);
-        }
-        mmUnit -= dotsUnit;
+    if (attMmTempo->HasMmDots() && (attMmTempo->GetMmDots() > 0)) {
+        mmUnit /= 2.0 - pow(2.0, -attMmTempo->GetMmDots());
     }
     if (mmUnit > 0) tempo = mm * 4.0 / mmUnit;
 

@@ -357,7 +357,7 @@ void Page::ResetAligners()
                 DurationInterface *interface = longestDur->GetDurationInterface();
                 assert(interface);
                 longestActualDur = interface->GetActualDur();
-                // LogDebug("Longest duration is DUR_* code %d", longestActualDur);
+                // LogDebug("Longest duration is DUR_* code {}", longestActualDur);
             }
         }
 
@@ -496,14 +496,19 @@ void Page::LayOutHorizontally()
     this->Process(alignMeasures);
 }
 
-void Page::LayOutHorizontallyWithCache(bool restore)
+bool Page::LayOutHorizontallyWithCache(bool restore)
 {
     Doc *doc = vrv_cast<Doc *>(this->GetFirstAncestor(DOC));
     assert(doc);
 
+    // Drawing a page creates the alignments again, so create them again for this page before restoring them
+    if (restore) this->ResetAligners();
+
     CacheHorizontalLayoutFunctor cacheHorizontalLayout(doc);
     cacheHorizontalLayout.SetRestore(restore);
     this->Process(cacheHorizontalLayout);
+
+    return !cacheHorizontalLayout.HasMismatch();
 }
 
 void Page::LayOutVertically()

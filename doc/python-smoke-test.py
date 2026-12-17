@@ -4,7 +4,7 @@ This validates that the extension imports, packaged resource files are
 discoverable, and a trivial render returns SVG on the active interpreter.
 """
 
-import importlib.resources as resources
+from importlib import resources
 
 import verovio
 

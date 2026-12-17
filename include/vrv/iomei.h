@@ -650,14 +650,14 @@ public:
     MEIOutputExtended(Doc *doc);
     ///@}
 
-    jsonxx::Object ExportScoreDef();
-    jsonxx::Object ExportStaffGrp(ScoreDef *scoreDef);
-    jsonxx::Object ExportStaffDef(ScoreDef *scoreDef, int staffN);
-    jsonxx::Object ExportMeterSig(ScoreDef *scoreDef);
-    jsonxx::Object ExportKeySig(ScoreDef *scoreDef);
+    nlohmann::json ExportScoreDef();
+    nlohmann::json ExportStaffGrp(ScoreDef *scoreDef);
+    nlohmann::json ExportStaffDef(ScoreDef *scoreDef, int staffN);
+    nlohmann::json ExportMeterSig(ScoreDef *scoreDef);
+    nlohmann::json ExportKeySig(ScoreDef *scoreDef);
 
 private:
-    jsonxx::Object ToJson(const pugi::xml_document &doc);
+    nlohmann::json ToJson(const pugi::xml_document &doc);
 };
 
 //----------------------------------------------------------------------------
@@ -1101,18 +1101,18 @@ public:
     MEIInputExtended(Doc *doc);
     ///@}
 
-    void ImportScoreDef(const jsonxx::Object &scoreDef);
+    void ImportScoreDef(const nlohmann::json &scoreDef);
 
-    void ImportStaffGrp(const jsonxx::Object &staffGrp, ScoreDef *scoreDef);
+    void ImportStaffGrp(const nlohmann::json &staffGrp, ScoreDef *scoreDef);
 
-    void ImportStaffDef(const jsonxx::Object &staffDef, ScoreDef *scoreDef, int staffN);
+    void ImportStaffDef(const nlohmann::json &staffDef, ScoreDef *scoreDef, int staffN);
 
-    void ImportMeterSigOrGrpIntoLayer(Layer *layer, const jsonxx::Object &meterSig);
+    void ImportMeterSigOrGrpIntoLayer(Layer *layer, const nlohmann::json &meterSig);
 
-    void ImportKeySigIntoLayer(Layer *layer, const jsonxx::Object &keySig);
+    void ImportKeySigIntoLayer(Layer *layer, const nlohmann::json &keySig);
 
 private:
-    pugi::xml_document FromJson(const jsonxx::Object &json);
+    pugi::xml_document FromJson(const nlohmann::json &json);
 };
 
 } // namespace vrv

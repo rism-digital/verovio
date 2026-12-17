@@ -1,7 +1,7 @@
 //
 // Programmer:    Craig Stuart Sapp <craig@ccrma.stanford.edu>
 // Creation Date: Sat Aug  8 12:24:49 PDT 2015
-// Last Modified: Sat Sep 19 01:18:54 CEST 2026
+// Last Modified: Wed Dec  9 20:12:47 CET 2026
 // Filename:      min/humlib.h
 // URL:           https://github.com/craigsapp/humlib/blob/master/min/humlib.h
 // Syntax:        C++11
@@ -1558,6 +1558,7 @@ class HumdrumToken : public std::string, public HumHash {
 		bool     isModernKeySignature      (void);
 		bool     isOriginalKeySignature    (void);
 		bool     isKeyDesignation          (void);
+		bool     isUndefinedKey            (void);
 		bool     isTimeSignature           (void);
 		bool     isMetricSymbol            (void);
 		bool     isMeterSymbol             (void) { return isMetricSymbol(); }
@@ -6181,6 +6182,7 @@ class Tool_autocadence : public HumTool {
 		bool        run                 (const std::string& indata, std::ostream& out);
 		bool        run                 (HumdrumFile& infile, std::ostream& out);
 		void        initialize          (void);
+		void        finally             (void);
 
 	protected:
 		void        processFile         (HumdrumFile& infile);
@@ -6238,7 +6240,6 @@ class Tool_autocadence : public HumTool {
 		bool        getCadenceEndSliceNotes    (HTp& endL, HTp& endU, int count, HumdrumFile& infile,
 		                                        int lindex, int vindex, int pindex);
 		void        prepareDissonances         (HumdrumFile& infile);
-		void        prepareDissonancesForLine  (HumdrumLine& iline, HumdrumLine& dline);
 		void        identifySuspensionsAndAgents(HumdrumFile& infile);
 		std::string sortUniqueChars            (const std::string& input);
 		void        fillInMajorMinor           (HumdrumFile& infile);
@@ -6246,11 +6247,29 @@ class Tool_autocadence : public HumTool {
 		int         getSignedSemitoneHarmonic  (HTp lower, HTp upper);
 		std::string getIntervalName            (const std::string& b40);
 		std::string getTriadData               (HumdrumFile& infile, int line);
-		std::string getCadenceLabel            (const std::string& cvflabel, HumdrumFile& infile, int index);
-		void        prepareAuthenticBAnalyses  (HumdrumFile& infile);
+		std::string getCadenceLabel            (const std::string& cvflabel);
+		std::string getCadenceDisplayText      (const std::string& label);
+		void        prepareCadenzeSempliciAnalyses (HumdrumFile& infile);
 		void        prepareClosingCounts       (HumdrumFile& infile);
-		void        prepareExtremisBassizans   (HumdrumFile& infile);
-		bool        meetsAuthenticBCriteria    (HumdrumFile& infile, int index);
+		void        prepareExtremisBass        (HumdrumFile& infile);
+		void        prepareAverageNoteDuration (HumdrumFile& infile);
+		void        prepareMensurationChanges  (HumdrumFile& infile);
+		void        preparePlineAttacks        (HumdrumFile& infile);
+		void        prepareMetricPositions     (HumdrumFile& infile);
+		bool        meetsCadenzeSempliciCriteria (HumdrumFile& infile, int index);
+		double      getCadenzeSempliciStrength (HumdrumFile& infile, int index,
+		                                        const std::string& cvflabel);
+		std::string getCadenzeSempliciStrengthText (double strength);
+		std::string getCadenzeSempliciCategory (double strength);
+		std::string writeCadenzeSempliciLine (std::ostream& out, const std::string& label,
+		                                        double strength);
+		bool        hasFifthAsHighestNote      (HumdrumFile& infile, int index);
+		bool        hasLongArrivalNotes        (HumdrumFile& infile, int index);
+		bool        hasRealVoiceBassizans      (HumdrumFile& infile, int index);
+		bool        hasMensurationChange       (HumdrumFile& infile, int index);
+		bool        hasPlineAfterArrival       (HumdrumFile& infile, int index);
+		bool        hasDoubleBarEnding         (HumdrumFile& infile, int index);
+		int         getMetricPositionPoints    (int index);
 		bool        hasIncorrectBassizans      (int index);
 		bool        hasClosingVoicesAtArrival  (int index);
 		bool        hasNoEnsuingSuspension     (HumdrumFile& infile, int index);
@@ -6345,6 +6364,32 @@ class Tool_autocadence : public HumTool {
 		// e.g. 4 or -5).  0 means no interval / rest.
 		std::vector<int> m_extremisLastmel;
 
+		// m_extremisPrevB40: base-40 pitch of the previous extremis lowest-line
+		// event, stored on the line where the following event starts.
+		// 0 means no previous note (start of piece or after a rest).
+		std::vector<int> m_extremisPrevB40;
+
+		// m_extremisB40: base-40 pitch of the extremis lowest-line event that
+		// starts on each line (0 when no event starts there, or a rest).
+		std::vector<int> m_extremisB40;
+
+		// m_averageNoteDuration: mean tied duration (in quarter notes) of all
+		// note attacks in the piece, used by the Cadenze Semplici soft criteria.
+		double m_averageNoteDuration = 0.0;
+
+		// m_mensurationChanges: true on interpretation lines where a **kern
+		// spine changes its *M, *met or *omet value.
+		std::vector<bool> m_mensurationChanges;
+
+		// m_plineAttacks: for each data line, true by track (index 0 unused)
+		// when that voice starts a poetic line (*pline) on that line.
+		// Empty for non-data lines.
+		std::vector<std::vector<bool>> m_plineAttacks;
+
+		// m_metricPositions: metpos value of each line (1 for the start of
+		// a measure, larger for weaker positions, 0 for none).
+		std::vector<int> m_metricPositions;
+
 		bool m_hasSuspensionMarkersQ = false;
 
 		// options:
@@ -6369,6 +6414,7 @@ class Tool_autocadence : public HumTool {
 		bool m_repeatQ                  = false; // -r: allow repeated notes
 		bool m_infoQ                    = false; // -i print info only
 		bool m_tableQ                   = false; // -t: print cadence-type count table
+		int  m_authenticLabels          = 1;     // -a: Authentic cadence label mode (0-4, default 1; 0 = skip semplici analysis)
 		bool m_fileQ                    = false; // -f print filename info
 		bool m_lastQ                    = false;  // -L
 		bool m_markupQ                  = false; // -M
@@ -6378,6 +6424,7 @@ class Tool_autocadence : public HumTool {
 
 		int         m_cadenceCount = 0;
 		std::map<std::string, int> m_cadenceTypeCounts;
+		bool        m_deferTableQ = false; // -t: print table once in finally()
 		std::string m_marker = "@";
 		std::string m_suspensionMarker = "N";
 		std::string m_suspensionColor  = "crimson";
@@ -6555,101 +6602,6 @@ class Tool_bstyle : public HumTool {
 	private:
 		bool  m_removeQ = false;  // used with -r option
 
-};
-
-
-class Tool_cadential_rhythm_profiler : public HumTool {
-	public:
-		         Tool_cadential_rhythm_profiler (void);
-		        ~Tool_cadential_rhythm_profiler () {};
-
-		bool     run                 (HumdrumFileSet& infiles);
-		bool     run                 (HumdrumFile& infile);
-		bool     run                 (const std::string& indata, std::ostream& out);
-		bool     run                 (HumdrumFile& infile, std::ostream& out);
-		bool     runFromArguments    (void);
-		void     finally             (void);
-
-	protected:
-		class WindowSpec {
-			public:
-				std::string m_id;
-				bool        m_measureQ = false;
-				double      m_minims   = 0.0;
-		};
-
-		class RatioAccum {
-			public:
-				double m_sumBefore = 0.0;
-				int    m_count     = 0;
-		};
-
-		class TypeStats {
-			public:
-				int m_numCadences = 0;
-				std::set<std::string> m_pieces;
-				std::map<std::string, RatioAccum> m_metrics;
-		};
-
-		void     initialize          (void);
-		void     processFile         (HumdrumFile& infile);
-		void     collectInputFiles   (std::vector<std::string>& files);
-		void     collectKernFiles    (const std::string& path,
-		                              std::vector<std::string>& files);
-		class CadenceHit {
-			public:
-				std::string m_label;
-				std::string m_cvf;
-				HumNum      m_arrivalTime = 0;
-		};
-
-		void     prepareWindows      (void);
-		void     fillCadenceHitsFromAutocadence(HumdrumFile& infile,
-		                              std::vector<CadenceHit>& hits);
-		std::string cadenceTypeName  (const CadenceHit& hit);
-		std::string normalizeCadenceLabel(const std::string& raw);
-		std::string extractCvfPair   (HumdrumLine& line);
-		std::string extractLayoutText(const std::string& token);
-		int      findLineAtTime      (HumdrumFile& infile, HumNum time);
-		void     fillPartAttackTimes (HumdrumFile& infile,
-		                              std::map<int, std::vector<HumNum> >& partTimes,
-		                              std::vector<int>& tracks);
-		void     fillCompositeAttackTimes(HumdrumFile& infile,
-		                              std::vector<HumNum>& times);
-		void     fillCompositeAttackTimesLocal(HumdrumFile& infile,
-		                              std::vector<HumNum>& times);
-		HumNum   getMeasureDuration  (HumdrumFile& infile, int line);
-		HumNum   windowDuration      (const WindowSpec& window, HumNum measureDur);
-		int      countAttacksInWindow(const std::vector<HumNum>& times,
-		                              HumNum t0, HumNum t1,
-		                              bool includeStart, bool includeEnd);
-		void     accumulateRatios    (TypeStats& stats, const std::string& metricId,
-		                              int beforeCount, int afterCount);
-		void     analyzeCadence      (TypeStats& stats, HumNum arrival,
-		                              HumNum measureDur,
-		                              const std::map<int, std::vector<HumNum> >& partTimes,
-		                              const std::vector<int>& tracks,
-		                              const std::vector<HumNum>& compositeTimes);
-		void     writeCsv            (std::ostream& out);
-		void     sortCadenceTypes    (std::vector<std::string>& types);
-		int      cadenceVariantRank  (const std::string& name);
-		std::string cadenceBaseName  (const std::string& name);
-		std::string csvEscape        (const std::string& value);
-		std::string formatRatio      (double value);
-		std::vector<std::string> metricColumnIds(void);
-
-	private:
-		std::map<std::string, TypeStats> m_stats;
-		int         m_totalCadences = 0;
-		bool        m_initializedQ  = false;
-
-		std::vector<WindowSpec> m_windows;
-		std::string m_grouping;
-		std::string m_outputFile;
-		int         m_precision     = 6;
-		bool        m_verboseQ      = false;
-		int         m_arrivalSide   = 1;
-		double      m_minimDur      = 2.0;
 };
 
 
@@ -7816,6 +7768,9 @@ class Tool_deg : public HumTool {
 		std::string     createDegInterpretation  (const std::string& degtok, int refLine, bool addPreSpine);
 		std::string     printDegInterpretation   (const std::string& interp, HumdrumFile& infile, int lineIndex);
 		void            getModeAndTonic          (std::string& mode, int& b40tonic, const std::string& token);
+		std::string     normalizeKeyOption       (const std::string& key);
+		bool            isValidKeyOption         (const std::string& key);
+		bool            hasValidKeyOptions       (void);
 
 		bool            isDegAboveLine           (HumdrumFile& infile, int lineIndex);
 		bool            isDegArrowLine           (HumdrumFile& infile, int lineIndex);
@@ -7935,6 +7890,9 @@ class Tool_dissonant : public HumTool {
 		bool     run               (HumdrumFile& infile);
 		bool     run               (const string& indata, ostream& out);
 		bool     run               (HumdrumFile& infile, ostream& out);
+
+		void     getDissonanceLabels(HumdrumFile& infile,
+		                            vector<vector<string>>& results);
 
 	protected:
 		void    doAnalysis         (vector<vector<string> >& results,
@@ -8532,8 +8490,6 @@ class Tool_extremis : public HumTool {
 		bool        run              (const std::string& indata, std::ostream& out);
 		bool        run              (HumdrumFile& infile, std::ostream& out);
 
-	protected:
-
 		// SynthEvent describes a single note (or rest) of the synthetic
 		// extreme-pitch spine.  Each event spans a range of input data
 		// lines that share the same extreme pitch, and which together
@@ -8547,6 +8503,12 @@ class Tool_extremis : public HumTool {
 			int    b40       = 0; // base-40 pitch (0 means rest)
 			bool   isRest    = true;
 		};
+
+		void        getEvents        (HumdrumFile& infile,
+		                              std::vector<SynthEvent>& events,
+		                              bool wantHigh = false);
+
+	protected:
 
 		void        initialize          (void);
 		void        processFile         (HumdrumFile& infile);
@@ -9902,6 +9864,88 @@ class Tool_metlev : public HumTool {
 
 
 
+class Tool_metpos : public HumTool {
+	public:
+		         Tool_metpos         (void);
+		        ~Tool_metpos         () {};
+
+		bool     run                 (HumdrumFileSet& infiles);
+		bool     run                 (HumdrumFile& infile);
+		bool     run                 (const std::string& indata, std::ostream& out);
+		bool     run                 (HumdrumFile& infile, std::ostream& out);
+
+		void     getMetricPositions  (HumdrumFile& infile, std::vector<int>& positions);
+		int      getMetricPosition   (HumNum position, HumNum duration = 0);
+		bool     setMeter            (const std::string& meter, int lineNumber = 0);
+
+	protected:
+		void     initialize          (void);
+		void     processFile         (HumdrumFile& infile);
+		bool     processLine         (HumdrumFile& infile, int index);
+		bool     processInterpretation(HumdrumFile& infile, int index,
+		                              const std::vector<std::string>& fields);
+		bool     processTandem       (HumdrumFile& infile, int index,
+		                              const std::vector<std::string>& fields);
+		void     processBarline      (HumdrumFile& infile, int index,
+		                              const std::vector<std::string>& fields);
+		bool     processData         (HumdrumFile& infile, int index);
+		void     emit                (const std::string& text);
+		void     printAnacrusis      (HumNum endTime);
+		std::string getPositionText  (int index, HumNum position);
+		int      getGridPosition     (HumNum position);
+		HumNum   getShortestDuration (HumdrumFile& infile, int index);
+		void     useHierarchy        (int beats, HumNum duration);
+		void     updateMeasureHierarchy(HumNum length);
+		void     usePulse            (HumNum duration);
+		static int getSignBeats      (const std::string& sign);
+
+		static std::vector<int> makeTemplate(int size, int base,
+		                              const std::vector<int>& divisors);
+
+	private:
+		// Command-line meter (-m), such as "3/4".
+		std::string m_meterOption;
+
+		// Measure duration (in quarter notes) and number of beats of the
+		// active time signature (0 when the meter is not handled).
+		HumNum   m_signatureDuration;
+		int      m_signatureBeats = 0;
+
+		// Active original (*omet) and modern (*met) mensuration signs, the
+		// text inside the parentheses.
+		std::string m_omet;
+		std::string m_met;
+
+		// Hierarchy used by getMetricPosition(): the duration of the
+		// measure (in quarter notes), and whether it is binary (2-beat and
+		// 4-beat meters) or a semibreve pulse (measures without a regular
+		// organization).  Otherwise m_template holds the hierarchy of the
+		// measure, and all are empty for meters that are not handled.
+		HumNum   m_measureDuration;
+		bool     m_binaryQ = false;
+		bool     m_pulseQ = false;
+		const std::vector<int>* m_template = NULL;
+
+		bool     m_firstBarYet = false;
+		bool     m_firstInterpretationYet = false;
+		HumNum   m_barStart;
+		HumNum   m_barEnd;
+
+		// Time of the next barline (or the end of the music) after each line.
+		std::vector<HumNum> m_nextBarTime;
+
+		// Records before the first barline, printed once the next barline
+		// is known so that pickup notes count back from the end of the
+		// measure.  The second value is the line index of a data record,
+		// or -1 for other records.
+		std::vector<std::pair<std::string, int>> m_anacrusis;
+		HumdrumFile* m_infile = NULL;
+
+		// Metric position printed for each line (0 for none).
+		std::vector<int> m_lineValues;
+};
+
+
 class Tool_mint : public HumTool {
 
 	public:
@@ -10651,6 +10695,7 @@ class Tool_musicxml2hum : public HumTool {
 		bool VoiceDebugQ;
 		bool m_recipQ        = false;
 		bool m_stemsQ        = false;
+		bool m_debugQ        = false;
 		int  m_slurabove     = 0;
 		int  m_slurbelow     = 0;
 		int  m_staffabove    = 0;
@@ -11138,6 +11183,8 @@ class Tool_pliner : public HumTool {
 		bool     run               (HumdrumFile& infile);
 		bool     run               (const std::string& indata, std::ostream& out);
 		bool     run               (HumdrumFile& infile, std::ostream& out);
+		void     getPlines         (HumdrumFile& infile,
+		                            std::map<int, std::map<int, std::string>>& plines);
 
 	protected:
 		void     initialize        (void);

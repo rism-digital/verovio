@@ -470,8 +470,8 @@ namespace musicxmloutput {
             // The importer can attach ppq to a signature change. The export resolution is computed for the score.
             if (std::any_of(attributes.begin(), attributes.end(),
                     [](const std::pair<std::string, std::string> &attribute) { return attribute.first != "ppq"; })) {
-                LogError("MusicXML output supports only key and time signature changes in scoreDef '%s'",
-                    scoreDef->GetID().c_str());
+                LogError(
+                    "MusicXML output supports only key and time signature changes in scoreDef '{}'", scoreDef->GetID());
                 return false;
             }
             MusicXmlMeasureSignatures change;
@@ -483,8 +483,8 @@ namespace musicxmloutput {
                     change.time = vrv_cast<const MeterSig *>(child);
                 }
                 else {
-                    LogError("MusicXML output does not support '%s' in a mid-score scoreDef (xml:id '%s')",
-                        child->GetClassName().c_str(), child->GetID().c_str());
+                    LogError("MusicXML output does not support '{}' in a mid-score scoreDef (xml:id '{}')",
+                        child->GetClassName(), child->GetID());
                     return false;
                 }
             }
@@ -727,8 +727,8 @@ namespace musicxmloutput {
         for (const Object *object : layer->GetChildren()) {
             const LayerElement *element = dynamic_cast<const LayerElement *>(object);
             if (element && AddMusicXmlLayerElement(element, measureDuration, voice)) continue;
-            LogError("MusicXML output does not support '%s' in a layer (xml:id '%s')", object->GetClassName().c_str(),
-                object->GetID().c_str());
+            LogError("MusicXML output does not support '{}' in a layer (xml:id '{}')", object->GetClassName(),
+                object->GetID());
             return false;
         }
         return true;
@@ -775,8 +775,7 @@ namespace musicxmloutput {
             if (!rest) continue;
             if (rest->GetNum() < 2
                 || expandedCount > static_cast<size_t>(std::numeric_limits<int>::max() - rest->GetNum() + 1)) {
-                LogError("MusicXML output cannot expand multiRest '%s' with count %d", rest->GetID().c_str(),
-                    rest->GetNum());
+                LogError("MusicXML output cannot expand multiRest '{}' with count {}", rest->GetID(), rest->GetNum());
                 return false;
             }
             // The importer skips the covered measures in every part.
@@ -789,8 +788,8 @@ namespace musicxmloutput {
                     if (hasRest
                         || (other && (other->GetNum() != rest->GetNum() || other->GetBlock() != rest->GetBlock()))
                         || !child->IsAnyOf(std::array{ MULTIREST, MREST, MSPACE })) {
-                        LogError("MusicXML output requires matching multi-measure rests or silence in measure '%s'",
-                            measure->GetID().c_str());
+                        LogError("MusicXML output requires matching multi-measure rests or silence in measure '{}'",
+                            measure->GetID());
                         return false;
                     }
                     hasRest = true;
@@ -823,7 +822,7 @@ namespace musicxmloutput {
                 if (staffElement) {
                     for (const Object *object : staffElement->FindAllDescendantsByType(CLEF)) {
                         if (!AddMusicXmlLayerElement(vrv_cast<const Clef *>(object), measureDuration, voice)) {
-                            LogError("MusicXML output does not support clef '%s'", object->GetID().c_str());
+                            LogError("MusicXML output does not support clef '{}'", object->GetID());
                             return false;
                         }
                     }
@@ -861,8 +860,8 @@ namespace musicxmloutput {
                 const std::pair<std::map<std::string, const InstrDef *>::iterator, bool> entry
                     = part.layerInstruments.emplace(voice.instrument->GetID(), voice.instrument);
                 if (entry.first->second != voice.instrument) {
-                    LogError("MusicXML output requires unique instrDef IDs (duplicate '%s')",
-                        voice.instrument->GetID().c_str());
+                    LogError(
+                        "MusicXML output requires unique instrDef IDs (duplicate '{}')", voice.instrument->GetID());
                     return false;
                 }
             }
@@ -905,8 +904,8 @@ namespace musicxmloutput {
                 }
             }
             if (!target) {
-                LogError("MusicXML output cannot preserve the trailing clef '%s' across voices",
-                    trailing->clef->GetID().c_str());
+                LogError(
+                    "MusicXML output cannot preserve the trailing clef '{}' across voices", trailing->clef->GetID());
                 return false;
             }
 
@@ -1044,7 +1043,7 @@ namespace musicxmloutput {
             if (!slur->HasStartid() || !slur->HasEndid() || start == end || startPosition == positions.end()
                 || endPosition == positions.end() || startPosition->second.part != endPosition->second.part
                 || startPosition->second.measure > endPosition->second.measure) {
-                LogWarning("MusicXML output omits unsupported slur '%s'", slur->GetID().c_str());
+                LogWarning("MusicXML output omits unsupported slur '{}'", slur->GetID());
                 continue;
             }
             const size_t first = std::min(startPosition->second.order, endPosition->second.order);
@@ -1061,8 +1060,8 @@ namespace musicxmloutput {
         for (const MusicXmlSlurSpan &span : spans) {
             const int number = numbers.Allocate(span.part, span.first, span.last);
             if (!number) {
-                LogWarning("MusicXML output omits slur '%s' because all 16 slur numbers are in use",
-                    span.slur->GetID().c_str());
+                LogWarning(
+                    "MusicXML output omits slur '{}' because all 16 slur numbers are in use", span.slur->GetID());
                 continue;
             }
             controls[span.start].slurs.push_back({ span.slur, number, true });
@@ -1303,8 +1302,7 @@ namespace musicxmloutput {
                 collected = true;
             }
             if (!collected) {
-                LogWarning(
-                    "MusicXML output could not place %s '%s'", pause->GetClassName().c_str(), pause->GetID().c_str());
+                LogWarning("MusicXML output could not place {} '{}'", pause->GetClassName(), pause->GetID());
             }
         }
     }
@@ -1350,15 +1348,15 @@ namespace musicxmloutput {
             const MusicXmlNoteControlMap::const_iterator end = controls.find(span.end);
             if (end != controls.end() && end->second.trillStop) {
                 LogWarning(
-                    "MusicXML output omits the extender of trill '%s' because another trill ends on the same note",
-                    ornament.element->GetID().c_str());
+                    "MusicXML output omits the extender of trill '{}' because another trill ends on the same note",
+                    ornament.element->GetID());
                 continue;
             }
             const int number = numbers.Allocate(start.part, start.order, positions.at(span.end).order);
             if (!number) {
                 LogWarning(
-                    "MusicXML output omits the extender of trill '%s' because all 16 wavy-line numbers are in use",
-                    ornament.element->GetID().c_str());
+                    "MusicXML output omits the extender of trill '{}' because all 16 wavy-line numbers are in use",
+                    ornament.element->GetID());
                 continue;
             }
             ornament.lineNumber = number;
@@ -1396,8 +1394,7 @@ namespace musicxmloutput {
                         endNote = FindMusicXmlTrillEnd(*end, part, anchor.staff, startPosition, divisions);
                     }
                     if (!endNote || positions.at(endNote).order < startPosition.order) {
-                        LogWarning(
-                            "MusicXML output could not place the extender of trill '%s'", trill->GetID().c_str());
+                        LogWarning("MusicXML output could not place the extender of trill '{}'", trill->GetID());
                         endNote = NULL;
                     }
                 }
@@ -1414,8 +1411,8 @@ namespace musicxmloutput {
                 collected = true;
             }
             if (!collected) {
-                LogWarning("MusicXML output could not place %s '%s'", ornament->GetClassName().c_str(),
-                    ornament->GetID().c_str());
+                LogWarning(
+                    "MusicXML output could not place {} '{}'", ornament->GetClassName(), ornament->GetID().c_str());
             }
         }
         AddMusicXmlTrillLines(spans, positions, controls);
@@ -1463,13 +1460,13 @@ namespace musicxmloutput {
             const Dynam *dynam = entry.second;
             const std::string text = UTF32to8(dynam->GetText());
             if (text.empty() || dynam->IsExtenderElement() || dynam->HasEndid() || dynam->HasTstamp2()) {
-                LogWarning("MusicXML output omits unsupported dynam '%s'", dynam->GetID().c_str());
+                LogWarning("MusicXML output omits unsupported dynam '{}'", dynam->GetID());
                 continue;
             }
 
             const std::optional<MusicXmlAnchor> start = GetMusicXmlStartAnchor(*dynam, entry.first, positions);
             if (!start) {
-                LogWarning("MusicXML output could not locate dynam '%s'", dynam->GetID().c_str());
+                LogWarning("MusicXML output could not locate dynam '{}'", dynam->GetID());
                 continue;
             }
             const bool collected
@@ -1480,8 +1477,8 @@ namespace musicxmloutput {
                         return true;
                     });
             if (!collected) {
-                LogWarning("MusicXML output could not place dynam '%s' on a staff at a supported offset",
-                    dynam->GetID().c_str());
+                LogWarning(
+                    "MusicXML output could not place dynam '{}' on a staff at a supported offset", dynam->GetID());
             }
         }
     }
@@ -1525,8 +1522,8 @@ namespace musicxmloutput {
                 MusicXmlDirection &start = part.directions.at(span.startMeasure).at(*startIndex);
                 const Dir *directive = std::get<MusicXmlWords>(start.marking).directive;
                 if (!number) {
-                    LogWarning("MusicXML output omits the extender of dir '%s' because all 16 numbers are in use",
-                        directive->GetID().c_str());
+                    LogWarning("MusicXML output omits the extender of dir '{}' because all 16 numbers are in use",
+                        directive->GetID());
                     continue;
                 }
                 start.endpoint = MusicXmlDirectionEndpoint::Start;
@@ -1538,8 +1535,8 @@ namespace musicxmloutput {
             else {
                 const Hairpin *hairpin = std::get<const Hairpin *>(span.source);
                 if (!number) {
-                    LogWarning("MusicXML output omits hairpin '%s' because all 16 wedge numbers are in use",
-                        hairpin->GetID().c_str());
+                    LogWarning(
+                        "MusicXML output omits hairpin '{}' because all 16 wedge numbers are in use", hairpin->GetID());
                     continue;
                 }
                 AddMusicXmlDirection(part, span.startMeasure,
@@ -1565,14 +1562,13 @@ namespace musicxmloutput {
             // The importer treats these words as dynamics even when encoded as a text direction.
             if (directive->IsStageDir() || text.find_first_not_of(" \t\r\n") == std::string::npos
                 || text.starts_with("cresc") || text.starts_with("dim") || text.starts_with("decresc")) {
-                LogWarning("MusicXML output omits unsupported %s '%s'", directive->GetClassName().c_str(),
-                    directive->GetID().c_str());
+                LogWarning("MusicXML output omits unsupported {} '{}'", directive->GetClassName(), directive->GetID());
                 continue;
             }
 
             const std::optional<MusicXmlAnchor> start = GetMusicXmlStartAnchor(*directive, entry.first, positions);
             if (!start) {
-                LogWarning("MusicXML output could not locate dir '%s'", directive->GetID().c_str());
+                LogWarning("MusicXML output could not locate dir '{}'", directive->GetID());
                 continue;
             }
             const std::optional<MusicXmlAnchor> end = directive->IsExtenderElement()
@@ -1596,11 +1592,11 @@ namespace musicxmloutput {
                     return true;
                 });
             if (!collected) {
-                LogWarning("MusicXML output could not place dir '%s' on a staff at a supported offset",
-                    directive->GetID().c_str());
+                LogWarning(
+                    "MusicXML output could not place dir '{}' on a staff at a supported offset", directive->GetID());
             }
             else if (directive->IsExtenderElement() && !extended) {
-                LogWarning("MusicXML output could not place the extender of dir '%s'", directive->GetID().c_str());
+                LogWarning("MusicXML output could not place the extender of dir '{}'", directive->GetID());
             }
         }
         AddMusicXmlDirectionSpans(spans, parts, divisions, divisions);
@@ -1684,17 +1680,17 @@ namespace musicxmloutput {
             if (!marking.beatUnit && marking.bpm.empty()) {
                 // The importer recognizes a tempo direction by a metronome or sound tempo, and reads words alone as
                 // dir.
-                LogWarning("MusicXML output omits tempo '%s' without a supported metronome mark or MIDI BPM",
-                    tempo->GetID().c_str());
+                LogWarning(
+                    "MusicXML output omits tempo '{}' without a supported metronome mark or MIDI BPM", tempo->GetID());
                 continue;
             }
             if (tempo->IsExtenderElement() || tempo->HasEndid() || tempo->HasTstamp2()) {
-                LogWarning("MusicXML output omits the unsupported span of tempo '%s'", tempo->GetID().c_str());
+                LogWarning("MusicXML output omits the unsupported span of tempo '{}'", tempo->GetID());
             }
 
             const std::optional<MusicXmlAnchor> start = GetMusicXmlStartAnchor(*tempo, entry.first, positions);
             if (!start) {
-                LogWarning("MusicXML output could not locate tempo '%s'", tempo->GetID().c_str());
+                LogWarning("MusicXML output could not locate tempo '{}'", tempo->GetID());
                 continue;
             }
             const Measure *measure = measures.at(start->measure);
@@ -1709,8 +1705,8 @@ namespace musicxmloutput {
                     return true;
                 });
             if (!collected) {
-                LogWarning("MusicXML output could not place tempo '%s' on a staff at a supported offset",
-                    tempo->GetID().c_str());
+                LogWarning(
+                    "MusicXML output could not place tempo '{}' on a staff at a supported offset", tempo->GetID());
             }
         }
     }
@@ -1727,7 +1723,7 @@ namespace musicxmloutput {
                 = GetMusicXmlEndAnchor(*hairpin, entry.first, measures.size(), positions);
             if (!start || !end || end->measure < start->measure
                 || (hairpin->GetForm() != hairpinLog_FORM_cres && hairpin->GetForm() != hairpinLog_FORM_dim)) {
-                LogWarning("MusicXML output omits unsupported hairpin '%s'", hairpin->GetID().c_str());
+                LogWarning("MusicXML output omits unsupported hairpin '{}'", hairpin->GetID());
                 continue;
             }
 
@@ -1742,8 +1738,7 @@ namespace musicxmloutput {
                     return true;
                 });
             if (!collected) {
-                LogWarning(
-                    "MusicXML output could not place hairpin '%s' at supported offsets", hairpin->GetID().c_str());
+                LogWarning("MusicXML output could not place hairpin '{}' at supported offsets", hairpin->GetID());
             }
         }
     }
@@ -1775,7 +1770,7 @@ namespace musicxmloutput {
         const Syl *last = syllables.back();
         if (number > std::numeric_limits<short>::max()
             || !controls[anchor].lyrics.try_emplace(number, MusicXmlLyric{ verse, std::move(syllables) }).second) {
-            LogWarning("MusicXML output omits unsupported lyric '%s' for verse %d", last->GetID().c_str(), number);
+            LogWarning("MusicXML output omits unsupported lyric '{}' for verse {}", last->GetID(), number);
             return;
         }
         if (last->GetCon() != sylLog_CON_u || last->GetWordpos() == sylLog_WORDPOS_i
@@ -1787,7 +1782,7 @@ namespace musicxmloutput {
         const MusicXmlElementPositionMap::const_iterator end = positions.find(last->GetEnd());
         if (end == positions.end() || start.part != end->second.part || start.staff != end->second.staff
             || start.voice != end->second.voice || start.order >= end->second.order) {
-            LogWarning("MusicXML output could not place the extender of syllable '%s'", last->GetID().c_str());
+            LogWarning("MusicXML output could not place the extender of syllable '{}'", last->GetID());
             return;
         }
         // MEI ends a melisma at the note before the next syllable, including an empty syllable.
@@ -1807,8 +1802,7 @@ namespace musicxmloutput {
                         if (!syl->IsEmpty()) syllables.push_back(syl);
                     }
                     else if (!member->Is(LABEL)) {
-                        LogWarning("MusicXML output omits '%s' in verse '%s'", member->GetClassName().c_str(),
-                            verse->GetID().c_str());
+                        LogWarning("MusicXML output omits '{}' in verse '{}'", member->GetClassName(), verse->GetID());
                     }
                 }
                 AddMusicXmlLyric(anchor, verse, std::move(syllables), positions, controls);
@@ -1817,7 +1811,7 @@ namespace musicxmloutput {
                 if (!syl->IsEmpty()) directSyllables.push_back(syl);
             }
             else if (child->Is(REFRAIN)) {
-                LogWarning("MusicXML output omits refrain '%s'", child->GetID().c_str());
+                LogWarning("MusicXML output omits refrain '{}'", child->GetID());
             }
         }
         AddMusicXmlLyric(anchor, NULL, std::move(directSyllables), positions, controls);
@@ -1882,7 +1876,7 @@ namespace musicxmloutput {
                         // PrepareData resolves the ID references to the exact notes, including tones within chords.
                         const TimeSpanningInterface *span = control->GetTimeSpanningInterface();
                         if (!span || !AddMusicXmlTie(*span, controls)) {
-                            LogWarning("MusicXML output omits unsupported tie '%s'", control->GetID().c_str());
+                            LogWarning("MusicXML output omits unsupported tie '{}'", control->GetID());
                         }
                         break;
                     }
@@ -2246,8 +2240,8 @@ namespace musicxmloutput {
             case BARRENDITION_single: return { "regular" };
             default: break;
         }
-        LogWarning("MusicXML output omits unsupported %s barline '%s' on measure '%s'", left ? "left" : "right",
-            measure.AttMeasureLog::BarrenditionToStr(rendition).c_str(), measure.GetID().c_str());
+        LogWarning("MusicXML output omits unsupported {} barline '{}' on measure '{}'", left ? "left" : "right",
+            measure.AttMeasureLog::BarrenditionToStr(rendition), measure.GetID());
         return {};
     }
 
@@ -2334,8 +2328,8 @@ namespace musicxmloutput {
             default: break;
         }
         if (!value) {
-            LogWarning("MusicXML output omits an unsupported accidental on %s '%s'", ornament.GetClassName().c_str(),
-                ornament.GetID().c_str());
+            LogWarning("MusicXML output omits an unsupported accidental on {} '{}'", ornament.GetClassName(),
+                ornament.GetID());
             return;
         }
         pugi::xml_node mark = ornaments.append_child("accidental-mark");
@@ -2382,7 +2376,7 @@ namespace musicxmloutput {
         const char32_t turnGlyph = turn ? turn->GetTurnGlyph() : 0;
         const char *turnName = turn ? GetMusicXmlTurnName(*turn, turnGlyph) : NULL;
         if (turn && !turnName) {
-            LogWarning("MusicXML output omits unsupported delayed turn '%s'", turn->GetID().c_str());
+            LogWarning("MusicXML output omits unsupported delayed turn '{}'", turn->GetID());
             return;
         }
         pugi::xml_node ornaments = notations.append_child("ornaments");
@@ -2407,8 +2401,8 @@ namespace musicxmloutput {
         if (mordent || lineOnly) {
             // The importer only reads nested accidentals for turns and trills with a trill-mark.
             if (accid->HasAccidupper() || accid->HasAccidlower()) {
-                LogWarning("MusicXML output omits unsupported accidentals on %s '%s'", ornament.GetClassName().c_str(),
-                    ornament.GetID().c_str());
+                LogWarning("MusicXML output omits unsupported accidentals on {} '{}'", ornament.GetClassName(),
+                    ornament.GetID());
             }
         }
         else {
@@ -2557,7 +2551,7 @@ namespace musicxmloutput {
                         lyric.append_child("elision").text().set("\u00A0");
                     }
                     else {
-                        LogWarning("MusicXML output omits non-numeric label on verse '%s'", verse->GetID().c_str());
+                        LogWarning("MusicXML output omits non-numeric label on verse '{}'", verse->GetID());
                     }
                 }
             }
@@ -2745,7 +2739,7 @@ std::string MusicXmlOutput::Export()
             const Staff *staff = vrv_cast<const Staff *>(layer->GetFirstAncestor(STAFF));
             if (!staff || staff->IsOssia() || layer->GetParent() != staff || !scoreDef->GetStaffDef(staff->GetN())
                 || layer->GetN() > std::numeric_limits<short>::max()) {
-                LogError("MusicXML output cannot map layer '%s' to a staff and voice", layer->GetID().c_str());
+                LogError("MusicXML output cannot map layer '{}' to a staff and voice", layer->GetID());
                 return "";
             }
             if (!multiRests[i]) layersByStaff[staff->GetN()].insert(layer->GetN());
@@ -2769,7 +2763,7 @@ std::string MusicXmlOutput::Export()
         if (!meterValues || musicxmloutput::GetInitialAttribute<MeterSigGrp>(scoreDef, staffDef, METERSIGGRP)
             || (key && key->HasNonAttribKeyAccidChildren()) || staffDef->HasTransDiat() || staffDef->HasTransSemi()
             || (clef && clef->HasShape() && !musicxmloutput::IsSupportedMusicXmlClef(*clef))) {
-            LogError("MusicXML output does not support the initial attributes for staff %d yet", staffDef->GetN());
+            LogError("MusicXML output does not support the initial attributes for staff {} yet", staffDef->GetN());
             return "";
         }
         const Fraction measureDuration = meterValues->GetDuration();
@@ -2822,13 +2816,13 @@ std::string MusicXmlOutput::Export()
             }
         }
         if (!part.id.empty() && !ids.insert(part.id).second) {
-            LogError("MusicXML output requires unique instrDef IDs (duplicate '%s')", part.id.c_str());
+            LogError("MusicXML output requires unique instrDef IDs (duplicate '{}')", part.id);
             return "";
         }
         for (const std::pair<const std::string, const InstrDef *> &entry : part.layerInstruments) {
             if (entry.first.empty() || !ids.insert(entry.first).second) {
-                LogError("MusicXML output requires a nonempty, unique ID for each layer instrument ('%s')",
-                    entry.first.c_str());
+                LogError(
+                    "MusicXML output requires a nonempty, unique ID for each layer instrument ('{}')", entry.first);
                 return "";
             }
         }
@@ -2952,7 +2946,7 @@ std::string MusicXmlOutput::Export()
                 || !omitted.insert(child->GetClassId()).second) {
                 continue;
             }
-            LogWarning("MusicXML output omits '%s' elements", child->GetClassName().c_str());
+            LogWarning("MusicXML output omits '{}' elements", child->GetClassName());
         }
     }
     std::ostringstream output;

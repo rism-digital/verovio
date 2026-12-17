@@ -69,6 +69,7 @@
 #import <VerovioFramework/choice.h>
 #import <VerovioFramework/chord.h>
 #import <VerovioFramework/clef.h>
+#import <VerovioFramework/clipboard.h>
 #import <VerovioFramework/comparison.h>
 #import <VerovioFramework/controlelement.h>
 #import <VerovioFramework/convertfunctor.h>
@@ -144,11 +145,11 @@
 #import <VerovioFramework/iogabc.h>
 #import <VerovioFramework/iohumdrum.h>
 #import <VerovioFramework/iomei.h>
-#import <VerovioFramework/iomusxml.h>
+#import <VerovioFramework/iomusxmlinput.h>
 #import <VerovioFramework/iomusxmloutput.h>
 #import <VerovioFramework/iopae.h>
 #import <VerovioFramework/iovolpiano.h>
-#import <VerovioFramework/jsonxx.h>
+#import <VerovioFramework/json.hpp>
 #import <VerovioFramework/justifyfunctor.h>
 #import <VerovioFramework/keyaccid.h>
 #import <VerovioFramework/keysig.h>

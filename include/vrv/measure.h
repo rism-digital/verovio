@@ -115,6 +115,14 @@ public:
     bool HasCachedHorizontalLayout() const { return (m_cachedWidth != VRV_UNSET); }
 
     /**
+     * @name Save, restore, or clear the cached layout of the measure and its barlines
+     */
+    ///@{
+    void CacheLayout(bool restore = false);
+    void ResetCachedLayout() override;
+    ///@}
+
+    /**
      * Get the X drawing position
      */
     int GetDrawingX() const override;
@@ -130,9 +138,7 @@ public:
     ///@{
     int GetDrawingXRel() const { return m_drawingXRel; }
     void SetDrawingXRel(int drawingXRel);
-    void CacheXRel(bool restore = false);
     int GetCachedXRel() const { return m_cachedXRel; }
-    void ResetCachedXRel() { m_cachedXRel = VRV_UNSET; }
     ///@}
 
     /**
@@ -241,13 +247,23 @@ public:
     int GetInnerCenterX() const;
 
     /**
-     * Return and reset the cached width / overflow
+     * Cache or restore the labels widths of the system the measure is the first of.
+     * They are kept on the measure because the system is created again for each layout.
+     */
+    void CacheSystemLabelsWidths(System *system, bool restore = false);
+
+    /**
+     * Cache or restore the positions of the alignments of the measure.
+     * Return false if they cannot be restored because the alignments are not the same.
+     */
+    bool CacheAlignmentXRels(bool restore = false);
+
+    /**
+     * Return the cached width / overflow
      */
     ///@{
     int GetCachedWidth() const { return m_cachedWidth; }
     int GetCachedOverflow() const { return m_cachedOverflow; }
-    void ResetCachedWidth() { m_cachedWidth = VRV_UNSET; }
-    void ResetCachedOverflow() { m_cachedOverflow = VRV_UNSET; }
     ///@}
 
     /**
@@ -414,6 +430,19 @@ protected:
     int m_cachedOverflow;
     int m_cachedWidth;
     ///@}
+
+    /**
+     * @name Cached labels widths of the system for caching the horizontal layout
+     */
+    ///@{
+    int m_cachedLabelsWidth;
+    int m_cachedAbbrLabelsWidth;
+    ///@}
+
+    /**
+     * The cached positions of the alignments (and of their grace alignments) in order
+     */
+    std::vector<int> m_cachedAlignmentXRels;
 
 private:
     /**

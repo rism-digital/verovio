@@ -695,6 +695,11 @@ private:
     bool m_isCastOff;
 
     /**
+     * The ID counter at the first cast-off, which each later cast-off starts from (deterministic IDs only)
+     */
+    std::optional<uint32_t> m_castOffIDCounter;
+
+    /**
      * A flag indicating the focus status (unset, set, used)
      */
     FocusStatusType m_focusStatus;

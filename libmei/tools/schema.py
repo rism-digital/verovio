@@ -15,7 +15,7 @@ NAMESPACES = {"xml": "http://www.w3.org/XML/1998/namespace", "xlink": "http://ww
 WHITESPACE_REGEX: Pattern = re.compile(r"[\s\t]+")
 
 
-class MeiSchema(object):
+class MeiSchema:
     """Representation of a parsed MEI/ODD schema.
 
     The `MeiSchema` object parses the provided ODD XML and exposes
@@ -229,11 +229,11 @@ class MeiSchema(object):
         )
 
         if member_attgroup is None:
-            return None
+            return
 
         member_groupel = member_attgroup[0]
         if member_groupel.get("ident") == "att.id":
-            return None
+            return
 
         if member_groupel.xpath("./tei:attList/tei:attDef", namespaces=TEI_NS):
             resarr.append(member_groupel.get("ident"))

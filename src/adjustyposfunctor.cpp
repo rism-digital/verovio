@@ -94,9 +94,8 @@ FunctorCode AdjustCrossStaffYPosFunctor::VisitSystem(System *system)
             BeamSpan *beamSpan = vrv_cast<BeamSpan *>(item);
             assert(beamSpan);
             BeamSpanSegment *segment = beamSpan->GetSegmentForSystem(system);
-            if (segment) {
-                segment->CalcBeam(segment->GetLayer(), segment->GetStaff(), m_doc, beamSpan, beamSpan->m_drawingPlace);
-            }
+            // Calculate the beam as it is when drawing. The segment still has the spanning coordinates added then
+            if (segment) beamSpan->CalcSegmentBeam(m_doc, segment);
         }
     }
 

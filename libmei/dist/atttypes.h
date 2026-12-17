@@ -346,8 +346,9 @@ enum data_CLEFSHAPE : int8_t {
     CLEFSHAPE_NONE = 0,
     CLEFSHAPE_G,
     CLEFSHAPE_GG,
-    CLEFSHAPE_F,
     CLEFSHAPE_C,
+    CLEFSHAPE_F,
+    CLEFSHAPE_gamma,
     CLEFSHAPE_perc,
     CLEFSHAPE_TAB,
     CLEFSHAPE_MAX
@@ -819,6 +820,16 @@ enum data_GRACE : int8_t {
 };
 
 /**
+ * MEI data.HANDROLE
+ */
+enum data_HANDROLE : int8_t {
+    HANDROLE_NONE = 0,
+    HANDROLE_sounding,
+    HANDROLE_stopping,
+    HANDROLE_MAX
+};
+
+/**
  * MEI data.HARPPEDALPOSITION
  */
 enum data_HARPPEDALPOSITION : int8_t {
@@ -909,6 +920,7 @@ enum data_LINESTARTENDSYMBOL : int8_t {
     LINESTARTENDSYMBOL_angleup,
     LINESTARTENDSYMBOL_angleright,
     LINESTARTENDSYMBOL_angleleft,
+    LINESTARTENDSYMBOL_angleboth,
     LINESTARTENDSYMBOL_arrow,
     LINESTARTENDSYMBOL_arrowopen,
     LINESTARTENDSYMBOL_arrowwhite,
@@ -2108,6 +2120,20 @@ enum fermataVis_SHAPE : int8_t {
 };
 
 /**
+ * MEI att.fing.finger\@finger
+ */
+enum fingFinger_FINGER : int8_t {
+    fingFinger_FINGER_NONE = 0,
+    fingFinger_FINGER_t,
+    fingFinger_FINGER_i,
+    fingFinger_FINGER_m,
+    fingFinger_FINGER_r,
+    fingFinger_FINGER_l,
+    fingFinger_FINGER_none,
+    fingFinger_FINGER_MAX
+};
+
+/**
  * MEI att.fingGrp.log\@form
  */
 enum fingGrpLog_FORM : int8_t {
@@ -2504,6 +2530,16 @@ enum staffGroupingSym_SYMBOL : int8_t {
     staffGroupingSym_SYMBOL_line,
     staffGroupingSym_SYMBOL_none,
     staffGroupingSym_SYMBOL_MAX
+};
+
+/**
+ * MEI att.stems\@stem.split
+ */
+enum stems_STEMSPLIT : int8_t {
+    stems_STEMSPLIT_NONE = 0,
+    stems_STEMSPLIT_left,
+    stems_STEMSPLIT_right,
+    stems_STEMSPLIT_MAX
 };
 
 /**

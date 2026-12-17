@@ -9,6 +9,7 @@
 
 //----------------------------------------------------------------------------
 
+#include <algorithm>
 #include <cassert>
 #include <math.h>
 
@@ -245,7 +246,7 @@ void View::DrawLayerElement(DeviceContext *dc, LayerElement *element, Layer *lay
     }
     else {
         // This should never happen
-        LogError("Element '%s' cannot be drawn", element->GetClassName().c_str());
+        LogError("Element '{}' cannot be drawn", element->GetClassName());
     }
 
     this->EndOffset(dc, element);
@@ -890,14 +891,22 @@ void View::DrawDots(DeviceContext *dc, LayerElement *element, Layer *layer, Staf
 
     dc->StartGraphic(element, "", element->GetID());
 
+    // The map is ordered by the address of the staves. Draw the dots by staff number for the output to be the same
+    // every time
+    std::vector<std::pair<const Staff *, const std::set<int> *>> dotLocs;
     for (const auto &mapEntry : dots->GetMapOfDotLocs()) {
-        const Staff *dotStaff = (mapEntry.first) ? mapEntry.first : staff;
+        dotLocs.push_back({ (mapEntry.first) ? mapEntry.first : staff, &mapEntry.second });
+    }
+    std::stable_sort(
+        dotLocs.begin(), dotLocs.end(), [](const auto &a, const auto &b) { return a.first->GetN() < b.first->GetN(); });
+
+    for (const auto &[dotStaff, locs] : dotLocs) {
         int y = dotStaff->GetDrawingY()
             - m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize) * (dotStaff->m_drawingLines - 1);
         int x = dots->GetDrawingX() + m_doc->GetDrawingUnit(staff->m_drawingStaffSize) * offsetFactor;
         this->CalcOffset(dc, x, y);
 
-        for (int loc : mapEntry.second) {
+        for (int loc : *locs) {
             this->DrawDotsPart(dc, x, y + loc * m_doc->GetDrawingUnit(staff->m_drawingStaffSize), dots->GetDots(),
                 dotStaff, dots->GetDrawingCueSize());
         }
@@ -1539,7 +1548,7 @@ void View::DrawNote(DeviceContext *dc, LayerElement *element, Layer *layer, Staf
         data_DURATION drawingDur = note->GetDrawingDur();
         if (drawingDur == DURATION_NONE) {
             if (note->IsInBeam() && !dc->Is(BBOX_DEVICE_CONTEXT)) {
-                LogWarning("Missing duration for note '%s' in beam", note->GetID().c_str());
+                LogWarning("Missing duration for note '{}' in beam", note->GetID());
             }
             drawingDur = DURATION_4;
         }
@@ -1633,7 +1642,7 @@ void View::DrawRest(DeviceContext *dc, LayerElement *element, Layer *layer, Staf
     }
     // Make sure we have something to draw
     if ((drawingDur == DURATION_NONE) && !dc->Is(BBOX_DEVICE_CONTEXT)) {
-        LogWarning("Missing duration for rest '%s'", rest->GetID().c_str());
+        LogWarning("Missing duration for rest '{}'", rest->GetID());
         drawingDur = DURATION_4;
     }
 
@@ -2360,16 +2369,23 @@ void View::DrawCursor(DeviceContext *dc, LayerElement *element, Layer *layer, St
     const int yC1 = staff->GetDrawingY() + cursor->GetYRelPitchC();
     const int yC2 = yC1 + 6 * unit;
 
-    if (cursor->GetInputMode() == Cursor::DURATION_FIRST) {
-        const int octX = x + unit;
+    if (cursor->GetInputMode() != Cursor::PITCH_FIRST) {
+        const bool durationFirst = (cursor->GetInputMode() == Cursor::DURATION_FIRST);
+
+        const int octX = (durationFirst) ? x + unit : x - .5 * unit;
+        const int noteX = (durationFirst) ? octX : cursor->GetDrawingX();
         const int octSize = staffSize * .8;
         int width = m_doc->GetDrawingStemWidth(octSize);
         this->DrawVerticalLine(dc, yC1, yC2, octX, width);
         this->DrawDot(dc, octX, yC1, octSize);
         this->DrawDot(dc, octX, yC2, octSize);
 
-        const int y = std::max(yC2, staff->GetDrawingY()) + 2 * unit;
-        const int cursorSize = staffSize * .7;
+        const int y = (durationFirst) ? std::max(yC2, staff->GetDrawingY()) + 2 * unit : cursor->GetDrawingY();
+        const int cursorSize = (durationFirst) ? staffSize * .7 : staffSize;
+
+        if (!durationFirst) {
+            this->DrawNote(dc, layer->GetCursor(), layer, staff, measure);
+        }
 
         dc->SetFont(m_doc->GetDrawingSmuflFont(cursorSize, false));
 
@@ -2389,16 +2405,23 @@ void View::DrawCursor(DeviceContext *dc, LayerElement *element, Layer *layer, St
         str.push_back(sym);
 
         if (cursor->HasDots()) {
-            str.push_back(SMUFL_0020_space);
-            str.push_back(SMUFL_ECB7_metAugmentationDot);
+            if (durationFirst) {
+                str.push_back(SMUFL_0020_space);
+                str.push_back(SMUFL_ECB7_metAugmentationDot);
+            }
+            else {
+                int dotsX = x + 2.8 * cursor->GetDrawingRadius(m_doc);
+                this->DrawDotsPart(dc, dotsX, y, 1, staff);
+            }
         }
 
-        data_HORIZONTALALIGNMENT alignment = HORIZONTALALIGNMENT_center;
-        this->DrawSmuflString(dc, octX, y, str, alignment, cursorSize);
+        data_HORIZONTALALIGNMENT alignment = (durationFirst) ? HORIZONTALALIGNMENT_center : HORIZONTALALIGNMENT_left;
+        this->DrawSmuflString(dc, noteX, y, str, alignment, cursorSize);
         TextExtend extend;
         dc->GetSmuflTextExtent(str, &extend);
 
         if (cursor->HasAccid() && !cursor->IsAccidImplicit()) {
+            const int accidShift = (durationFirst) ? 0 : unit * .7;
             std::u32string strAccid;
             int sym = SMUFL_EA65_figbassNatural;
             switch (cursor->GetAccid()) {
@@ -2411,7 +2434,7 @@ void View::DrawCursor(DeviceContext *dc, LayerElement *element, Layer *layer, St
             }
 
             strAccid.push_back(sym);
-            this->DrawSmuflString(dc, octX, y + extend.m_height, strAccid, alignment, cursorSize);
+            this->DrawSmuflString(dc, noteX + accidShift, y + extend.m_height, strAccid, alignment, cursorSize);
         }
 
         dc->ResetFont();
@@ -2470,7 +2493,7 @@ void View::DrawCursor(DeviceContext *dc, LayerElement *element, Layer *layer, St
 
                 if (cursor->HasDots()) {
                     int dotsX = x + 2.8 * cursor->GetDrawingRadius(m_doc);
-                    this->DrawDotsPart(dc, dotsX, y, cursor->HasDots(), staff);
+                    this->DrawDotsPart(dc, dotsX, y, 1, staff);
                 }
             }
         }

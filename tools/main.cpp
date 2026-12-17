@@ -28,7 +28,7 @@
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 // Some redundant code to get basenames
 // and remove extensions
@@ -44,8 +44,10 @@ std::string Basename(const std::string &pathname)
 
 std::string RemoveExtension(const std::string &filename)
 {
-    std::string::const_reverse_iterator pivot = std::find(filename.rbegin(), filename.rend(), '.');
-    return (pivot == filename.rend()) ? filename : std::string(filename.begin(), pivot.base() - 1);
+    std::string::const_reverse_iterator separator
+        = std::find_if(filename.rbegin(), filename.rend(), MatchPathSeparator());
+    std::string::const_reverse_iterator pivot = std::find(filename.rbegin(), separator, '.');
+    return (pivot == separator) ? filename : std::string(filename.begin(), pivot.base() - 1);
 }
 
 bool DirExists(const std::string &dir)
@@ -169,7 +171,7 @@ int main(int argc, char **argv)
                 opt = params->at(vrv::ToCamelCase(key));
                 optBool = dynamic_cast<vrv::OptionBool *>(opt);
                 if (std::string badOption; !OptionExists("--" + key, argc, argv, badOption)) {
-                    vrv::LogError("Unrecognized option %s has been skipped.", badOption.c_str());
+                    vrv::LogError("Unrecognized option {} has been skipped.", badOption);
                     continue;
                 }
 
@@ -178,12 +180,12 @@ int main(int argc, char **argv)
                 }
                 else if (opt) {
                     if (!opt->SetValue(optarg)) {
-                        vrv::LogWarning("Setting option %s with %s failed, default value used",
+                        vrv::LogWarning("Setting option {} with {} failed, default value used",
                             longOptions[optionIndex].name, optarg);
                     }
                 }
                 else {
-                    vrv::LogError("Something went wrong with option %s", longOptions[optionIndex].name);
+                    vrv::LogError("Something went wrong with option {}", longOptions[optionIndex].name);
                     exit(1);
                 }
                 break;
@@ -211,7 +213,7 @@ int main(int argc, char **argv)
 
             case 's':
                 if (!options->m_scale.SetValue(optarg)) {
-                    vrv::LogWarning("Setting scale with %s failed, default value used", optarg);
+                    vrv::LogWarning("Setting scale with {} failed, default value used", optarg);
                 }
                 break;
 
@@ -219,7 +221,7 @@ int main(int argc, char **argv)
 
             case 'x':
                 if (!options->m_xmlIdSeed.SetValue(optarg)) {
-                    vrv::LogWarning("Setting xml id seed with %s failed, default value used", optarg);
+                    vrv::LogWarning("Setting xml id seed with {} failed, default value used", optarg);
                 }
                 vrv::Object::SeedID(options->m_xmlIdSeed.GetValue());
                 break;
@@ -312,7 +314,7 @@ int main(int argc, char **argv)
     // These formats do not require page layout.
     if ((outformat == "mei") || (outformat == "midi") || (outformat == "timemap") || (outformat == "expansionmap")
         || (outformat == "musicxml")) {
-        toolkit.SetOptions("{'breaks': 'none'}");
+        toolkit.SetOptions(R"({"breaks":"none"})");
     }
 
     if (page && (outformat == "musicxml")) {
@@ -360,7 +362,7 @@ int main(int argc, char **argv)
         for (int p = from; p <= to; ++p) {
             std::string curOutfile = outfile;
             if (from < to) {
-                curOutfile += vrv::StringFormat("_%03d", p);
+                curOutfile += vrv::StringFormat("_{:03}", p);
             }
             curOutfile += ".svg";
             if (stdOutput) {
@@ -572,7 +574,7 @@ int main(int argc, char **argv)
     else {
         std::string params;
         if (outformat == "mei-pb-serialized") {
-            params = "{'serialized': true }";
+            params = R"({"serialized":true})";
             outfile += ".xml";
         }
         else {
@@ -581,11 +583,12 @@ int main(int argc, char **argv)
             const char *removeIds = (options->m_removeIds.GetValue()) ? "true" : "false";
             const char *generateFacs = (outformat == "mei-facs") ? "true" : "false";
             outfile += ".mei";
-            params = page ? vrv::StringFormat(
-                                "{'scoreBased': %s, 'basic': %s, 'pageNo': %d, 'removeIds': %s, 'generateFacs': %s}",
-                                scoreBased, basic, *page, removeIds, generateFacs)
-                          : vrv::StringFormat("{'scoreBased': %s, 'basic': %s, 'removeIds': %s, 'generateFacs': %s}",
-                                scoreBased, basic, removeIds, generateFacs);
+            params = page
+                ? vrv::StringFormat(
+                      R"({{"scoreBased": {}, "basic": {}, "pageNo": {}, "removeIds": {}, "generateFacs": {}}})",
+                      scoreBased, basic, *page, removeIds, generateFacs)
+                : vrv::StringFormat(R"({{"scoreBased": {}, "basic": {}, "removeIds": {}, "generateFacs": {}}})",
+                      scoreBased, basic, removeIds, generateFacs);
         }
         if (stdOutput) {
             std::cout << toolkit.GetMEI(params);
