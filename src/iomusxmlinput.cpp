@@ -2068,6 +2068,11 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
                 // the notes are not read, but their durations advance the measure time
                 if (!child.child("chord")) m_durTotal += child.child("duration").text().as_int();
             }
+            else if (child.child("staff").text().as_int() > nbStaves) {
+                // a note on a staff the part does not declare is dropped
+                LogWarning("MusicXML import: Note in measure {} is ignored, its part has no staff {}", measureNum,
+                    child.child("staff").text().as_int());
+            }
             else {
                 this->ReadMusicXmlNote(child, measure, staffOffset, section);
             }
@@ -2734,7 +2739,11 @@ void MusicXmlInput::ReadMusicXmlDirection(
     pugi::xml_node xmlShift = typeNode.child("octave-shift");
     if (xmlShift) {
         const short int staffNum = (!staffNode) ? 1 : staffNode.text().as_int() + staffOffset;
-        if (HasAttributeWithValue(xmlShift, "type", "stop")) {
+        if ((staffNum < 1) || (staffNum >= static_cast<int>(m_octDis.size()))) {
+            LogWarning("MusicXML import: Octave shift in measure {} is ignored, its part has no staff {}", measureNum,
+                staffNode.text().as_int());
+        }
+        else if (HasAttributeWithValue(xmlShift, "type", "stop")) {
             m_octDis[staffNum] = 0;
             for (auto iter = m_controlElements.begin(); iter != m_controlElements.end(); ++iter) {
                 if (iter->second->Is(OCTAVE)) {
