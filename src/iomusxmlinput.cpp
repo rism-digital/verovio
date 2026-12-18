@@ -1905,16 +1905,19 @@ bool MusicXmlInput::ReadMusicXmlPart(pugi::xml_node node, Section *section, shor
         else {
             // Handle barline parsing for the multirests (where barline would be defined in last measure of the mRest)
             // If this is last measure, find starting measure of the mRest (based on the Id) and add barline to it
-            auto lastElementIter = std::find_if(m_multiRests.begin(), m_multiRests.end(),
-                [i](const std::pair<int, int> &elem) { return i == elem.second; });
-            if (lastElementIter != m_multiRests.end()) {
+            // The fermatas on the rests of any measure of the mRest are added to its starting measure
+            auto spanIter = std::find_if(m_multiRests.begin(), m_multiRests.end(),
+                [i](const std::pair<int, int> &elem) { return (elem.first < i) && (i <= elem.second); });
+            if (spanIter != m_multiRests.end()) {
                 auto measureIter = std::find_if(m_measureCounts.begin(), m_measureCounts.end(),
-                    [lastElementIter](
-                        const std::pair<Measure *, int> &elem) { return lastElementIter->first == elem.second; });
+                    [spanIter](const std::pair<Measure *, int> &elem) { return spanIter->first == elem.second; });
                 if (measureIter != m_measureCounts.end()) {
                     for (auto it = xmlMeasure.node().begin(); it != xmlMeasure.node().end(); ++it) {
-                        if (IsElement(*it, "barline")) {
+                        if (IsElement(*it, "barline") && (i == spanIter->second)) {
                             this->ReadMusicXmlBarLine(*it, measureIter->first);
+                        }
+                        else if (IsElement(*it, "note")) {
+                            this->ReadMusicXmlMultiRestFermata(*it, measureIter->first, staffOffset);
                         }
                     }
                 }
@@ -2054,7 +2057,8 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
         }
         else if (IsElement(child, "note")) {
             if (isMultiRest) {
-                // the notes are not read, but their durations advance the measure time
+                // the notes are not read, but their fermatas are kept and their durations advance the measure time
+                this->ReadMusicXmlMultiRestFermata(child, measure, staffOffset);
                 if (!child.child("chord")) m_durTotal += child.child("duration").text().as_int();
             }
             else {
@@ -3006,6 +3010,39 @@ void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure, c
     harm->SetTstamp((double)(m_durTotal + durOffset) * (double)m_meterUnit / (double)(4 * m_ppq) + 1.0);
     m_controlElements.push_back({ m_measureCounts.at(measure), harm });
     m_harmStack.push_back(harm);
+}
+
+void MusicXmlInput::ReadMusicXmlMultiRestFermata(pugi::xml_node node, Measure *measure, const short int staffOffset)
+{
+    assert(node);
+    assert(measure);
+
+    const pugi::xml_node xmlFermata = node.select_node("notations[not(@print-object='no')]/fermata").node();
+    if (!xmlFermata || !node.child("rest")) return;
+
+    // the rest is not read: the fermata is anchored to the multiRest of its staff, which it is drawn over
+    const int staffN = std::max(node.child("staff").text().as_int(), 1) + staffOffset;
+    AttNIntegerComparison comparison(STAFF, staffN);
+    Staff *staff = vrv_cast<Staff *>(measure->FindDescendantByComparison(&comparison, 1));
+    Object *multiRest = (staff) ? staff->FindDescendantByType(MULTIREST) : NULL;
+    if (!multiRest) return;
+
+    Fermata *fermata = new Fermata();
+    fermata->SetStartid("#" + multiRest->GetID());
+    fermata->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(staffN)));
+    if (xmlFermata.attribute("id")) fermata->SetID(xmlFermata.attribute("id").as_string());
+    this->ShapeFermata(fermata, xmlFermata);
+
+    // a second fermata on the same side of the multiRest would be drawn stacked over the first one
+    for (const auto &controlElement : m_controlElements) {
+        if (!controlElement.second->Is(FERMATA)) continue;
+        Fermata *other = vrv_cast<Fermata *>(controlElement.second);
+        if ((other->GetStartid() == fermata->GetStartid()) && (other->GetPlace() == fermata->GetPlace())) {
+            delete fermata;
+            return;
+        }
+    }
+    m_controlElements.push_back({ m_measureCounts.at(measure), fermata });
 }
 
 void MusicXmlInput::ReadMusicXmlNote(
