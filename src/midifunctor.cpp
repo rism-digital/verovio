@@ -797,6 +797,9 @@ FunctorCode GenerateMIDIFunctor::VisitNote(const Note *note)
 {
     this->HandleOctave(note);
 
+    // Register the sounding pitch, also for notes without events of their own (e.g., secondary tied notes)
+    m_midiBuilder.SetNotePitch(note->GetID(), this->GetMIDIPitch(note));
+
     // Skip linked notes
     if (note->HasSameasLink()) {
         return FUNCTOR_SIBLINGS;

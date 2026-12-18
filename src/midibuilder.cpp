@@ -294,6 +294,11 @@ int MIDIBuilder::GetTPQ() const
     return m_midiFile ? m_midiFile->getTPQ() : s_defaultTPQ;
 }
 
+void MIDIBuilder::SetNotePitch(const std::string &id, int pitch)
+{
+    m_notePitches[id] = pitch;
+}
+
 // JSON uses the same channel, key and value ranges as the MIDI messages.
 
 void MIDIBuilder::AddNoteOn(int track, int tick, int channel, int key, int velocity, const std::string &id)
