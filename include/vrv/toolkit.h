@@ -8,6 +8,8 @@
 #ifndef __VRV_TOOLKIT_H__
 #define __VRV_TOOLKIT_H__
 
+#include <map>
+#include <optional>
 #include <string>
 
 //----------------------------------------------------------------------------
@@ -705,6 +707,7 @@ public:
     /**
      * Return MIDI values of the element with the ID (\@xml:id)
      *
+     * The pitch is the sounding one, as in the output of RenderToMIDI().
      * RenderToMIDI() must be called prior to using this method.
      *
      * @param xmlId the ID (\@xml:id) of the element being looked for
@@ -940,6 +943,12 @@ protected:
 
 private:
     Doc *m_midiDoc;
+
+    /**
+     * The sounding MIDI pitch of the notes by ID, as calculated by the MIDI rendering of m_midiDoc.
+     * Filled when first needed and reset with the MIDI doc.
+     */
+    std::optional<std::map<std::string, int>> m_midiPitches;
 
     Options *m_options;
 

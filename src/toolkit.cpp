@@ -300,6 +300,8 @@ FileFormat Toolkit::IdentifyInputFrom(const std::string &data)
 
 void Toolkit::ResetMidiDoc()
 {
+    m_midiPitches.reset();
+
     // Nothing to do
     if (!m_midiDoc) return;
 
@@ -1374,7 +1376,8 @@ bool Toolkit::SetOptions(const std::string &jsonOptions)
 
     // If changing midi options, reset the MIDI doc
     if ((json.contains("midiTempoAdjustment") && json.at("midiTempoAdjustment").is_number())
-        || (json.contains("midiNoCue") && json.at("midiNoCue").is_boolean())) {
+        || (json.contains("midiNoCue") && json.at("midiNoCue").is_boolean())
+        || (json.contains("tuningFile") && json.at("tuningFile").is_string())) {
         this->ResetMidiDoc();
     }
 
@@ -2351,7 +2354,14 @@ std::string Toolkit::GetMIDIValuesForElement(const std::string &xmlId)
         Note *note = vrv_cast<Note *>(element);
         assert(note);
         const int timeOfElement = this->GetTimeForElement(xmlId);
-        const int pitchOfElement = note->GetMIDIPitch();
+        if (!m_midiPitches) {
+            // Take the pitches from the MIDI rendering, with transposition, octave shifts and tuning applied
+            MIDIBuilder builder(MIDIBuilder::Format::Midi);
+            builder.Build(*m_midiDoc);
+            m_midiPitches = builder.GetNotePitches();
+        }
+        // Notes not processed by the MIDI rendering (e.g., in an ossia) keep their written pitch
+        const int pitchOfElement = m_midiPitches->contains(xmlId) ? m_midiPitches->at(xmlId) : note->GetMIDIPitch();
         const int durationOfElement = note->GetRealTimeOffsetMilliseconds() - note->GetRealTimeOnsetMilliseconds();
         o["time"] = timeOfElement;
         o["pitch"] = pitchOfElement;

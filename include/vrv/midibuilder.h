@@ -9,6 +9,7 @@
 #define __VRV_MIDIBUILDER_H__
 
 #include <iosfwd>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -67,6 +68,15 @@ public:
      */
     void CopyNotesForBeatRepeat(int track, double firstTick, double lastTick, double tickOffset, const std::string &id);
 
+    /**
+     * @name The sounding MIDI pitch of the notes by ID, as used for the events.
+     * It includes the transposition of the staff, octave shifts and the custom tuning.
+     */
+    ///@{
+    void SetNotePitch(const std::string &id, int pitch);
+    const std::map<std::string, int> &GetNotePitches() const { return m_notePitches; }
+    ///@}
+
 private:
     enum class EventType {
         NoteOn,
@@ -107,6 +117,7 @@ private:
     std::optional<smf::MidiFile> m_ownedMidiFile;
     smf::MidiFile *m_midiFile = NULL;
     std::optional<std::vector<std::vector<Event>>> m_jsonTracks;
+    std::map<std::string, int> m_notePitches;
 };
 
 } // namespace vrv
