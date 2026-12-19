@@ -2014,6 +2014,17 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
             const int durTotal = m_durTotal;
             m_durTotal = 0;
             this->AddLayerElement(layer, multiRest);
+            // the multiRest joins whole measures, which belong to the part: it is on every staff of the part
+            // that has a visible rest in this measure and no other note
+            for (int staffNum = 2; staffNum <= nbStaves; ++staffNum) {
+                const std::string staffXPath = StringFormat("note[staff='{}'", staffNum);
+                if (!node.select_node((staffXPath + " and rest and not(@print-object='no')]").c_str())) continue;
+                if (node.select_node((staffXPath + " and not(rest)]").c_str())) continue;
+                MultiRest *otherMultiRest = new MultiRest;
+                otherMultiRest->SetBlock(multiRest->GetBlock());
+                otherMultiRest->SetNum(multiRestLength);
+                this->AddLayerElement(SelectLayer(staffNum, measure), otherMultiRest);
+            }
             m_durTotal = durTotal;
             m_multiRests[index] = index + multiRestLength - 1;
             this->ReadMusicXmlAttributes(child, section, measure);
