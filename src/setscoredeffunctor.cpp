@@ -29,14 +29,17 @@ namespace vrv {
 //----------------------------------------------------------------------------
 
 ReplaceDrawingValuesInStaffDefFunctor::ReplaceDrawingValuesInStaffDefFunctor(const Clef *clef, const KeySig *keySig,
-    const Mensur *mensur, const MeterSig *meterSig, const MeterSigGrp *meterSigGrp)
+    const Mensur *mensur, const MeterSig *meterSig, const MeterSigGrp *meterSigGrp, const ScoreDef *newScoreDef)
     : Functor()
 {
+    assert(newScoreDef);
+
     m_clef = clef;
     m_keySig = keySig;
     m_mensur = mensur;
     m_meterSig = meterSig;
     m_meterSigGrp = meterSigGrp;
+    m_newScoreDef = newScoreDef;
 }
 
 FunctorCode ReplaceDrawingValuesInStaffDefFunctor::VisitStaffDef(StaffDef *staffDef)
@@ -56,6 +59,15 @@ FunctorCode ReplaceDrawingValuesInStaffDefFunctor::VisitStaffDef(StaffDef *staff
     if (m_meterSigGrp) {
         staffDef->SetCurrentMeterSigGrp(m_meterSigGrp);
     }
+
+    // The text styles of the staffDef take precedence over the ones of the scoreDef. When the initial scoreDef is
+    // applied to itself, the new staffDef is the staffDef itself, so its text styles are kept before merging the
+    // scoreDef ones.
+    const StaffDef *newStaffDef = m_newScoreDef->GetStaffDef(staffDef->GetN());
+    ScoreDefInterface staffDefTextStyles;
+    if (newStaffDef) staffDefTextStyles.MergeTextStyles(newStaffDef);
+    staffDef->MergeTextStyles(m_newScoreDef);
+    staffDef->MergeTextStyles(&staffDefTextStyles);
 
     return FUNCTOR_CONTINUE;
 }
@@ -284,7 +296,7 @@ FunctorCode ScoreDefSetCurrentFunctor::VisitScoreDef(ScoreDef *scoreDef)
     // m_setAsDrawing to true so it will then be taken into account at the next measure
     if (scoreDef->HasClefInfo(UNLIMITED_DEPTH) || scoreDef->HasKeySigInfo(UNLIMITED_DEPTH)
         || scoreDef->HasMensurInfo(UNLIMITED_DEPTH) || scoreDef->HasMeterSigGrpInfo(UNLIMITED_DEPTH)
-        || scoreDef->HasMeterSigInfo(UNLIMITED_DEPTH)) {
+        || scoreDef->HasMeterSigInfo(UNLIMITED_DEPTH) || scoreDef->HasTextStyles()) {
         m_upcomingScoreDef.ReplaceDrawingValues(scoreDef);
         m_upcomingScoreDef.m_insertScoreDef = true;
     }
@@ -429,7 +441,7 @@ FunctorCode ScoreDefOptimizeFunctor::VisitStaff(Staff *staff)
     StaffDef *staffDef = m_currentScoreDef->GetStaffDef(staff->GetN());
 
     if (!staffDef) {
-        LogDebug("Could not find staffDef for staff (%d) when optimizing scoreDef", staff->GetN());
+        LogDebug("Could not find staffDef for staff ({}) when optimizing scoreDef", staff->GetN());
         return FUNCTOR_SIBLINGS;
     }
 
@@ -613,13 +625,12 @@ FunctorCode ScoreDefSetGrpSymFunctor::VisitGrpSym(GrpSym *grpSym)
         StaffDef *end = vrv_cast<StaffDef *>(scoreDef->FindDescendantByComparison(&compare, level));
 
         if (!start || !end) {
-            LogWarning("Could not find startid/endid on level %d for '%s'", level, grpSym->GetID().c_str());
+            LogWarning("Could not find startid/endid on level {} for '{}'", level, grpSym->GetID());
             return FUNCTOR_CONTINUE;
         }
 
         if (start->GetParent() != end->GetParent()) {
-            LogWarning("'%s' has mismatching parents for startid:%s and endid:%s", grpSym->GetID().c_str(),
-                startId.c_str(), endId.c_str());
+            LogWarning("'{}' has mismatching parents for startid:{} and endid:{}", grpSym->GetID(), startId, endId);
             return FUNCTOR_CONTINUE;
         }
 

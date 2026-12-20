@@ -7,31 +7,25 @@ assignees: ''
 
 ---
 
-**Describe the problem**
-A clear and concise description of what the problem is.
+## Affected stage
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Load the data attached
-2. Render page X
-3. See error
+<!-- Choose MusicXML import, Verovio rendering (SVG, MIDI, timemap, etc.), or name another area.
+If you started with MusicXML, inspect the imported MEI. A problem in the converted MEI belongs to MusicXML import.
+If correct MEI reproduces the problem, choose Verovio rendering. -->
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+## Minimal example and steps
 
-**Input data**
-The smallest example (MEI unless about another input format) to reproduce the problem. Use [backticks code blocks](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-and-highlighting-code-blocks) for embedding the input data.
+<!-- Attach the smallest complete input, ideally one or two measures. Use the original MusicXML for import problems
+and MEI for rendering problems. For other input formats or bindings, include the original file or a small API example.
+Format MEI with Verovio's MEI output using --output-indent 3 --remove-ids. Keep the original if formatting changes the
+reproduction. Include the command or steps, relevant options, and where to look. -->
 
-**Verovio information**
- - Version of Verovio [e.g. develop, 3.4.0]
- - Binding [e.g. command-line, JavaScript, Python]
+## Observed and expected results
 
-**Environment information (as appropriate)**
- - OS: [e.g. MacOS, Window]
- - Browser [e.g. Chrome, Safari]
+<!-- For MusicXML import, attach the resulting MEI or the import error and show what should be encoded. An image is optional.
+For rendering, attach the affected output, such as an SVG or image, MIDI or a MIDI event excerpt, or timemap JSON.
+Describe or show what you expected to see. -->
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+## Verovio and environment
 
-**Additional context**
-Add any other context about the problem here.
+<!-- Include the Verovio version and interface (CLI, JavaScript, Python, etc.). Add OS and browser if relevant. -->

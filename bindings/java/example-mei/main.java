@@ -22,7 +22,7 @@ public class main {
 		toolkit vrvToolkit = new toolkit(false);
         vrvToolkit.setResourcePath("../../../data");
         
-        String options = "{'adjustPageHeight': true, 'breaks': 'auto', 'scale': 50}";
+        String options = "{\"adjustPageHeight\": true, \"breaks\": \"auto\", \"scale\": 50}";
         
         /* set some options */
         vrvToolkit.setOptions(options);

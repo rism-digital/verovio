@@ -88,21 +88,14 @@ AttStringtab::AttStringtab() : Att()
 
 void AttStringtab::ResetStringtab()
 {
-    m_tabFing = "";
     m_tabFret = MEI_UNSET;
     m_tabLine = 0;
-    m_tabString = "";
     m_tabCourse = MEI_UNSET;
 }
 
 bool AttStringtab::ReadStringtab(pugi::xml_node element, bool removeAttr)
 {
     bool hasAttribute = false;
-    if (element.attribute("tab.fing")) {
-        this->SetTabFing(StrToStr(element.attribute("tab.fing").value()));
-        if (removeAttr) element.remove_attribute("tab.fing");
-        hasAttribute = true;
-    }
     if (element.attribute("tab.fret")) {
         this->SetTabFret(StrToInt(element.attribute("tab.fret").value()));
         if (removeAttr) element.remove_attribute("tab.fret");
@@ -111,11 +104,6 @@ bool AttStringtab::ReadStringtab(pugi::xml_node element, bool removeAttr)
     if (element.attribute("tab.line")) {
         this->SetTabLine(StrToInt(element.attribute("tab.line").value()));
         if (removeAttr) element.remove_attribute("tab.line");
-        hasAttribute = true;
-    }
-    if (element.attribute("tab.string")) {
-        this->SetTabString(StrToStr(element.attribute("tab.string").value()));
-        if (removeAttr) element.remove_attribute("tab.string");
         hasAttribute = true;
     }
     if (element.attribute("tab.course")) {
@@ -129,10 +117,6 @@ bool AttStringtab::ReadStringtab(pugi::xml_node element, bool removeAttr)
 bool AttStringtab::WriteStringtab(pugi::xml_node element)
 {
     bool wroteAttribute = false;
-    if (this->HasTabFing()) {
-        element.append_attribute("tab.fing") = StrToStr(this->GetTabFing()).c_str();
-        wroteAttribute = true;
-    }
     if (this->HasTabFret()) {
         element.append_attribute("tab.fret") = IntToStr(this->GetTabFret()).c_str();
         wroteAttribute = true;
@@ -141,20 +125,11 @@ bool AttStringtab::WriteStringtab(pugi::xml_node element)
         element.append_attribute("tab.line") = IntToStr(this->GetTabLine()).c_str();
         wroteAttribute = true;
     }
-    if (this->HasTabString()) {
-        element.append_attribute("tab.string") = StrToStr(this->GetTabString()).c_str();
-        wroteAttribute = true;
-    }
     if (this->HasTabCourse()) {
         element.append_attribute("tab.course") = IntToStr(this->GetTabCourse()).c_str();
         wroteAttribute = true;
     }
     return wroteAttribute;
-}
-
-bool AttStringtab::HasTabFing() const
-{
-    return (m_tabFing != "");
 }
 
 bool AttStringtab::HasTabFret() const
@@ -165,11 +140,6 @@ bool AttStringtab::HasTabFret() const
 bool AttStringtab::HasTabLine() const
 {
     return (m_tabLine != 0);
-}
-
-bool AttStringtab::HasTabString() const
-{
-    return (m_tabString != "");
 }
 
 bool AttStringtab::HasTabCourse() const
@@ -215,61 +185,6 @@ bool AttStringtabPosition::WriteStringtabPosition(pugi::xml_node element)
 bool AttStringtabPosition::HasTabPos() const
 {
     return (m_tabPos != MEI_UNSET);
-}
-
-//----------------------------------------------------------------------------
-// AttStringtabTuning
-//----------------------------------------------------------------------------
-
-AttStringtabTuning::AttStringtabTuning() : Att()
-{
-    this->ResetStringtabTuning();
-}
-
-void AttStringtabTuning::ResetStringtabTuning()
-{
-    m_tabStrings = "";
-    m_tabCourses = "";
-}
-
-bool AttStringtabTuning::ReadStringtabTuning(pugi::xml_node element, bool removeAttr)
-{
-    bool hasAttribute = false;
-    if (element.attribute("tab.strings")) {
-        this->SetTabStrings(StrToStr(element.attribute("tab.strings").value()));
-        if (removeAttr) element.remove_attribute("tab.strings");
-        hasAttribute = true;
-    }
-    if (element.attribute("tab.courses")) {
-        this->SetTabCourses(StrToStr(element.attribute("tab.courses").value()));
-        if (removeAttr) element.remove_attribute("tab.courses");
-        hasAttribute = true;
-    }
-    return hasAttribute;
-}
-
-bool AttStringtabTuning::WriteStringtabTuning(pugi::xml_node element)
-{
-    bool wroteAttribute = false;
-    if (this->HasTabStrings()) {
-        element.append_attribute("tab.strings") = StrToStr(this->GetTabStrings()).c_str();
-        wroteAttribute = true;
-    }
-    if (this->HasTabCourses()) {
-        element.append_attribute("tab.courses") = StrToStr(this->GetTabCourses()).c_str();
-        wroteAttribute = true;
-    }
-    return wroteAttribute;
-}
-
-bool AttStringtabTuning::HasTabStrings() const
-{
-    return (m_tabStrings != "");
-}
-
-bool AttStringtabTuning::HasTabCourses() const
-{
-    return (m_tabCourses != "");
 }
 
 } // namespace vrv

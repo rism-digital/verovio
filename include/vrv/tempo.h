@@ -78,6 +78,14 @@ public:
     ///@}
 
     /**
+     * @name Save, restore, or clear the cached layout
+     */
+    ///@{
+    void CacheLayout(bool restore = false);
+    void ResetCachedLayout() override;
+    ///@}
+
+    /**
      * See FloatingObject::IsExtenderElement
      */
     bool IsExtenderElement() const override { return GetExtender() == BOOLEAN_true; }
@@ -111,6 +119,8 @@ public:
     //
 private:
     std::map<int, int> m_drawingXRels;
+    /** The cached X drawing positions for caching the horizontal layout */
+    std::map<int, int> m_cachedXRels;
 };
 
 } // namespace vrv

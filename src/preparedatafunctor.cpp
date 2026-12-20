@@ -37,6 +37,7 @@
 #include "section.h"
 #include "space.h"
 #include "staff.h"
+#include "staffdef.h"
 #include "stem.h"
 #include "syl.h"
 #include "symboltable.h"
@@ -95,7 +96,7 @@ FunctorCode PrepareDataInitializationFunctor::VisitChord(Chord *chord)
     this->VisitLayerElement(chord);
 
     if (chord->HasEmptyList()) {
-        LogWarning("Chord '%s' has no child note - a default note is added", chord->GetID().c_str());
+        LogWarning("Chord '{}' has no child note - a default note is added", chord->GetID());
         Note *rescueNote = new Note();
         chord->AddChild(rescueNote);
     }
@@ -302,16 +303,16 @@ FunctorCode PrepareCrossStaffFunctor::VisitLayerElement(LayerElement *layerEleme
     AttNIntegerComparison comparisonFirst(STAFF, crossElement->GetStaff().at(0));
     layerElement->m_crossStaff = vrv_cast<Staff *>(m_currentMeasure->FindDescendantByComparison(&comparisonFirst, 1));
     if (!layerElement->m_crossStaff) {
-        LogWarning("Could not get the cross staff reference '%d' for element '%s'", crossElement->GetStaff().at(0),
-            layerElement->GetID().c_str());
+        LogWarning("Could not get the cross staff reference '{}' for element '{}'", crossElement->GetStaff().at(0),
+            layerElement->GetID());
         return FUNCTOR_CONTINUE;
     }
 
     Staff *parentStaff = layerElement->GetAncestorStaff();
     // Check if we have a cross-staff to itself...
     if (layerElement->m_crossStaff == parentStaff) {
-        LogWarning("The cross staff reference '%d' for element '%s' seems to be identical to the parent staff",
-            crossElement->GetStaff().at(0), layerElement->GetID().c_str());
+        LogWarning("The cross staff reference '{}' for element '{}' seems to be identical to the parent staff",
+            crossElement->GetStaff().at(0), layerElement->GetID());
         layerElement->m_crossStaff = NULL;
         return FUNCTOR_CONTINUE;
     }
@@ -333,8 +334,8 @@ FunctorCode PrepareCrossStaffFunctor::VisitLayerElement(LayerElement *layerEleme
     }
     if (!layerElement->m_crossLayer) {
         // Nothing we can do
-        LogWarning("Could not get the layer with cross-staff reference '%d' for element '%s'",
-            crossElement->GetStaff().at(0), layerElement->GetID().c_str());
+        LogWarning("Could not get the layer with cross-staff reference '{}' for element '{}'",
+            crossElement->GetStaff().at(0), layerElement->GetID());
         layerElement->m_crossStaff = NULL;
     }
     else {
@@ -505,8 +506,8 @@ FunctorCode PrepareLinkingFunctor::VisitObject(Object *object)
             // Issue a warning if classes of object and sameas do not match
             Object *owner = dynamic_cast<Object *>(j->second);
             if (owner && (owner->GetClassId() != object->GetClassId())) {
-                LogWarning("%s with @xml:id %s has @sameas to an element of class %s.", owner->GetClassName().c_str(),
-                    owner->GetID().c_str(), object->GetClassName().c_str());
+                LogWarning("{} with @xml:id {} has @sameas to an element of class {}.", owner->GetClassName(),
+                    owner->GetID(), object->GetClassName());
             }
         }
         m_sameasIDPairs.erase(r2.first, r2.second);
@@ -711,8 +712,8 @@ FunctorCode PrepareTimePointingFunctor::VisitLayerElement(LayerElement *layerEle
 FunctorCode PrepareTimePointingFunctor::VisitMeasureEnd(Measure *measure)
 {
     if (!m_timePointingInterfaces.empty()) {
-        LogWarning("%d time pointing element(s) could not be matched in measure %s", m_timePointingInterfaces.size(),
-            measure->GetID().c_str());
+        LogWarning("{} time pointing element(s) could not be matched in measure {}", m_timePointingInterfaces.size(),
+            measure->GetID());
     }
 
     ListOfPointingInterClassIdPairs::iterator iter = m_timePointingInterfaces.begin();
@@ -972,46 +973,146 @@ FunctorCode PrepareTimestampsFunctor::VisitMeasureEnd(Measure *measure)
 // PreparePedalsFunctor
 //----------------------------------------------------------------------------
 
-PreparePedalsFunctor::PreparePedalsFunctor(Doc *doc) : DocFunctor(doc) {}
-
-FunctorCode PreparePedalsFunctor::VisitMeasureEnd(Measure *measure)
+PreparePedalsFunctor::PreparePedalsFunctor(Doc *doc) : DocFunctor(doc)
 {
-    // Match down and up pedal lines
-    using PedalIter = std::list<Pedal *>::iterator;
-    PedalIter iter = m_pedalLines.begin();
-    while (iter != m_pedalLines.end()) {
-        if ((*iter)->GetDir() != pedalLog_DIR_down) {
-            ++iter;
-            continue;
-        }
-        PedalIter up = std::find_if(m_pedalLines.begin(), m_pedalLines.end(), [&iter](Pedal *pedal) {
-            return (((*iter)->GetStaff() == pedal->GetStaff()) && (pedal->GetDir() != pedalLog_DIR_down));
-        });
-        if (up != m_pedalLines.end()) {
-            (*iter)->SetEnd((*up)->GetStart());
-            if ((*up)->GetDir() == pedalLog_DIR_bounce) {
-                (*iter)->EndsWithBounce(true);
-            }
-            m_pedalLines.erase(up);
-            iter = m_pedalLines.erase(iter);
-        }
-        else {
-            ++iter;
-        }
-    }
-
-    return FUNCTOR_CONTINUE;
+    m_nextGrpId = 0;
+    m_drawingPedalStyle = PEDALSTYLE_NONE;
 }
 
 FunctorCode PreparePedalsFunctor::VisitPedal(Pedal *pedal)
 {
     if (!pedal->HasDir()) return FUNCTOR_CONTINUE;
 
-    System *system = vrv_cast<System *>(pedal->GetFirstAncestor(SYSTEM));
-    assert(system);
-    data_PEDALSTYLE form = pedal->GetPedalForm(m_doc, system);
-    if ((form == PEDALSTYLE_line) || (form == PEDALSTYLE_pedline)) {
-        m_pedalLines.push_back(pedal);
+    data_PEDALSTYLE style = static_cast<data_PEDALSTYLE>(m_doc->GetOptions()->m_pedalStyle.GetValue());
+    if (style == PEDALSTYLE_NONE) {
+        if (pedal->HasForm()) {
+            style = pedal->GetForm();
+        }
+        else {
+            style = m_drawingPedalStyle;
+            if (!m_drawingPedalStyleForStaffN.empty()) {
+                int staffN = 0;
+                if (pedal->HasStaff()) {
+                    staffN = pedal->GetStaff().at(0);
+                }
+                else if (pedal->GetStart()) {
+                    const Staff *staff = pedal->GetStart()->GetAncestorStaff(RESOLVE_CROSS_STAFF, false);
+                    if (staff) staffN = staff->GetN();
+                }
+                if (m_drawingPedalStyleForStaffN.contains(staffN)) {
+                    style = m_drawingPedalStyleForStaffN.at(staffN);
+                }
+            }
+        }
+    }
+    pedal->SetDrawingStyle(style);
+
+    if (!pedal->GetStart() || pedal->GetEnd() || pedal->HasEndid() || pedal->HasTstamp2()) {
+        return FUNCTOR_CONTINUE;
+    }
+    if ((style != PEDALSTYLE_line) && (style != PEDALSTYLE_pedline)) return FUNCTOR_CONTINUE;
+
+    std::vector<int> staffNs = pedal->GetStaff();
+    if (staffNs.empty()) {
+        const Staff *staff = pedal->GetStart()->GetAncestorStaff(RESOLVE_CROSS_STAFF, false);
+        if (staff) staffNs.push_back(staff->GetN());
+    }
+
+    const PedalKey key(staffNs, pedal->GetFunc());
+    ActivePedalSegment &active = m_activePedals[key];
+
+    switch (pedal->GetDir()) {
+        case pedalLog_DIR_down:
+            if (active.pedal && (active.pedal->GetDir() == pedalLog_DIR_half)) {
+                if (active.pedal->GetStart() != pedal->GetStart()) {
+                    active.pedal->SetEnd(pedal->GetStart());
+                    active.pedal->SetEndJoint(PedalLineJoint::Step);
+                    pedal->SetStartJoint(PedalLineJoint::Step);
+                }
+            }
+            else {
+                if (active.pedal && (active.pedal->GetStart() != pedal->GetStart())) {
+                    active.pedal->SetEnd(pedal->GetStart());
+                }
+                active.grpId = ++m_nextGrpId;
+            }
+            if (!pedal->HasVgrp()) pedal->SetDrawingGrpId(active.grpId);
+            active.pedal = pedal;
+            break;
+        case pedalLog_DIR_half:
+            if (active.pedal) {
+                if (active.pedal->GetStart() != pedal->GetStart()) {
+                    active.pedal->SetEnd(pedal->GetStart());
+                    const PedalLineJoint joint = (active.pedal->GetDir() == pedalLog_DIR_half)
+                        ? PedalLineJoint::Connected
+                        : PedalLineJoint::Step;
+                    active.pedal->SetEndJoint(joint);
+                    pedal->SetStartJoint(joint);
+                }
+            }
+            else {
+                active.grpId = ++m_nextGrpId;
+            }
+            if (!pedal->HasVgrp()) pedal->SetDrawingGrpId(active.grpId);
+            active.pedal = pedal;
+            break;
+        case pedalLog_DIR_bounce:
+            if (active.pedal) {
+                if (active.pedal->GetStart() != pedal->GetStart()) {
+                    active.pedal->SetEnd(pedal->GetStart());
+                    active.pedal->SetEndJoint(PedalLineJoint::Bounce);
+                    pedal->SetStartJoint(PedalLineJoint::Bounce);
+                }
+            }
+            else {
+                pedal->SetStartJoint(PedalLineJoint::Bounce);
+                active.grpId = ++m_nextGrpId;
+            }
+            if (!pedal->HasVgrp()) pedal->SetDrawingGrpId(active.grpId);
+            active.pedal = pedal;
+            break;
+        case pedalLog_DIR_up:
+            if (active.pedal) {
+                if (active.pedal->GetStart() != pedal->GetStart()) {
+                    active.pedal->SetEnd(pedal->GetStart());
+                }
+                if (!pedal->HasVgrp()) pedal->SetDrawingGrpId(active.grpId);
+                active.pedal = NULL;
+                active.grpId = 0;
+            }
+            break;
+        default: break;
+    }
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode PreparePedalsFunctor::VisitScoreDef(ScoreDef *scoreDef)
+{
+    if (scoreDef->HasPedalStyle()) {
+        m_drawingPedalStyle = scoreDef->GetPedalStyle();
+        m_drawingPedalStyleForStaffN.clear();
+    }
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode PreparePedalsFunctor::VisitScoreOrPartElement(ScoreOrPartElement *scoreOrPart)
+{
+    m_drawingPedalStyle = PEDALSTYLE_NONE;
+    m_drawingPedalStyleForStaffN.clear();
+    ScoreDef *scoreDef = scoreOrPart->GetScoreDef();
+    if (scoreDef) {
+        scoreDef->Process(*this);
+    }
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode PreparePedalsFunctor::VisitStaffDef(StaffDef *staffDef)
+{
+    if (staffDef->HasPedalStyle() && staffDef->HasN()) {
+        m_drawingPedalStyleForStaffN[staffDef->GetN()] = staffDef->GetPedalStyle();
     }
 
     return FUNCTOR_CONTINUE;
@@ -1147,8 +1248,8 @@ FunctorCode PrepareLyricsFunctor::VisitSyl(Syl *syl)
         // The previous syl was an underscore -> the previous but one was the end
         else if (m_currentSyl->GetCon() == sylLog_CON_u) {
             if (m_currentSyl->GetStart() == m_penultimateNoteOrChord) {
-                LogWarning("Syllable with underline extender under one single note '%s'",
-                    m_currentSyl->GetStart()->GetID().c_str());
+                LogWarning(
+                    "Syllable with underline extender under one single note '{}'", m_currentSyl->GetStart()->GetID());
             }
             else if (m_penultimateNoteOrChord) {
                 m_currentSyl->SetEnd(m_penultimateNoteOrChord);
@@ -1261,7 +1362,7 @@ FunctorCode PrepareLayerElementPartsFunctor::VisitNote(Note *note)
 
     const bool shouldHaveDots = (note->GetDots() > 0);
     if (shouldHaveDots && chord && (chord->GetDots() == note->GetDots())) {
-        LogWarning("Note '%s' with a @dots attribute with the same value as its chord parent", note->GetID().c_str());
+        LogWarning("Note '{}' with a @dots attribute with the same value as its chord parent", note->GetID());
     }
     currentDots = this->ProcessDots(currentDots, note, shouldHaveDots);
 
@@ -1712,7 +1813,7 @@ FunctorCode PrepareFloatingGrpsFunctor::VisitHarm(Harm *harm)
     // If there is no @n on harm we use the first @staff value as negative
     // This will not work if @staff has more than one staff id, but this is probably not going to be used
     if (n == "" && harm->HasStaff()) {
-        n = StringFormat("%d", harm->GetStaff().at(0) * -1);
+        n = StringFormat("{}", harm->GetStaff().at(0) * -1);
     }
 
     for (auto &kv : m_harms) {

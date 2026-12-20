@@ -420,6 +420,7 @@ FindElementInLayerStaffDefFunctor::FindElementInLayerStaffDefFunctor(const std::
 {
     m_id = xmlId;
     m_element = NULL;
+    m_isInMainScoreDef = false;
 }
 
 FunctorCode FindElementInLayerStaffDefFunctor::VisitLayer(const Layer *layer)
@@ -460,6 +461,7 @@ FunctorCode FindElementInLayerStaffDefFunctor::VisitScoreOrPartElement(const Sco
     else {
         m_element = scoreOrPart->GetScoreDef()->FindDescendantByID(m_id);
     }
+    if (m_element) m_isInMainScoreDef = true;
 
     return (m_element) ? FUNCTOR_STOP : FUNCTOR_CONTINUE;
 }
@@ -488,7 +490,7 @@ AddToFlatListFunctor::AddToFlatListFunctor(ListOfConstObjects *flatList) : Const
 FunctorCode AddToFlatListFunctor::VisitObject(const Object *object)
 {
     m_flatList->push_back(object);
-    // LogDebug("List %d", m_flatList->size());
+    // LogDebug("List {}", m_flatList->size());
 
     return FUNCTOR_CONTINUE;
 }

@@ -72,6 +72,14 @@ public:
     ///@}
 
     /**
+     * @name Save, restore, or clear the cached layout
+     */
+    ///@{
+    void CacheLayout(bool restore = false) override;
+    void ResetCachedLayout() override;
+    ///@}
+
+    /**
      * @name Setter and getter for the beam with which the bracket and / or the num is aligned.
      */
     ///@{
@@ -163,6 +171,15 @@ private:
     Beam *m_bracketAlignedBeam;
     /** The beam with which the num aligns (if any) set in AdjustTupletsXFunctor */
     Beam *m_numAlignedBeam;
+    /**
+     * @name The cached positions and aligned beams for caching the horizontal layout
+     */
+    ///@{
+    data_STAFFREL_basic m_cachedBracketPos;
+    data_STAFFREL_basic m_cachedNumPos;
+    Beam *m_cachedBracketAlignedBeam;
+    Beam *m_cachedNumAlignedBeam;
+    ///@}
     /** The slurs avoided by the tuplet, set during drawing */
     std::set<const FloatingCurvePositioner *> m_innerSlurs;
 };

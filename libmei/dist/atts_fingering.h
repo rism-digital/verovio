@@ -26,6 +26,104 @@
 namespace vrv {
 
 //----------------------------------------------------------------------------
+// AttFingFinger
+//----------------------------------------------------------------------------
+
+class AttFingFinger : public Att {
+protected:
+    AttFingFinger();
+    ~AttFingFinger() = default;
+
+public:
+    /** Reset the default values for the attribute class **/
+    void ResetFingFinger();
+
+    /** Read the values for the attribute class **/
+    bool ReadFingFinger(pugi::xml_node element, bool removeAttr = true);
+
+    /** Write the values for the attribute class **/
+    bool WriteFingFinger(pugi::xml_node element);
+
+    /**
+     * @name Setters, getters and presence checker for class members.
+     * The checker returns true if the attribute class is set (e.g., not equal
+     * to the default value)
+     **/
+    ///@{
+    void SetFinger(fingFinger_FINGER finger_) { m_finger = finger_; }
+    fingFinger_FINGER GetFinger() const { return m_finger; }
+    bool HasFinger() const;
+    ///@}
+
+private:
+    /** --- **/
+    fingFinger_FINGER m_finger;
+};
+
+//----------------------------------------------------------------------------
+// InstFingFinger
+//----------------------------------------------------------------------------
+
+/**
+ * Instantiable version of AttFingFinger
+ */
+
+class InstFingFinger : public AttFingFinger {
+public:
+    InstFingFinger() = default;
+    virtual ~InstFingFinger() = default;
+};
+
+//----------------------------------------------------------------------------
+// AttFingHand
+//----------------------------------------------------------------------------
+
+class AttFingHand : public Att {
+protected:
+    AttFingHand();
+    ~AttFingHand() = default;
+
+public:
+    /** Reset the default values for the attribute class **/
+    void ResetFingHand();
+
+    /** Read the values for the attribute class **/
+    bool ReadFingHand(pugi::xml_node element, bool removeAttr = true);
+
+    /** Write the values for the attribute class **/
+    bool WriteFingHand(pugi::xml_node element);
+
+    /**
+     * @name Setters, getters and presence checker for class members.
+     * The checker returns true if the attribute class is set (e.g., not equal
+     * to the default value)
+     **/
+    ///@{
+    void SetHandRole(data_HANDROLE handRole_) { m_handRole = handRole_; }
+    data_HANDROLE GetHandRole() const { return m_handRole; }
+    bool HasHandRole() const;
+    ///@}
+
+private:
+    /** Records the role of the hand in a fingering indication. **/
+    data_HANDROLE m_handRole;
+};
+
+//----------------------------------------------------------------------------
+// InstFingHand
+//----------------------------------------------------------------------------
+
+/**
+ * Instantiable version of AttFingHand
+ */
+
+class InstFingHand : public AttFingHand {
+public:
+    InstFingHand() = default;
+    virtual ~InstFingHand() = default;
+};
+
+//----------------------------------------------------------------------------
 // AttFingGrpLog
 //----------------------------------------------------------------------------
 

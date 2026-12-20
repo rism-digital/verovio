@@ -24,6 +24,8 @@ void vrvToolkit_destructor(void *tkPtr);
 bool vrvToolkit_edit(void *tkPtr, const char *editorAction);
 const char *vrvToolkit_editResponse(void *tkPtr);
 const char *vrvToolkit_editStatus(void *tkPtr);
+const char *vrvToolkit_exportToMusicXML(void *tkPtr);
+bool vrvToolkit_exportToMusicXMLFile(void *tkPtr, const char *filename);
 const char *vrvToolkit_getAvailableOptions(void *tkPtr);
 const char *vrvToolkit_getDefaultOptions(void *tkPtr);
 const char *vrvToolkit_getDescriptiveFeatures(void *tkPtr, const char *options);
@@ -53,6 +55,15 @@ bool vrvToolkit_loadData(void *tkPtr, const char *data);
 bool vrvToolkit_loadFile(void *tkPtr, const char *filename);
 bool vrvToolkit_loadZipDataBase64(void *tkPtr, const char *data);
 bool vrvToolkit_loadZipDataBuffer(void *tkPtr, const unsigned char *data, int length);
+const char *vrvToolkit_registerTextFont(void *tkPtr, const unsigned char *data, int length, const char *alias);
+const char *vrvToolkit_registerMusicFont(
+    void *tkPtr, const unsigned char *data, int length, const char *smuflMetadataJson, const char *alias);
+const char *vrvToolkit_registerTextFontBase64(void *tkPtr, const char *data, const char *alias);
+const char *vrvToolkit_registerMusicFontBase64(
+    void *tkPtr, const char *data, const char *smuflMetadataJson, const char *alias);
+const char *vrvToolkit_registerTextFontFile(void *tkPtr, const char *filename, const char *alias);
+const char *vrvToolkit_registerMusicFontFile(
+    void *tkPtr, const char *filename, const char *smuflMetadataFilename, const char *alias);
 void vrvToolkit_redoLayout(void *tkPtr, const char *c_options);
 void vrvToolkit_redoPagePitchPosLayout(void *tkPtr);
 const char *vrvToolkit_renderData(void *tkPtr, const char *data, const char *options);
@@ -60,6 +71,8 @@ const char *vrvToolkit_renderToExpansionMap(void *tkPtr);
 bool vrvToolkit_renderToExpansionMapFile(void *tkPtr, const char *filename);
 const char *vrvToolkit_renderToMIDI(void *tkPtr);
 bool vrvToolkit_renderToMIDIFile(void *tkPtr, const char *filename);
+const char *vrvToolkit_renderToMIDIJson(void *tkPtr);
+bool vrvToolkit_renderToMIDIJsonFile(void *tkPtr, const char *filename);
 const char *vrvToolkit_renderToPAE(void *tkPtr);
 bool vrvToolkit_renderToPAEFile(void *tkPtr, const char *filename);
 const char *vrvToolkit_renderToSVG(void *tkPtr, int page_no, bool xmlDeclaration);

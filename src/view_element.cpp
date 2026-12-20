@@ -9,6 +9,7 @@
 
 //----------------------------------------------------------------------------
 
+#include <algorithm>
 #include <cassert>
 #include <math.h>
 
@@ -53,6 +54,7 @@
 #include "rest.h"
 #include "smufl.h"
 #include "staff.h"
+#include "staffdef.h"
 #include "stem.h"
 #include "syl.h"
 #include "system.h"
@@ -244,7 +246,7 @@ void View::DrawLayerElement(DeviceContext *dc, LayerElement *element, Layer *lay
     }
     else {
         // This should never happen
-        LogError("Element '%s' cannot be drawn", element->GetClassName().c_str());
+        LogError("Element '{}' cannot be drawn", element->GetClassName());
     }
 
     this->EndOffset(dc, element);
@@ -754,35 +756,26 @@ void View::DrawClef(DeviceContext *dc, LayerElement *element, Layer *layer, Staf
 
     dc->StartGraphic(element, "", element->GetID());
 
-    std::string previousFont = "";
-    if (clef->HasFontname()) {
-        Resources &resources = m_doc->GetResourcesForModification();
-        previousFont = resources.GetCurrentFont();
-        resources.SetCurrentFont(clef->GetFontname());
-    }
+    const std::string fontName = clef->HasFontname() ? clef->GetFontname() : "";
 
-    this->DrawSmuflCode(dc, x, y, sym, staff->m_drawingStaffSize, false);
+    this->DrawSmuflCode(dc, x, y, sym, staff->m_drawingStaffSize, false, false, fontName);
 
     // Possibly draw enclosing brackets
-    this->DrawClefEnclosing(dc, clef, staff, sym, x, y);
-
-    if (!previousFont.empty()) {
-        Resources &resources = m_doc->GetResourcesForModification();
-        resources.SetCurrentFont(previousFont);
-    }
+    this->DrawClefEnclosing(dc, clef, staff, sym, x, y, fontName);
 
     dc->EndGraphic(element, this);
 }
 
-void View::DrawClefEnclosing(DeviceContext *dc, Clef *clef, Staff *staff, char32_t glyph, int x, int y)
+void View::DrawClefEnclosing(
+    DeviceContext *dc, Clef *clef, Staff *staff, char32_t glyph, int x, int y, const std::string &fontName)
 {
     if ((clef->GetEnclose() == ENCLOSURE_brack) || (clef->GetEnclose() == ENCLOSURE_box)) {
         const int unit = m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
         const int glyphSize = staff->GetDrawingStaffNotationSize();
-        x += m_doc->GetGlyphLeft(glyph, glyphSize, false);
-        y += m_doc->GetGlyphBottom(glyph, glyphSize, false);
-        const int height = m_doc->GetGlyphHeight(glyph, glyphSize, false);
-        const int width = m_doc->GetGlyphWidth(glyph, glyphSize, false);
+        x += m_doc->GetGlyphLeft(glyph, glyphSize, false, fontName);
+        y += m_doc->GetGlyphBottom(glyph, glyphSize, false, fontName);
+        const int height = m_doc->GetGlyphHeight(glyph, glyphSize, false, fontName);
+        const int width = m_doc->GetGlyphWidth(glyph, glyphSize, false, fontName);
         const int offset = unit * 3 / 4;
         // We use overlapping brackets to draw boxes :)
         const int bracketWidth = (clef->GetEnclose() == ENCLOSURE_brack) ? unit : (width + offset);
@@ -898,14 +891,22 @@ void View::DrawDots(DeviceContext *dc, LayerElement *element, Layer *layer, Staf
 
     dc->StartGraphic(element, "", element->GetID());
 
+    // The map is ordered by the address of the staves. Draw the dots by staff number for the output to be the same
+    // every time
+    std::vector<std::pair<const Staff *, const std::set<int> *>> dotLocs;
     for (const auto &mapEntry : dots->GetMapOfDotLocs()) {
-        const Staff *dotStaff = (mapEntry.first) ? mapEntry.first : staff;
+        dotLocs.push_back({ (mapEntry.first) ? mapEntry.first : staff, &mapEntry.second });
+    }
+    std::stable_sort(
+        dotLocs.begin(), dotLocs.end(), [](const auto &a, const auto &b) { return a.first->GetN() < b.first->GetN(); });
+
+    for (const auto &[dotStaff, locs] : dotLocs) {
         int y = dotStaff->GetDrawingY()
             - m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize) * (dotStaff->m_drawingLines - 1);
         int x = dots->GetDrawingX() + m_doc->GetDrawingUnit(staff->m_drawingStaffSize) * offsetFactor;
         this->CalcOffset(dc, x, y);
 
-        for (int loc : mapEntry.second) {
+        for (int loc : *locs) {
             this->DrawDotsPart(dc, x, y + loc * m_doc->GetDrawingUnit(staff->m_drawingStaffSize), dots->GetDots(),
                 dotStaff, dots->GetDrawingCueSize());
         }
@@ -1180,12 +1181,7 @@ void View::DrawMeterSig(DeviceContext *dc, MeterSig *meterSig, Staff *staff, int
 
     dc->StartGraphic(meterSig, "", meterSig->GetID());
 
-    std::string previousFont;
-    if (meterSig->HasFontname()) {
-        Resources &resources = m_doc->GetResourcesForModification();
-        previousFont = resources.GetCurrentFont();
-        resources.SetCurrentFont(meterSig->GetFontname());
-    }
+    const std::string fontName = meterSig->HasFontname() ? meterSig->GetFontname() : "";
 
     int y = staff->GetDrawingY() - m_doc->GetDrawingUnit(staff->m_drawingStaffSize) * (staff->m_drawingLines - 1);
     int x = meterSig->GetDrawingX() + horizOffset;
@@ -1193,29 +1189,24 @@ void View::DrawMeterSig(DeviceContext *dc, MeterSig *meterSig, Staff *staff, int
     const int glyphSize = staff->GetDrawingStaffNotationSize();
 
     if (enclosingFront) {
-        this->DrawSmuflCode(dc, x, y, enclosingFront, glyphSize, false);
-        x += m_doc->GetGlyphWidth(enclosingFront, glyphSize, false);
+        this->DrawSmuflCode(dc, x, y, enclosingFront, glyphSize, false, false, fontName);
+        x += m_doc->GetGlyphWidth(enclosingFront, glyphSize, false, fontName);
     }
 
     if (meterSig->HasSym() || meterSig->HasGlyphNum() || meterSig->HasGlyphName()) {
         const char32_t code = meterSig->GetSymbolGlyph();
-        this->DrawSmuflCode(dc, x, y, code, glyphSize, false);
-        x += m_doc->GetGlyphWidth(code, glyphSize, false);
+        this->DrawSmuflCode(dc, x, y, code, glyphSize, false, false, fontName);
+        x += m_doc->GetGlyphWidth(code, glyphSize, false, fontName);
     }
     else if (meterSig->GetForm() == METERFORM_num) {
-        x += this->DrawMeterSigFigures(dc, x, y, meterSig, 0, staff);
+        x += this->DrawMeterSigFigures(dc, x, y, meterSig, 0, staff, fontName);
     }
     else if (meterSig->HasCount()) {
-        x += this->DrawMeterSigFigures(dc, x, y, meterSig, meterSig->GetUnit(), staff);
+        x += this->DrawMeterSigFigures(dc, x, y, meterSig, meterSig->GetUnit(), staff, fontName);
     }
 
     if (enclosingBack) {
-        this->DrawSmuflCode(dc, x, y, enclosingBack, glyphSize, false);
-    }
-
-    if (!previousFont.empty()) {
-        Resources &resources = m_doc->GetResourcesForModification();
-        resources.SetCurrentFont(previousFont);
+        this->DrawSmuflCode(dc, x, y, enclosingBack, glyphSize, false, false, fontName);
     }
 
     dc->EndGraphic(meterSig, this);
@@ -1557,7 +1548,7 @@ void View::DrawNote(DeviceContext *dc, LayerElement *element, Layer *layer, Staf
         data_DURATION drawingDur = note->GetDrawingDur();
         if (drawingDur == DURATION_NONE) {
             if (note->IsInBeam() && !dc->Is(BBOX_DEVICE_CONTEXT)) {
-                LogWarning("Missing duration for note '%s' in beam", note->GetID().c_str());
+                LogWarning("Missing duration for note '{}' in beam", note->GetID());
             }
             drawingDur = DURATION_4;
         }
@@ -1651,7 +1642,7 @@ void View::DrawRest(DeviceContext *dc, LayerElement *element, Layer *layer, Staf
     }
     // Make sure we have something to draw
     if ((drawingDur == DURATION_NONE) && !dc->Is(BBOX_DEVICE_CONTEXT)) {
-        LogWarning("Missing duration for rest '%s'", rest->GetID().c_str());
+        LogWarning("Missing duration for rest '{}'", rest->GetID());
         drawingDur = DURATION_4;
     }
 
@@ -1895,46 +1886,7 @@ void View::DrawSyl(DeviceContext *dc, LayerElement *element, Layer *layer, Staff
     dc->StartGraphic(syl, "", syl->GetID());
     dc->DeactivateGraphicY();
 
-    FontInfo currentFont = *m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize);
-    const auto applyTypography = [this, staff](FontInfo &font, const AttTypography *typography) {
-        if (!typography) return;
-        if (typography->HasFontname()) {
-            font.SetFaceName(typography->GetFontname());
-        }
-        else if (typography->HasFontfam()) {
-            font.SetFaceName(typography->GetFontfam());
-        }
-        if (typography->HasFontsize()) {
-            const data_FONTSIZE fontSize = typography->GetFontsize();
-            if (fontSize.GetType() == FONTSIZE_fontSizeNumeric) {
-                font.SetPointSize(fontSize.GetFontSizeNumeric());
-            }
-            else if (fontSize.GetType() == FONTSIZE_term) {
-                font.SetPointSize(font.GetPointSize() * fontSize.GetPercentForTerm() / 100);
-            }
-            else if (fontSize.GetType() == FONTSIZE_percent) {
-                font.SetPointSize(font.GetPointSize() * fontSize.GetPercent() / 100);
-            }
-        }
-        if (typography->HasFontweight()) font.SetWeight(typography->GetFontweight());
-        if (typography->HasFontstyle()) font.SetStyle(typography->GetFontstyle());
-        if (typography->HasLetterspacing()) {
-            font.SetLetterSpacing(typography->GetLetterspacing() * m_doc->GetDrawingUnit(staff->m_drawingStaffSize));
-        }
-    };
-
-    const LyricElement *lyricElement
-        = vrv_cast<const LyricElement *>(syl->GetFirstAncestorInRange(LYRIC_ELEMENT, LYRIC_ELEMENT_max));
-    const Volta *volta = vrv_cast<const Volta *>(syl->GetFirstAncestor(VOLTA));
-    applyTypography(currentFont, lyricElement);
-    applyTypography(currentFont, volta);
-    applyTypography(currentFont, syl);
-    if (syl->GetStart() && syl->GetStart()->GetDrawingCueSize()) {
-        currentFont.SetPointSize(m_doc->GetCueSize(currentFont.GetPointSize()));
-    }
-    if (syl->HasLetterspacing()) {
-        currentFont.SetLetterSpacing(syl->GetLetterspacing() * m_doc->GetDrawingUnit(staff->m_drawingStaffSize));
-    }
+    FontInfo currentFont = syl->GetDrawingFont(m_doc, staff->m_drawingStaffSize);
     dc->SetFont(&currentFont);
 
     int x = syl->GetDrawingX();
@@ -2047,10 +1999,8 @@ void View::DrawLyricElement(DeviceContext *dc, LayerElement *element, Layer *lay
         LayerElement *layerElement
             = vrv_cast<LayerElement *>(element->GetFirstAncestorInRange(LAYER_ELEMENT, LAYER_ELEMENT_max));
 
-        FontInfo labelTxt;
-        if (!dc->UseGlobalStyling()) {
-            labelTxt.SetFaceName(m_doc->GetResources().GetTextFont());
-        }
+        FontInfo labelTxt = m_doc->GetDrawingTextFont(staff->m_drawingStaffSize, staff->m_drawingStaffDef, true);
+        m_doc->ApplyTypography(labelTxt, verse, staff->m_drawingStaffSize);
         int pointSize = m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize)->GetPointSize();
         if (layerElement && layerElement->GetDrawingCueSize()) {
             pointSize = m_doc->GetCueSize(pointSize);
@@ -2218,7 +2168,8 @@ void View::DrawDotsPart(DeviceContext *dc, int x, int y, unsigned char dots, con
     }
 }
 
-int View::DrawMeterSigFigures(DeviceContext *dc, int x, int y, MeterSig *meterSig, int den, Staff *staff)
+int View::DrawMeterSigFigures(
+    DeviceContext *dc, int x, int y, MeterSig *meterSig, int den, Staff *staff, const std::string &fontName)
 {
     assert(dc);
     assert(staff);
@@ -2242,7 +2193,7 @@ int View::DrawMeterSigFigures(DeviceContext *dc, int x, int y, MeterSig *meterSi
 
     const int glyphSize = staff->GetDrawingStaffNotationSize();
 
-    dc->SetFont(m_doc->GetDrawingSmuflFont(glyphSize, false));
+    dc->SetFont(m_doc->GetDrawingSmuflFont(glyphSize, false, fontName));
 
     std::u32string widthText = (timeSigCombNumerator.length() > timeSigCombDenominator.length())
         ? timeSigCombNumerator
@@ -2271,11 +2222,14 @@ int View::DrawMeterSigFigures(DeviceContext *dc, int x, int y, MeterSig *meterSi
             dc->GetSmuflTextExtent(timeSigCombDenominator, &denExtend);
             yDen = y - denExtend.m_height / 2;
         }
-        this->DrawSmuflString(dc, x, yNum, timeSigCombNumerator, HORIZONTALALIGNMENT_center, glyphSize);
-        this->DrawSmuflString(dc, x, yDen, timeSigCombDenominator, HORIZONTALALIGNMENT_center, glyphSize);
+        this->DrawSmuflString(
+            dc, x, yNum, timeSigCombNumerator, HORIZONTALALIGNMENT_center, glyphSize, false, false, fontName);
+        this->DrawSmuflString(
+            dc, x, yDen, timeSigCombDenominator, HORIZONTALALIGNMENT_center, glyphSize, false, false, fontName);
     }
     else {
-        this->DrawSmuflString(dc, x, y, timeSigCombNumerator, HORIZONTALALIGNMENT_center, glyphSize);
+        this->DrawSmuflString(
+            dc, x, y, timeSigCombNumerator, HORIZONTALALIGNMENT_center, glyphSize, false, false, fontName);
     }
 
     dc->ResetFont();
@@ -2342,8 +2296,8 @@ int View::GetFYRel(F *f, Staff *staff)
     int line = fb->GetDescendantIndex(f, FIGURE, UNLIMITED_DEPTH);
 
     if (line > 0) {
-        FontInfo *fFont = m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize);
-        int lineHeight = m_doc->GetTextLineHeight(fFont, false);
+        FontInfo fFont = m_doc->GetDrawingTextFont(staff->m_drawingStaffSize, staff->m_drawingStaffDef);
+        int lineHeight = m_doc->GetTextLineHeight(&fFont, false);
         y -= (line * lineHeight);
     }
 
@@ -2360,9 +2314,9 @@ int View::GetSylYRel(int verseN, Staff *staff, data_STAFFREL place, int voltaN)
     const bool verseCollapse = m_options->m_lyricVerseCollapse.GetValue();
     int y = 0;
 
-    FontInfo *lyricFont = m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize);
-    const int descender = m_doc->GetTextGlyphDescender(L'q', lyricFont, false);
-    const int height = m_doc->GetTextGlyphHeight(L'I', lyricFont, false);
+    FontInfo lyricFont = m_doc->GetDrawingTextFont(staff->m_drawingStaffSize, staff->m_drawingStaffDef, true);
+    const int descender = m_doc->GetTextGlyphDescender(L'q', &lyricFont, false);
+    const int height = m_doc->GetTextGlyphHeight(L'I', &lyricFont, false);
 
     int verseHeight = height - descender;
     verseHeight *= m_doc->GetOptions()->m_lyricHeightFactor.GetValue();
@@ -2415,16 +2369,23 @@ void View::DrawCursor(DeviceContext *dc, LayerElement *element, Layer *layer, St
     const int yC1 = staff->GetDrawingY() + cursor->GetYRelPitchC();
     const int yC2 = yC1 + 6 * unit;
 
-    if (cursor->GetInputMode() == Cursor::DURATION_FIRST) {
-        const int octX = x + unit;
+    if (cursor->GetInputMode() != Cursor::PITCH_FIRST) {
+        const bool durationFirst = (cursor->GetInputMode() == Cursor::DURATION_FIRST);
+
+        const int octX = (durationFirst) ? x + unit : x - .5 * unit;
+        const int noteX = (durationFirst) ? octX : cursor->GetDrawingX();
         const int octSize = staffSize * .8;
         int width = m_doc->GetDrawingStemWidth(octSize);
         this->DrawVerticalLine(dc, yC1, yC2, octX, width);
         this->DrawDot(dc, octX, yC1, octSize);
         this->DrawDot(dc, octX, yC2, octSize);
 
-        const int y = std::max(yC2, staff->GetDrawingY()) + 2 * unit;
-        const int cursorSize = staffSize * .7;
+        const int y = (durationFirst) ? std::max(yC2, staff->GetDrawingY()) + 2 * unit : cursor->GetDrawingY();
+        const int cursorSize = (durationFirst) ? staffSize * .7 : staffSize;
+
+        if (!durationFirst) {
+            this->DrawNote(dc, layer->GetCursor(), layer, staff, measure);
+        }
 
         dc->SetFont(m_doc->GetDrawingSmuflFont(cursorSize, false));
 
@@ -2444,16 +2405,23 @@ void View::DrawCursor(DeviceContext *dc, LayerElement *element, Layer *layer, St
         str.push_back(sym);
 
         if (cursor->HasDots()) {
-            str.push_back(SMUFL_0020_space);
-            str.push_back(SMUFL_ECB7_metAugmentationDot);
+            if (durationFirst) {
+                str.push_back(SMUFL_0020_space);
+                str.push_back(SMUFL_ECB7_metAugmentationDot);
+            }
+            else {
+                int dotsX = x + 2.8 * cursor->GetDrawingRadius(m_doc);
+                this->DrawDotsPart(dc, dotsX, y, 1, staff);
+            }
         }
 
-        data_HORIZONTALALIGNMENT alignment = HORIZONTALALIGNMENT_center;
-        this->DrawSmuflString(dc, octX, y, str, alignment, cursorSize);
+        data_HORIZONTALALIGNMENT alignment = (durationFirst) ? HORIZONTALALIGNMENT_center : HORIZONTALALIGNMENT_left;
+        this->DrawSmuflString(dc, noteX, y, str, alignment, cursorSize);
         TextExtend extend;
         dc->GetSmuflTextExtent(str, &extend);
 
         if (cursor->HasAccid() && !cursor->IsAccidImplicit()) {
+            const int accidShift = (durationFirst) ? 0 : unit * .7;
             std::u32string strAccid;
             int sym = SMUFL_EA65_figbassNatural;
             switch (cursor->GetAccid()) {
@@ -2466,7 +2434,7 @@ void View::DrawCursor(DeviceContext *dc, LayerElement *element, Layer *layer, St
             }
 
             strAccid.push_back(sym);
-            this->DrawSmuflString(dc, octX, y + extend.m_height, strAccid, alignment, cursorSize);
+            this->DrawSmuflString(dc, noteX + accidShift, y + extend.m_height, strAccid, alignment, cursorSize);
         }
 
         dc->ResetFont();
@@ -2525,7 +2493,7 @@ void View::DrawCursor(DeviceContext *dc, LayerElement *element, Layer *layer, St
 
                 if (cursor->HasDots()) {
                     int dotsX = x + 2.8 * cursor->GetDrawingRadius(m_doc);
-                    this->DrawDotsPart(dc, dotsX, y, cursor->HasDots(), staff);
+                    this->DrawDotsPart(dc, dotsX, y, 1, staff);
                 }
             }
         }

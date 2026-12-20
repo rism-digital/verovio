@@ -18,7 +18,9 @@
 #include "editortoolkit_shared.h"
 #include "view.h"
 
-#include "jsonxx.h"
+#include "json.hpp"
+
+#ifndef NO_EDIT_SUPPORT
 
 namespace vrv {
 
@@ -31,5 +33,7 @@ public:
     EditorToolkitMensural(Doc *doc, View *view) : EditorToolkitShared(doc, view) {}
 };
 } // namespace vrv
+
+#endif /* NO_EDIT_SUPPORT */
 
 #endif

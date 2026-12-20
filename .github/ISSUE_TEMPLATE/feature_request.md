@@ -7,11 +7,19 @@ assignees: ''
 
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+## Affected stage
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen. If the feature request is about rendering, include an image or a link to one illustrating the rendering you would expect for the feature
+<!-- Choose MusicXML import, Verovio rendering (SVG, MIDI, timemap, etc.), or name another area.
+For MusicXML input, say whether the request concerns the MEI produced by import or the output from correctly encoded MEI. -->
 
-**Additional context**
-Include MEI encoding for the feature you are requesting. Make sure the example is **as minimal** and **as short** as possible but still a **complete** and **valid** MEI file. Eventually, the encoding will need to be added to the test suite.
+## Current behavior and proposed result
+
+<!-- Describe what you need and why. If possible, show the current output and what you want to see.
+For MusicXML import, show what MEI the importer should produce. An image is optional.
+For rendering, illustrate the requested change with the relevant output, such as an image, MIDI events, or timemap JSON. -->
+
+## Minimal example
+
+<!-- Attach the smallest complete, valid input, ideally one or two measures. Use the original MusicXML for import requests
+and MEI for rendering requests. Format MEI with Verovio's MEI output using --output-indent 3 --remove-ids. Keep any IDs
+needed by the example and note any options it requires. The input can become a fixture in the Verovio test suite. -->

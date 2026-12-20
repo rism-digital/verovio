@@ -150,6 +150,27 @@ void TupletBracket::Reset()
     m_alignedNum = NULL;
 }
 
+void TupletBracket::CacheLayout(bool restore)
+{
+    LayerElement::CacheLayout(restore);
+
+    if (restore) {
+        m_drawingXRelLeft = m_cachedXRelLeft;
+        m_drawingXRelRight = m_cachedXRelRight;
+    }
+    else {
+        m_cachedXRelLeft = m_drawingXRelLeft;
+        m_cachedXRelRight = m_drawingXRelRight;
+    }
+}
+
+void TupletBracket::ResetCachedLayout()
+{
+    LayerElement::ResetCachedLayout();
+    m_cachedXRelLeft = VRV_UNSET;
+    m_cachedXRelRight = VRV_UNSET;
+}
+
 int TupletBracket::GetDrawingXLeft() const
 {
     const Tuplet *tuplet = vrv_cast<const Tuplet *>(this->GetFirstAncestor(TUPLET));
@@ -223,6 +244,25 @@ void TupletNum::Reset()
     this->ResetTupletVis();
 
     m_alignedBracket = NULL;
+}
+
+void TupletNum::CacheLayout(bool restore)
+{
+    LayerElement::CacheLayout(restore);
+
+    if (restore) {
+        // This also sets the aligned num of the bracket
+        this->SetAlignedBracket(m_cachedAlignedBracket);
+    }
+    else {
+        m_cachedAlignedBracket = m_alignedBracket;
+    }
+}
+
+void TupletNum::ResetCachedLayout()
+{
+    LayerElement::ResetCachedLayout();
+    m_cachedAlignedBracket = NULL;
 }
 
 int TupletNum::GetDrawingYMid() const
