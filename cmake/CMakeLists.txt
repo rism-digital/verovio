@@ -51,7 +51,9 @@ add_compile_definitions(RESOURCE_DIR="${CMAKE_INSTALL_PREFIX}/share/verovio")
 # the default function used, strtod, may not work properly when the locale is
 # not "C", as the decimal separator may not be a dot (such as in French or
 # German locale).
-add_compile_definitions(PUGIXML_CHARCONV_FLOAT)
+if(NOT APPLE)
+    add_compile_definitions(PUGIXML_CHARCONV_FLOAT)
+endif()
 
 include_directories(
     ../include
