@@ -498,9 +498,9 @@ CHECKS = {
     "multi-rest.mei": (
         """count(//*[local-name()="measure"])=3
             and //*[local-name()="measure" and @n="1" and @left="rptstart" and @right="dbl"]
-            [count(.//*[local-name()="multiRest" and @num="3" and @block="true"])=2 and not(.//*[local-name()="clef"])]
+            [count(.//*[local-name()="multiRest" and @num="3" and @block="true"])=3 and not(.//*[local-name()="clef"])]
             and //*[local-name()="measure" and @n="4" and @right="rptend"]
-            [count(.//*[local-name()="multiRest" and @num="2" and @block="false"])=2]
+            [count(.//*[local-name()="multiRest" and @num="2" and @block="false"])=3]
             and //*[local-name()="measure" and @n="6"][count(.//*[local-name()="note"])=3]""",
     ),
     "lyrics.musicxml": (
