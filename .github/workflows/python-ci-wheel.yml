@@ -73,7 +73,7 @@ jobs:
             runs-on: ubuntu-24.04-arm
             archs: aarch64
           - name: macos-x86_64
-            runs-on: macos-15-intel
+            runs-on: macos-latest
             archs: x86_64
           - name: macos-arm64
             runs-on: macos-latest
