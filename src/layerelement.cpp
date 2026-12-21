@@ -124,8 +124,7 @@ void LayerElement::Reset()
     m_drawingXRel = 0;
     m_drawingCueSize = false;
 
-    m_cachedYRel = VRV_UNSET;
-    m_cachedXRel = VRV_UNSET;
+    this->ResetCachedLayout();
 
     m_scoreDefRole = SCOREDEF_NONE;
     m_alignment = NULL;
@@ -419,7 +418,7 @@ int LayerElement::GetDrawingX() const
     if (this->HasGraceAlignment()) {
         graceNoteShift = this->GetGraceAlignment()->GetXRel();
         // const Note *note = dynamic_cast<const Note*>(this);
-        // LogDebug("Grace Note %d  Shift %d", note->GetPname(), graceNoteShift);
+        // LogDebug("Grace Note {}  Shift {}", note->GetPname(), graceNoteShift);
     }
 
     m_cachedDrawingX = (measure->GetDrawingX() + m_alignment->GetXRel() + this->GetDrawingXRel() + graceNoteShift);
@@ -482,30 +481,29 @@ void LayerElement::SetDrawingXRel(int drawingXRel)
     m_drawingXRel = drawingXRel;
 }
 
-void LayerElement::CacheXRel(bool restore)
-{
-    if (restore) {
-        m_drawingXRel = m_cachedXRel;
-    }
-    else {
-        m_cachedXRel = m_drawingXRel;
-    }
-}
-
 void LayerElement::SetDrawingYRel(int drawingYRel)
 {
     this->ResetCachedDrawingY();
     m_drawingYRel = drawingYRel;
 }
 
-void LayerElement::CacheYRel(bool restore)
+void LayerElement::CacheLayout(bool restore)
 {
     if (restore) {
+        m_drawingXRel = m_cachedXRel;
         m_drawingYRel = m_cachedYRel;
     }
     else {
+        m_cachedXRel = m_drawingXRel;
         m_cachedYRel = m_drawingYRel;
     }
+}
+
+void LayerElement::ResetCachedLayout()
+{
+    Object::ResetCachedLayout();
+    m_cachedXRel = VRV_UNSET;
+    m_cachedYRel = VRV_UNSET;
 }
 
 void LayerElement::CenterDrawingX()

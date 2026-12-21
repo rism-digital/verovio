@@ -38,8 +38,8 @@ namespace vrv {
 // Version
 //----------------------------------------------------------------------------
 
-#define VERSION_MAJOR 6
-#define VERSION_MINOR 4
+#define VERSION_MAJOR 7
+#define VERSION_MINOR 0
 #define VERSION_REVISION 0
 // Adds "-dev" in the version number - should be set to false for releases
 #define VERSION_DEV true
@@ -778,6 +778,15 @@ enum MensuralCastOffType { MENSURAL_CAST_OFF_INIT = 0, MENSURAL_CAST_OFF_UNSET, 
 
 #define NOTE_HEIGHT_TO_STAFF_SIZE_RATIO 2
 #define NOTE_WIDTH_TO_STAFF_SIZE_RATIO 1.4
+
+//----------------------------------------------------------------------------
+// Editor
+//----------------------------------------------------------------------------
+
+#define CHAINED_ID "[chained-id]"
+#define MAIN_SCOREDEF "[main-scoredef]"
+#define SELECTION_ID "[selection-id]"
+#define SELECTION_SECONDARY_ID "[selection-secondary-id]"
 
 } // namespace vrv
 

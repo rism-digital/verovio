@@ -28,11 +28,13 @@
 #include "iogabc.h"
 #include "iohumdrum.h"
 #include "iomei.h"
-#include "iomusxml.h"
+#include "iomusxmlinput.h"
+#include "iomusxmloutput.h"
 #include "iopae.h"
 #include "iovolpiano.h"
 #include "layer.h"
 #include "measure.h"
+#include "midibuilder.h"
 #include "nc.h"
 #include "neume.h"
 #include "note.h"
@@ -48,9 +50,8 @@
 
 //----------------------------------------------------------------------------
 
-#include "MidiFile.h"
 #include "crc.h"
-#include "jsonxx.h"
+#include "json.hpp"
 
 namespace vrv {
 
@@ -81,6 +82,7 @@ Toolkit::Toolkit(bool initFont)
     m_options = m_doc.GetOptions();
 
     m_editorToolkit = NULL;
+    m_fontLayoutInvalid = false;
 
 #ifndef NO_RUNTIME
     m_runtimeClock = NULL;
@@ -123,20 +125,55 @@ bool Toolkit::SetResourcePath(const std::string &path)
     Resources &resources = m_doc.GetResourcesForModification();
     resources.SetPath(path);
     bool success = resources.InitFonts();
-    if (m_options->m_fontAddCustom.IsSet()) {
-        success = success && resources.AddCustom(m_options->m_fontAddCustom.GetValue());
-    }
+    success = this->RegisterFontsFromOption(m_options->m_fontAddText, FontStore::Kind::Text, false) && success;
+    success = this->RegisterFontsFromOption(m_options->m_fontAddMusic, FontStore::Kind::Music, false) && success;
+    success = this->RegisterFontsFromOption(m_options->m_fontAddTextAs, FontStore::Kind::Text, true) && success;
+    success = this->RegisterFontsFromOption(m_options->m_fontAddMusicAs, FontStore::Kind::Music, true) && success;
     if (m_options->m_font.IsSet()) {
         success = success && this->SetFont(m_options->m_font.GetValue());
     }
     if (m_options->m_fontFallback.IsSet()) {
-        resources.SetFallbackFont(m_options->m_fontFallback.GetStrValue());
+        success = success && resources.SetFallbackFont(m_options->m_fontFallback.GetValue());
     }
-    if (m_options->m_fontLoadAll.IsSet()) {
-        success = success && resources.LoadAll();
+    if (m_options->m_fontText.IsSet()) {
+        success = success && resources.SetTextFont(m_options->m_fontText.GetValue());
     }
-    if (m_options->m_fontTextLiberation.IsSet()) {
-        resources.UseLiberationTextFont(m_options->m_fontTextLiberation.GetValue());
+    return success;
+}
+
+bool Toolkit::RegisterFontsFromOption(const OptionArray &option, FontStore::Kind kind, bool withAlias)
+{
+    bool success = true;
+    for (const std::string &value : option.GetValue()) {
+        std::string filename = value;
+        std::string alias;
+        if (withAlias) {
+            const size_t separator = value.find('=');
+            if ((separator == std::string::npos) || (separator == 0) || (separator + 1 == value.size())) {
+                LogError("Option '{}' expects ALIAS=FILE, received '{}'.", option.GetKey(), value);
+                success = false;
+                continue;
+            }
+            alias = value.substr(0, separator);
+            filename = value.substr(separator + 1);
+        }
+        std::string family;
+        if (kind == FontStore::Kind::Text) {
+            family = this->RegisterTextFontFile(filename, alias);
+        }
+        else {
+            const std::string metadata = Resources::FindSmuflMetadata(filename);
+            if (metadata.empty()) {
+                LogError("No SMuFL metadata was found for music font '{}'.", filename);
+                success = false;
+                continue;
+            }
+            family = this->RegisterMusicFontFile(filename, metadata, alias);
+        }
+        if (family.empty()) {
+            LogError("Font '{}' could not be registered.", filename);
+            success = false;
+        }
     }
     return success;
 }
@@ -144,8 +181,9 @@ bool Toolkit::SetResourcePath(const std::string &path)
 bool Toolkit::SetFont(const std::string &fontName)
 {
     Resources &resources = m_doc.GetResourcesForModification();
-    const bool ok = resources.SetCurrentFont(fontName, true);
-    if (!ok) LogWarning("Font '%s' could not be loaded", fontName.c_str());
+    const bool ok = resources.SetCurrentFont(fontName);
+    if (!ok) LogWarning("Font '{}' is not registered", fontName);
+    if (ok && (this->GetPageCount() > 0)) m_fontLayoutInvalid = true;
     return ok;
 }
 
@@ -262,6 +300,8 @@ FileFormat Toolkit::IdentifyInputFrom(const std::string &data)
 
 void Toolkit::ResetMidiDoc()
 {
+    m_midiPitches.reset();
+
     // Nothing to do
     if (!m_midiDoc) return;
 
@@ -452,7 +492,7 @@ bool Toolkit::LoadZipData(const std::vector<unsigned char> &bytes)
 
     const std::string metaInf = "META-INF/container.xml";
     if (!zipFileReader.HasFile(metaInf)) {
-        LogError("No '%s' file to load found in the archive", metaInf.c_str());
+        LogError("No '{}' file to load found in the archive", metaInf);
         return false;
     }
     std::string containerXml = zipFileReader.ReadTextFile("META-INF/container.xml");
@@ -463,7 +503,7 @@ bool Toolkit::LoadZipData(const std::vector<unsigned char> &bytes)
     std::string filename = rootfile.attribute("full-path").value();
 
     if (!filename.empty()) {
-        LogInfo("Loading file '%s' in the archive", filename.c_str());
+        LogInfo("Loading file '{}' in the archive", filename);
         return this->LoadData(zipFileReader.ReadTextFile(filename), false);
     }
     else {
@@ -480,6 +520,60 @@ bool Toolkit::LoadZipDataBase64(const std::string &data)
 {
     std::vector<unsigned char> bytes = Base64Decode(data);
     return this->LoadZipData(bytes);
+}
+
+std::string Toolkit::RegisterTextFont(const unsigned char *fontData, int fontLength, const std::string &alias)
+{
+    FontStore &fontStore = m_doc.GetResourcesForModification().GetFontStoreForModification();
+    const uint64_t generation = fontStore.GetGeneration();
+    return this->FontRegistered(fontStore.RegisterTextFont(fontData, fontLength, alias), generation);
+}
+
+std::string Toolkit::RegisterMusicFont(
+    const unsigned char *fontData, int fontLength, const std::string &smuflMetadataJson, const std::string &alias)
+{
+    FontStore &fontStore = m_doc.GetResourcesForModification().GetFontStoreForModification();
+    const uint64_t generation = fontStore.GetGeneration();
+    return this->FontRegistered(
+        fontStore.RegisterMusicFont(fontData, fontLength, smuflMetadataJson, alias), generation);
+}
+
+std::string Toolkit::RegisterTextFontBase64(const std::string &data, const std::string &alias)
+{
+    const std::vector<unsigned char> bytes = Base64Decode(data);
+    return this->RegisterTextFont(bytes.data(), (int)bytes.size(), alias);
+}
+
+std::string Toolkit::RegisterMusicFontBase64(
+    const std::string &data, const std::string &smuflMetadataJson, const std::string &alias)
+{
+    const std::vector<unsigned char> bytes = Base64Decode(data);
+    return this->RegisterMusicFont(bytes.data(), (int)bytes.size(), smuflMetadataJson, alias);
+}
+
+std::string Toolkit::RegisterTextFontFile(const std::string &filename, const std::string &alias)
+{
+    const std::vector<unsigned char> bytes = FontStore::ReadFile(filename);
+    return this->RegisterTextFont(bytes.data(), (int)bytes.size(), alias);
+}
+
+std::string Toolkit::RegisterMusicFontFile(
+    const std::string &filename, const std::string &smuflMetadataFilename, const std::string &alias)
+{
+    const std::vector<unsigned char> metadata = FontStore::ReadFile(smuflMetadataFilename);
+    const std::vector<unsigned char> bytes = FontStore::ReadFile(filename);
+    return this->RegisterMusicFont(
+        bytes.data(), (int)bytes.size(), std::string(metadata.begin(), metadata.end()), alias);
+}
+
+std::string Toolkit::FontRegistered(const std::string &family, uint64_t previousGeneration)
+{
+    // The layout has to be redone if the registration changed the fonts
+    const FontStore &fontStore = m_doc.GetResources().GetFontStore();
+    if (!family.empty() && (fontStore.GetGeneration() != previousGeneration) && (this->GetPageCount() > 0)) {
+        m_fontLayoutInvalid = true;
+    }
+    return family;
 }
 
 bool Toolkit::LoadZipDataBuffer(const unsigned char *data, int length)
@@ -732,7 +826,7 @@ bool Toolkit::LoadData(const std::string &data, bool resetLogBuffer)
         bool status = converter.convertString(conversion, data);
         this->LogRedirectStop();
         if (!status) {
-            LogWarning("Problem converting MuseData to Humdrum (see warning above this line for possible reasons");
+            LogWarning("Problem converting MuseData to Humdrum (see warning above this line for possible reasons)");
         }
 
         if (!status) {
@@ -767,7 +861,7 @@ bool Toolkit::LoadData(const std::string &data, bool resetLogBuffer)
         bool status = converter.convert(conversion, data);
         this->LogRedirectStop();
         if (!status) {
-            LogWarning("Problem converting EsAC to Humdrum (see warning above this line for possible reasons");
+            LogWarning("Problem converting EsAC to Humdrum (see warning above this line for possible reasons)");
         }
 
         if (!status) {
@@ -925,6 +1019,7 @@ bool Toolkit::LoadData(const std::string &data, bool resetLogBuffer)
 
     delete input;
     this->SetViewAndEditor();
+    m_fontLayoutInvalid = false;
 
     return true;
 }
@@ -943,29 +1038,39 @@ std::string Toolkit::GetMEI(const std::string &jsonOptions)
     bool generateFacs = false;
     bool serialized = false;
 
-    jsonxx::Object json;
+    nlohmann::json json = nlohmann::json::object();
 
     // Read JSON options if not empty
     if (!jsonOptions.empty()) {
-        if (!json.parse(jsonOptions)) {
+        json = nlohmann::json::parse(jsonOptions, nullptr, false);
+        if (!json.is_object()) {
             LogWarning("Cannot parse JSON std::string. Using default options.");
         }
         else {
-            if (json.has<jsonxx::Boolean>("scoreBased")) scoreBased = json.get<jsonxx::Boolean>("scoreBased");
-            if (json.has<jsonxx::Boolean>("basic")) basic = json.get<jsonxx::Boolean>("basic");
-            if (json.has<jsonxx::Boolean>("ignoreHeader")) ignoreHeader = json.get<jsonxx::Boolean>("ignoreHeader");
-            if (json.has<jsonxx::Boolean>("removeIds")) removeIds = json.get<jsonxx::Boolean>("removeIds");
-            if (json.has<jsonxx::Number>("firstPage")) firstPage = json.get<jsonxx::Number>("firstPage");
-            if (json.has<jsonxx::Number>("lastPage")) lastPage = json.get<jsonxx::Number>("lastPage");
-            if (json.has<jsonxx::Number>("pageNo")) {
-                firstPage = json.get<jsonxx::Number>("pageNo");
+            if (json.contains("scoreBased") && json.at("scoreBased").is_boolean())
+                scoreBased = json.at("scoreBased").get<bool>();
+            if (json.contains("basic") && json.at("basic").is_boolean()) basic = json.at("basic").get<bool>();
+            if (json.contains("ignoreHeader") && json.at("ignoreHeader").is_boolean())
+                ignoreHeader = json.at("ignoreHeader").get<bool>();
+            if (json.contains("removeIds") && json.at("removeIds").is_boolean())
+                removeIds = json.at("removeIds").get<bool>();
+            if (json.contains("firstPage") && json.at("firstPage").is_number())
+                firstPage = json.at("firstPage").get<double>();
+            if (json.contains("lastPage") && json.at("lastPage").is_number())
+                lastPage = json.at("lastPage").get<double>();
+            if (json.contains("pageNo") && json.at("pageNo").is_number()) {
+                firstPage = json.at("pageNo").get<double>();
                 lastPage = firstPage;
             }
-            if (json.has<jsonxx::String>("firstMeasure")) firstMeasure = json.get<jsonxx::String>("firstMeasure");
-            if (json.has<jsonxx::String>("lastMeasure")) lastMeasure = json.get<jsonxx::String>("lastMeasure");
-            if (json.has<jsonxx::String>("mdiv")) mdiv = json.get<jsonxx::String>("mdiv");
-            if (json.has<jsonxx::Boolean>("generateFacs")) generateFacs = json.get<jsonxx::Boolean>("generateFacs");
-            if (json.has<jsonxx::Boolean>("serialized")) serialized = json.get<jsonxx::Boolean>("serialized");
+            if (json.contains("firstMeasure") && json.at("firstMeasure").is_string())
+                firstMeasure = json.at("firstMeasure").get<std::string>();
+            if (json.contains("lastMeasure") && json.at("lastMeasure").is_string())
+                lastMeasure = json.at("lastMeasure").get<std::string>();
+            if (json.contains("mdiv") && json.at("mdiv").is_string()) mdiv = json.at("mdiv").get<std::string>();
+            if (json.contains("generateFacs") && json.at("generateFacs").is_boolean())
+                generateFacs = json.at("generateFacs").get<bool>();
+            if (json.contains("serialized") && json.at("serialized").is_boolean())
+                serialized = json.at("serialized").get<bool>();
         }
     }
 
@@ -1045,7 +1150,7 @@ std::string Toolkit::ValidatePAE(const std::string &data)
     PAEInput input(&m_doc);
     input.Import(data);
     m_doc.Reset();
-    return input.GetValidationLog().json();
+    return input.GetValidationLog().dump(2);
 }
 
 bool Toolkit::SaveFile(const std::string &filename, const std::string &jsonOptions)
@@ -1059,7 +1164,7 @@ bool Toolkit::SaveFile(const std::string &filename, const std::string &jsonOptio
     outfile.open(filename.c_str());
 
     if (!outfile.is_open()) {
-        LogError("Unable to write MEI to %s", filename.c_str());
+        LogError("Unable to write MEI to {}", filename);
         return false;
     }
 
@@ -1080,7 +1185,7 @@ std::string Toolkit::GetDefaultOptions() const
 
 std::string Toolkit::GetOptions(bool defaultValues) const
 {
-    jsonxx::Object o;
+    nlohmann::json o = nlohmann::json::object();
 
     const MapOfStrOptions *params = m_options->GetItems();
     MapOfStrOptions::const_iterator iter;
@@ -1093,64 +1198,62 @@ std::string Toolkit::GetOptions(bool defaultValues) const
 
         if (optDbl) {
             double dblValue = (defaultValues) ? optDbl->GetDefault() : optDbl->GetUnfactoredValue();
-            jsonxx::Value value(dblValue);
-            value.precision_ = 2;
-            o << iter->first << value;
+            o[iter->first] = nlohmann::json::parse(StringFormat("{:.2f}", dblValue), nullptr, false);
         }
         else if (optInt) {
             int intValue = (defaultValues) ? optInt->GetDefault() : optInt->GetUnfactoredValue();
-            o << iter->first << intValue;
+            o[iter->first] = intValue;
         }
         else if (optBool) {
             bool boolValue = (defaultValues) ? optBool->GetDefault() : optBool->GetValue();
-            o << iter->first << boolValue;
+            o[iter->first] = boolValue;
         }
         else if (optArray) {
             std::vector<std::string> strValues = (defaultValues) ? optArray->GetDefault() : optArray->GetValue();
-            jsonxx::Array values;
+            nlohmann::json values = nlohmann::json::array();
             for (const std::string &strValue : strValues) {
-                values << strValue;
+                values.push_back(strValue);
             }
-            o << iter->first << values;
+            o[iter->first] = values;
         }
         else if (optJson) {
             // Reading json from file is not supported in toolkit
             if (optJson->GetSource() == JsonSource::String) {
-                o << iter->first << optJson->GetValue(defaultValues);
+                o[iter->first] = optJson->GetValue(defaultValues);
             }
         }
         else {
             std::string stringValue
                 = (defaultValues) ? iter->second->GetDefaultStrValue() : iter->second->GetStrValue();
-            o << iter->first << stringValue;
+            o[iter->first] = stringValue;
         }
     }
 
     // Other base options
     int scaleValue = (defaultValues) ? m_options->m_scale.GetDefault() : m_options->m_scale.GetUnfactoredValue();
-    o << "scale" << scaleValue;
+    o["scale"] = scaleValue;
 
     int xmlIdSeedValue
         = (defaultValues) ? m_options->m_xmlIdSeed.GetDefault() : m_options->m_xmlIdSeed.GetUnfactoredValue();
-    o << "xmlIdSeed" << xmlIdSeedValue;
+    o["xmlIdSeed"] = xmlIdSeedValue;
 
-    return o.json();
+    return o.dump(2);
 }
 
 std::string Toolkit::GetAvailableOptions() const
 {
-    jsonxx::Object o;
-    jsonxx::Object grps;
+    nlohmann::json o = nlohmann::json::object();
+    nlohmann::json grps = nlohmann::json::object();
 
-    grps << "0-base" << m_options->GetBaseOptGrp();
+    grps["0-base"] = m_options->GetBaseOptGrp();
 
     const std::vector<OptionGrp *> *optionGrps = m_options->GetGrps();
     for (OptionGrp *optionGrp : *optionGrps) {
 
-        jsonxx::Object grp;
-        grp << "name" << optionGrp->GetLabel();
+        nlohmann::json grp = nlohmann::json::object();
+        grp["name"] = optionGrp->GetLabel();
 
-        jsonxx::Object opts;
+        nlohmann::json opts = nlohmann::json::object();
 
         const std::vector<Option *> *options = optionGrp->GetOptions();
 
@@ -1160,95 +1263,81 @@ std::string Toolkit::GetAvailableOptions() const
             const OptionJson *optJson = dynamic_cast<const OptionJson *>(option);
             if (optJson && (optJson->GetSource() == JsonSource::FilePath)) continue;
 
-            opts << option->GetKey() << option->ToJson();
+            opts[option->GetKey()] = option->ToJson();
         }
 
-        grp << "options" << opts;
-        grps << optionGrp->GetId() << grp;
+        grp["options"] = opts;
+        grps[optionGrp->GetId()] = grp;
     }
 
-    o << "groups" << grps;
+    o["groups"] = grps;
 
-    return o.json();
+    return o.dump(2);
 }
 
 bool Toolkit::SetOptions(const std::string &jsonOptions)
 {
-    jsonxx::Object json;
-
-    // Read JSON options
-    if (!json.parse(jsonOptions)) {
+    const nlohmann::json json = nlohmann::json::parse(jsonOptions, nullptr, false);
+    if (!json.is_object()) {
         LogError("Cannot parse JSON std::string.");
         return false;
     }
 
-    std::map<std::string, jsonxx::Value *> jsonMap = json.kv_map();
-    std::map<std::string, jsonxx::Value *>::const_iterator iter;
-    for (iter = jsonMap.begin(); iter != jsonMap.end(); ++iter) {
-        if (m_options->GetItems()->count(iter->first) == 0) {
+    for (nlohmann::json::const_iterator iter = json.begin(); iter != json.end(); ++iter) {
+        const std::string &key = iter.key();
+        const nlohmann::json &value = iter.value();
+        if (m_options->GetItems()->count(key) == 0) {
             // Base options
-            if (iter->first == "inputFrom") {
-                if (json.has<jsonxx::String>("inputFrom")) {
-                    this->SetInputFrom(json.get<jsonxx::String>("inputFrom"));
-                }
+            if (key == "inputFrom") {
+                if (value.is_string()) this->SetInputFrom(value.get<std::string>());
             }
-            else if (iter->first == "outputTo") {
-                if (json.has<jsonxx::String>("outputTo")) {
-                    this->SetOutputTo(json.get<jsonxx::String>("outputTo"));
-                }
+            else if (key == "outputTo") {
+                if (value.is_string()) this->SetOutputTo(value.get<std::string>());
             }
-            else if (iter->first == "scale") {
-                if (json.has<jsonxx::Number>("scale")) {
-                    this->SetScale(json.get<jsonxx::Number>("scale"));
-                }
+            else if (key == "scale") {
+                if (value.is_number()) this->SetScale(value.get<double>());
             }
-            else if (iter->first == "xmlIdSeed") {
-                if (json.has<jsonxx::Number>("xmlIdSeed")) {
-                    m_options->m_xmlIdSeed.SetValue(json.get<jsonxx::Number>("xmlIdSeed"));
+            else if (key == "xmlIdSeed") {
+                if (value.is_number()) {
+                    m_options->m_xmlIdSeed.SetValue(value.get<double>());
                     Object::SeedID(m_options->m_xmlIdSeed.GetValue());
                 }
             }
             else {
-                LogError("Unsupported option '%s'", iter->first.c_str());
+                LogError("Unsupported option '{}'", key);
             }
             continue;
         }
 
         // Mapped options
 
-        Option *opt = m_options->GetItems()->at(iter->first);
+        Option *opt = m_options->GetItems()->at(key);
         assert(opt);
 
-        if (json.has<jsonxx::Number>(iter->first)) {
-            opt->SetValueDbl(json.get<jsonxx::Number>(iter->first));
-            // LogInfo("Double: %f", json.get<jsonxx::Number>(iter->first));
+        if (value.is_number()) {
+            opt->SetValueDbl(value.get<double>());
         }
-        else if (json.has<jsonxx::Boolean>(iter->first)) {
-            opt->SetValueBool(json.get<jsonxx::Boolean>(iter->first));
-            // LogInfo("Bool: %d", json.get<jsonxx::Boolean>(iter->first));
+        else if (value.is_boolean()) {
+            opt->SetValueBool(value.get<bool>());
         }
-        else if (json.has<jsonxx::String>(iter->first)) {
-            opt->SetValue(json.get<jsonxx::String>(iter->first));
-            // LogInfo("String: %s", json.get<jsonxx::String>(iter->first).c_str());
+        else if (value.is_string()) {
+            opt->SetValue(value.get_ref<const std::string &>());
         }
-        else if (json.has<jsonxx::Array>(iter->first)) {
-            jsonxx::Array values = json.get<jsonxx::Array>(iter->first);
+        else if (value.is_array()) {
             std::vector<std::string> strValues;
-            for (int i = 0; i < (int)values.size(); ++i) {
-                if (values.has<jsonxx::String>(i)) strValues.push_back(values.get<jsonxx::String>(i));
-                // LogDebug("String: %s", values.get<jsonxx::String>(i).c_str());
+            for (const nlohmann::json &entry : value) {
+                if (entry.is_string()) strValues.push_back(entry.get<std::string>());
             }
             opt->SetValueArray(strValues);
         }
-        else if (json.has<jsonxx::Object>(iter->first)) {
+        else if (value.is_object()) {
             const OptionJson *optJson = dynamic_cast<OptionJson *>(opt);
             if (optJson && (optJson->GetSource() == JsonSource::String)) {
-                const jsonxx::Object value = json.get<jsonxx::Object>(iter->first);
-                opt->SetValue(value.json());
+                opt->SetValue(value.dump(2));
             }
         }
         else {
-            LogError("Unsupported type for option '%s'", iter->first.c_str());
+            LogError("Unsupported type for option '{}'", key);
         }
     }
 
@@ -1256,29 +1345,39 @@ bool Toolkit::SetOptions(const std::string &jsonOptions)
 
     this->SetLocale();
 
-    // Forcing font resource to be reset if the font is given in the options
-    if (json.has<jsonxx::Array>("fontAddCustom")) {
-        Resources &resources = m_doc.GetResourcesForModification();
-        resources.AddCustom(m_options->m_fontAddCustom.GetValue());
+    // Register the fonts and select them if given in the options
+    if (json.contains("fontAddText") && json.at("fontAddText").is_array()) {
+        this->RegisterFontsFromOption(m_options->m_fontAddText, FontStore::Kind::Text, false);
     }
-    if (json.has<jsonxx::String>("font")) {
+    if (json.contains("fontAddMusic") && json.at("fontAddMusic").is_array()) {
+        this->RegisterFontsFromOption(m_options->m_fontAddMusic, FontStore::Kind::Music, false);
+    }
+    if (json.contains("fontAddTextAs") && json.at("fontAddTextAs").is_array()) {
+        this->RegisterFontsFromOption(m_options->m_fontAddTextAs, FontStore::Kind::Text, true);
+    }
+    if (json.contains("fontAddMusicAs") && json.at("fontAddMusicAs").is_array()) {
+        this->RegisterFontsFromOption(m_options->m_fontAddMusicAs, FontStore::Kind::Music, true);
+    }
+    if (json.contains("font") && json.at("font").is_string()) {
         this->SetFont(m_options->m_font.GetValue());
     }
-    if (json.has<jsonxx::String>("fontFallback")) {
+    if (json.contains("fontFallback") && json.at("fontFallback").is_string()) {
         Resources &resources = m_doc.GetResourcesForModification();
-        resources.SetFallbackFont(m_options->m_fontFallback.GetStrValue());
+        if (resources.SetFallbackFont(m_options->m_fontFallback.GetValue()) && (this->GetPageCount() > 0)) {
+            m_fontLayoutInvalid = true;
+        }
     }
-    if (json.has<jsonxx::Boolean>("fontLoadAll")) {
+    if (json.contains("fontText") && json.at("fontText").is_string()) {
         Resources &resources = m_doc.GetResourcesForModification();
-        resources.LoadAll();
-    }
-    if (json.has<jsonxx::Boolean>("fontTextLiberation")) {
-        Resources &resources = m_doc.GetResourcesForModification();
-        resources.UseLiberationTextFont(m_options->m_fontTextLiberation.GetValue());
+        if (resources.SetTextFont(m_options->m_fontText.GetValue()) && (this->GetPageCount() > 0)) {
+            m_fontLayoutInvalid = true;
+        }
     }
 
     // If changing midi options, reset the MIDI doc
-    if (json.has<jsonxx::Number>("midiTempoAdjustment") || json.has<jsonxx::Boolean>("midiNoCue")) {
+    if ((json.contains("midiTempoAdjustment") && json.at("midiTempoAdjustment").is_number())
+        || (json.contains("midiNoCue") && json.at("midiNoCue").is_boolean())
+        || (json.contains("tuningFile") && json.at("tuningFile").is_string())) {
         this->ResetMidiDoc();
     }
 
@@ -1439,7 +1538,7 @@ std::string Toolkit::GetOptionUsageString() const
 
 std::string Toolkit::GetElementAttr(const std::string &xmlId)
 {
-    jsonxx::Object o;
+    nlohmann::json o = nlohmann::json::object();
 
     const Object *element = NULL;
 
@@ -1485,8 +1584,8 @@ std::string Toolkit::GetElementAttr(const std::string &xmlId)
     }
     // If not found at all
     if (!element) {
-        LogWarning("Element '%s' not found", xmlId.c_str());
-        return o.json();
+        LogWarning("Element '{}' not found", xmlId);
+        return o.dump(2);
     }
 
     // Fill the attribute array (pair of std::string) by looking at attributes for all available MEI modules
@@ -1495,10 +1594,10 @@ std::string Toolkit::GetElementAttr(const std::string &xmlId)
 
     // Fill the JSON object
     for (const auto &attribute : attributes) {
-        o << attribute.first << attribute.second;
-        // LogInfo("Element %s - %s", attribute.first.c_str(), attribute.second.c_str());
+        o[attribute.first] = attribute.second;
+        // LogInfo("Element {} - {}", attribute.first, attribute.second);
     }
-    return o.json();
+    return o.dump(2);
 }
 
 std::string Toolkit::GetNotatedIdForElement(const std::string &xmlId)
@@ -1519,16 +1618,16 @@ std::string Toolkit::GetExpansionIdsForElement(const std::string &xmlId)
     this->SetMidiDoc();
 
     assert(m_midiDoc);
-    jsonxx::Array a;
+    nlohmann::json a = nlohmann::json::array();
     if (m_midiDoc->m_expansionMap.HasExpansionMap()) {
         for (std::string id : m_midiDoc->m_expansionMap.GetExpansionIDsForElement(xmlId)) {
-            a << id;
+            a.push_back(id);
         }
     }
     else {
-        a << "";
+        a.push_back("");
     }
-    return a.json();
+    return a.dump(2);
 }
 
 bool Toolkit::Edit(const std::string &editorAction)
@@ -1589,7 +1688,7 @@ void Toolkit::LogRedirectStart()
     if (!m_cerrCaptured.str().empty()) {
         vrv::LogWarning("In Toolkit::LogRedirectStart: Log capture buffer not empty, sending current contents to "
                         "LogWarning and resetting.");
-        vrv::LogWarning(m_cerrCaptured.str().c_str());
+        vrv::LogWarning("{}", m_cerrCaptured.str());
         m_cerrCaptured.str("");
     }
     m_cerrOriginalBuf = std::cerr.rdbuf();
@@ -1599,7 +1698,7 @@ void Toolkit::LogRedirectStart()
 void Toolkit::LogRedirectStop()
 {
     if (!m_cerrCaptured.str().empty()) {
-        vrv::LogWarning(m_cerrCaptured.str().c_str());
+        vrv::LogWarning("{}", m_cerrCaptured.str());
         m_cerrCaptured.str("");
     }
 
@@ -1613,15 +1712,17 @@ void Toolkit::RedoLayout(const std::string &jsonOptions)
 {
     bool resetCache = true;
 
-    jsonxx::Object json;
+    nlohmann::json json = nlohmann::json::object();
 
     // Read JSON options if not empty
     if (!jsonOptions.empty()) {
-        if (!json.parse(jsonOptions)) {
+        json = nlohmann::json::parse(jsonOptions, nullptr, false);
+        if (!json.is_object()) {
             LogWarning("Cannot parse JSON std::string. Using default options.");
         }
         else {
-            if (json.has<jsonxx::Boolean>("resetCache")) resetCache = json.get<jsonxx::Boolean>("resetCache");
+            if (json.contains("resetCache") && json.at("resetCache").is_boolean())
+                resetCache = json.at("resetCache").get<bool>();
         }
     }
 
@@ -1642,7 +1743,9 @@ void Toolkit::RedoLayout(const std::string &jsonOptions)
     if (m_options->m_breaks.GetValue() == BREAKS_line) {
         m_doc.CastOffLineDoc();
     }
-    else if (m_options->m_breaks.GetValue() == BREAKS_encoded && m_doc.FindDescendantByType(PB)) {
+    else if (m_options->m_breaks.GetValue() == BREAKS_encoded
+        && (m_doc.FindDescendantByType(PB) || m_doc.FindDescendantByType(SB))) {
+        // As when loading, a <sb> is enough as an indication that we have encoded layout information
         m_doc.CastOffEncodingDoc();
     }
     else if (m_options->m_breaks.GetValue() == BREAKS_smart) {
@@ -1669,8 +1772,9 @@ void Toolkit::RedoPagePitchPosLayout()
 
 bool Toolkit::RenderToDeviceContext(int pageNo, DeviceContext *deviceContext)
 {
+    this->EnsureFontLayout();
     if (pageNo > this->GetPageCount()) {
-        LogWarning("Page %d does not exist", pageNo);
+        LogWarning("Page {} does not exist", pageNo);
         return false;
     }
 
@@ -1731,6 +1835,7 @@ std::string Toolkit::RenderData(const std::string &data, const std::string &json
 std::string Toolkit::RenderToSVG(int pageNo, bool xmlDeclaration)
 {
     this->ResetLogBuffer();
+    this->EnsureFontLayout();
 
     // Create the SVG object, h & w come from the system
     // We will need to set the size of the page after having drawn it depending on the options
@@ -1766,21 +1871,26 @@ std::string Toolkit::RenderToSVG(int pageNo, bool xmlDeclaration)
         svg.SetSvgViewBox(true);
     }
 
-    if (m_options->m_fontTextLiberation.GetValue()) {
-        svg.SetUseLiberation(true);
-    }
-
     svg.SetHtml5(m_options->m_svgHtml5.GetValue());
     svg.SetFormatRaw(m_options->m_svgFormatRaw.GetValue());
     svg.SetRemoveXlink(m_options->m_svgRemoveXlink.GetValue());
     svg.SetAdditionalAttributes(m_options->m_svgAdditionalAttribute.GetValue());
     svg.SetSmuflTextFont((option_SMUFLTEXTFONT)m_options->m_smuflTextFont.GetValue());
+    svg.SetTextEmbedFont(m_options->m_svgTextEmbedFont.GetValue());
+    svg.SetTextAsPaths(m_options->m_svgTextAsPaths.GetValue());
 
     // render the page
     this->RenderToDeviceContext(pageNo, &svg);
 
     std::string out_str = svg.GetStringSVG(xmlDeclaration);
     return out_str;
+}
+
+void Toolkit::EnsureFontLayout()
+{
+    if (!m_fontLayoutInvalid || (this->GetPageCount() == 0)) return;
+    this->RedoLayout();
+    m_fontLayoutInvalid = false;
 }
 
 bool Toolkit::RenderToSVGFile(const std::string &filename, int pageNo)
@@ -1832,16 +1942,42 @@ std::string Toolkit::RenderToMIDI()
     this->SetMidiDoc();
     this->ResetLogBuffer();
 
-    smf::MidiFile outputfile;
+    MIDIBuilder builder(MIDIBuilder::Format::Midi);
     assert(m_midiDoc);
-    m_midiDoc->ExportMIDI(&outputfile);
+    builder.Build(*m_midiDoc);
 
     std::stringstream stream;
-    outputfile.write(stream);
+    builder.Write(stream);
     std::string outputstr = Base64Encode(
         reinterpret_cast<const unsigned char *>(stream.str().c_str()), (unsigned int)stream.str().length());
 
     return outputstr;
+}
+
+std::string Toolkit::ExportToMusicXML()
+{
+    if (this->GetPageCount() == 0) {
+        LogWarning("No data loaded");
+        return "";
+    }
+    if (m_doc.HasSelection()) {
+        LogError("MusicXML output requires the full score");
+        return "";
+    }
+
+    MusicXmlOutput output(&m_doc);
+    return output.Export();
+}
+
+bool Toolkit::ExportToMusicXMLFile(const std::string &filename)
+{
+    const std::string output = this->ExportToMusicXML();
+    if (output.empty()) return false;
+
+    std::ofstream file(filename);
+    file << output;
+    file.close();
+    return static_cast<bool>(file);
 }
 
 std::string Toolkit::RenderToPAE()
@@ -1876,24 +2012,39 @@ bool Toolkit::RenderToPAEFile(const std::string &filename)
     return true;
 }
 
+std::string Toolkit::RenderToMIDIJson()
+{
+    this->SetMidiDoc();
+    this->ResetLogBuffer();
+
+    MIDIBuilder builder(MIDIBuilder::Format::Json);
+    assert(m_midiDoc);
+    builder.Build(*m_midiDoc);
+
+    return builder.ToJson();
+}
+
 std::string Toolkit::RenderToTimemap(const std::string &jsonOptions)
 {
     bool includeMeasures = false;
     bool includeRests = false;
     bool useFractions = false;
 
-    jsonxx::Object json;
+    nlohmann::json json = nlohmann::json::object();
 
     // Read JSON options if not empty
     if (!jsonOptions.empty()) {
-        if (!json.parse(jsonOptions)) {
+        json = nlohmann::json::parse(jsonOptions, nullptr, false);
+        if (!json.is_object()) {
             LogWarning("Cannot parse JSON std::string. Using default options.");
         }
         else {
-            if (json.has<jsonxx::Boolean>("includeMeasures"))
-                includeMeasures = json.get<jsonxx::Boolean>("includeMeasures");
-            if (json.has<jsonxx::Boolean>("includeRests")) includeRests = json.get<jsonxx::Boolean>("includeRests");
-            if (json.has<jsonxx::Boolean>("useFractions")) useFractions = json.get<jsonxx::Boolean>("useFractions");
+            if (json.contains("includeMeasures") && json.at("includeMeasures").is_boolean())
+                includeMeasures = json.at("includeMeasures").get<bool>();
+            if (json.contains("includeRests") && json.at("includeRests").is_boolean())
+                includeRests = json.at("includeRests").get<bool>();
+            if (json.contains("useFractions") && json.at("useFractions").is_boolean())
+                useFractions = json.at("useFractions").get<bool>();
         }
     }
 
@@ -1922,10 +2073,10 @@ std::string Toolkit::GetElementsAtTime(int millisec)
     this->SetMidiDoc();
     this->ResetLogBuffer();
 
-    jsonxx::Object o;
-    jsonxx::Array noteArray;
-    jsonxx::Array chordArray;
-    jsonxx::Array restArray;
+    nlohmann::json o = nlohmann::json::object();
+    nlohmann::json noteArray = nlohmann::json::array();
+    nlohmann::json chordArray = nlohmann::json::array();
+    nlohmann::json restArray = nlohmann::json::array();
 
     assert(m_midiDoc);
     // Here we need to check that the MIDI timemap is done
@@ -1938,7 +2089,7 @@ std::string Toolkit::GetElementsAtTime(int millisec)
     Measure *measure = dynamic_cast<Measure *>(m_midiDoc->FindDescendantByComparison(&matchMeasureTime));
 
     if (!measure) {
-        return o.json();
+        return o.dump(2);
     }
 
     int repeat = measure->EnclosesTime(millisec);
@@ -1967,28 +2118,28 @@ std::string Toolkit::GetElementsAtTime(int millisec)
     // Fill the JSON object
     for (Object *object : notesOrRests) {
         if (object->Is(NOTE)) {
-            noteArray << object->GetID();
+            noteArray.push_back(object->GetID());
             Note *note = vrv_cast<Note *>(object);
             assert(note);
             Chord *chord = note->IsChordTone();
             if (chord) chords.push_back(chord);
         }
         else if (object->IsAnyOf(std::array{ MREST, MULTIREST, REST })) {
-            restArray << object->GetID();
+            restArray.push_back(object->GetID());
         }
     }
     chords.unique();
     for (Object *object : chords) {
-        chordArray << object->GetID();
+        chordArray.push_back(object->GetID());
     }
 
-    o << "notes" << noteArray;
-    o << "chords" << chordArray;
-    o << "rests" << restArray;
-    o << "page" << pageNo;
-    o << "measure" << measure->GetID();
+    o["notes"] = noteArray;
+    o["chords"] = chordArray;
+    o["rests"] = restArray;
+    o["page"] = pageNo;
+    o["measure"] = measure->GetID();
 
-    return o.json();
+    return o.dump(2);
 }
 
 bool Toolkit::RenderToMIDIFile(const std::string &filename)
@@ -1996,10 +2147,23 @@ bool Toolkit::RenderToMIDIFile(const std::string &filename)
     this->SetMidiDoc();
     this->ResetLogBuffer();
 
-    smf::MidiFile outputfile;
+    MIDIBuilder builder(MIDIBuilder::Format::Midi);
     assert(m_midiDoc);
-    m_midiDoc->ExportMIDI(&outputfile);
-    outputfile.write(filename);
+    builder.Build(*m_midiDoc);
+    builder.Write(filename);
+
+    return true;
+}
+
+bool Toolkit::RenderToMIDIJsonFile(const std::string &filename)
+{
+    std::string outputString = this->RenderToMIDIJson();
+
+    std::ofstream output(filename.c_str());
+    if (!output.is_open()) {
+        return false;
+    }
+    output << outputString;
 
     return true;
 }
@@ -2047,7 +2211,7 @@ int Toolkit::GetPageWithElement(const std::string &xmlId)
 {
     Object *element = m_doc.FindDescendantByID(xmlId);
     if (!element) {
-        LogWarning("Element '%s' not found", xmlId.c_str());
+        LogWarning("Element '{}' not found", xmlId);
         return 0;
     }
     Page *page = vrv_cast<Page *>(element->GetFirstAncestor(PAGE));
@@ -2066,7 +2230,7 @@ int Toolkit::GetTimeForElement(const std::string &xmlId)
     Object *element = m_midiDoc->FindDescendantByID(xmlId);
 
     if (!element) {
-        LogWarning("Element '%s' not found", xmlId.c_str());
+        LogWarning("Element '{}' not found", xmlId);
         return 0;
     }
 
@@ -2113,19 +2277,19 @@ std::string Toolkit::GetTimesForElement(const std::string &xmlId)
     this->ResetLogBuffer();
 
     Object *element = m_doc.FindDescendantByID(xmlId);
-    jsonxx::Object o;
+    nlohmann::json o = nlohmann::json::object();
 
     if (!element) {
-        LogWarning("Element '%s' not found", xmlId.c_str());
-        return o.json();
+        LogWarning("Element '{}' not found", xmlId);
+        return o.dump(2);
     }
 
-    jsonxx::Array scoreTimeOnset;
-    jsonxx::Array scoreTimeOffset;
-    jsonxx::Array scoreTimeDuration;
-    jsonxx::Array scoreTimeTiedDuration;
-    jsonxx::Array realTimeOnsetMilliseconds;
-    jsonxx::Array realTimeOffsetMilliseconds;
+    nlohmann::json scoreTimeOnset = nlohmann::json::array();
+    nlohmann::json scoreTimeOffset = nlohmann::json::array();
+    nlohmann::json scoreTimeDuration = nlohmann::json::array();
+    nlohmann::json scoreTimeTiedDuration = nlohmann::json::array();
+    nlohmann::json realTimeOnsetMilliseconds = nlohmann::json::array();
+    nlohmann::json realTimeOffsetMilliseconds = nlohmann::json::array();
 
     assert(m_midiDoc);
     if (!m_midiDoc->HasTimemap()) {
@@ -2134,7 +2298,7 @@ std::string Toolkit::GetTimesForElement(const std::string &xmlId)
     }
     if (!m_midiDoc->HasTimemap()) {
         LogWarning("Calculation of MIDI timemap failed, time value is invalid.");
-        return o.json();
+        return o.dump(2);
     }
     if (element->Is(NOTE)) {
 
@@ -2145,23 +2309,23 @@ std::string Toolkit::GetTimesForElement(const std::string &xmlId)
 
         // For now ignore repeats and access always the first
         double mRealTimeOnsetMilliseconds = measure->GetRealTimeOnsetMilliseconds(1);
-        realTimeOnsetMilliseconds << mRealTimeOnsetMilliseconds + note->GetRealTimeOnsetMilliseconds();
-        realTimeOffsetMilliseconds << mRealTimeOnsetMilliseconds + note->GetRealTimeOffsetMilliseconds();
+        realTimeOnsetMilliseconds.push_back(mRealTimeOnsetMilliseconds + note->GetRealTimeOnsetMilliseconds());
+        realTimeOffsetMilliseconds.push_back(mRealTimeOnsetMilliseconds + note->GetRealTimeOffsetMilliseconds());
 
         Fraction mScoreTimeOnset = measure->GetScoreTimeOnset(1);
-        scoreTimeOnset << jsonxx::Value(Timemap::ToArray(mScoreTimeOnset + note->GetScoreTimeOnset()));
-        scoreTimeOffset << jsonxx::Value(Timemap::ToArray(mScoreTimeOnset + note->GetScoreTimeOffset()));
-        scoreTimeDuration << jsonxx::Value(Timemap::ToArray(note->GetScoreTimeDuration()));
-        scoreTimeTiedDuration << jsonxx::Value(Timemap::ToArray(note->GetScoreTimeTiedDuration()));
+        scoreTimeOnset.push_back(Timemap::ToArray(mScoreTimeOnset + note->GetScoreTimeOnset()));
+        scoreTimeOffset.push_back(Timemap::ToArray(mScoreTimeOnset + note->GetScoreTimeOffset()));
+        scoreTimeDuration.push_back(Timemap::ToArray(note->GetScoreTimeDuration()));
+        scoreTimeTiedDuration.push_back(Timemap::ToArray(note->GetScoreTimeTiedDuration()));
 
-        o << "qfracOn" << scoreTimeOnset;
-        o << "qfracOff" << scoreTimeOffset;
-        o << "qfracDuration" << scoreTimeDuration;
-        o << "qfracTiedDuration" << scoreTimeTiedDuration;
-        o << "tstampOn" << realTimeOnsetMilliseconds;
-        o << "tstampOff" << realTimeOffsetMilliseconds;
+        o["qfracOn"] = scoreTimeOnset;
+        o["qfracOff"] = scoreTimeOffset;
+        o["qfracDuration"] = scoreTimeDuration;
+        o["qfracTiedDuration"] = scoreTimeTiedDuration;
+        o["tstampOn"] = realTimeOnsetMilliseconds;
+        o["tstampOff"] = realTimeOffsetMilliseconds;
     }
-    return o.json();
+    return o.dump(2);
 }
 
 std::string Toolkit::GetMIDIValuesForElement(const std::string &xmlId)
@@ -2171,32 +2335,39 @@ std::string Toolkit::GetMIDIValuesForElement(const std::string &xmlId)
 
     assert(m_midiDoc);
     Object *element = m_midiDoc->FindDescendantByID(xmlId);
-    jsonxx::Object o;
+    nlohmann::json o = nlohmann::json::object();
 
     if (!element) {
-        LogWarning("Element '%s' not found", xmlId.c_str());
-        return o.json();
+        LogWarning("Element '{}' not found", xmlId);
+        return o.dump(2);
     }
 
     if (element->Is(NOTE)) {
         if (!m_midiDoc->HasTimemap()) {
             // generate MIDI timemap before progressing
-            m_doc.CalculateTimemap();
+            m_midiDoc->CalculateTimemap();
         }
         if (!m_midiDoc->HasTimemap()) {
             LogWarning("Calculation of MIDI timemap failed, time value is invalid.");
-            return o.json();
+            return o.dump(2);
         }
         Note *note = vrv_cast<Note *>(element);
         assert(note);
         const int timeOfElement = this->GetTimeForElement(xmlId);
-        const int pitchOfElement = note->GetMIDIPitch();
+        if (!m_midiPitches) {
+            // Take the pitches from the MIDI rendering, with transposition, octave shifts and tuning applied
+            MIDIBuilder builder(MIDIBuilder::Format::Midi);
+            builder.Build(*m_midiDoc);
+            m_midiPitches = builder.GetNotePitches();
+        }
+        // Notes not processed by the MIDI rendering (e.g., in an ossia) keep their written pitch
+        const int pitchOfElement = m_midiPitches->contains(xmlId) ? m_midiPitches->at(xmlId) : note->GetMIDIPitch();
         const int durationOfElement = note->GetRealTimeOffsetMilliseconds() - note->GetRealTimeOnsetMilliseconds();
-        o << "time" << timeOfElement;
-        o << "pitch" << pitchOfElement;
-        o << "duration" << durationOfElement;
+        o["time"] = timeOfElement;
+        o["pitch"] = pitchOfElement;
+        o["duration"] = durationOfElement;
     }
-    return o.json();
+    return o.dump(2);
 }
 
 void Toolkit::SetHumdrumBuffer(const char *data)
@@ -2294,7 +2465,7 @@ std::string Toolkit::ConvertMEIToHumdrum(const std::string &meiData)
     this->LogRedirectStop();
 
     if (!status) {
-        LogError("Error converting MEI data to Humdrum: %s", conversion.str().c_str());
+        LogError("Error converting MEI data to Humdrum: {}", conversion.str());
     }
     this->SetHumdrumBuffer(conversion.str().c_str());
     return conversion.str();
@@ -2364,7 +2535,8 @@ std::string Toolkit::ConvertHumdrumToMIDI(const std::string &humdrumData)
 void Toolkit::SetLocale()
 {
     if (m_options->m_setLocale.GetValue() && !m_previousLocale) {
-        // Required for proper formatting, e.g., in StringFormat (see vrv.cpp)
+        // No longer required for proper formatting, e.g., in StringFormat (see vrv.cpp), since
+        // vsnprintf() was replaced by std::format() which is not locale-dependant unlike the former.
         m_previousLocale = std::locale::global(std::locale::classic());
     }
 }
@@ -2425,10 +2597,10 @@ void Toolkit::LogRuntime() const
         const int minutes = seconds / 60.0;
         if (minutes > 0) {
             seconds -= 60.0 * minutes;
-            LogInfo("Total runtime is %d min %.3f s.", minutes, seconds);
+            LogInfo("Total runtime is {} min {:.3f} s.", minutes, seconds);
         }
         else {
-            LogInfo("Total runtime is %.3f s.", seconds);
+            LogInfo("Total runtime is {:.3f} s.", seconds);
         }
     }
     else {

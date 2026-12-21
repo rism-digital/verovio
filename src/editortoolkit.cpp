@@ -10,19 +10,31 @@
 //--------------------------------------------------------------------------------
 
 #include "cursor.h"
+#include "findfunctor.h"
 #include "object.h"
 #include "page.h"
+#include "score.h"
 #include "vrv.h"
 
 //--------------------------------------------------------------------------------
 
 namespace vrv {
 
+EditorToolkit::EditorToolkit(Doc *doc, View *view)
+{
+    m_selectionClassId = UNSPECIFIED;
+    m_cursor = NULL;
+    m_doc = doc;
+    m_view = view;
+    m_editStatus = nlohmann::json::object();
+    m_editResponse = nlohmann::json::object();
+    m_options = 0;
 #ifndef NO_EDIT_SUPPORT
+    m_clipboard.SetDoc(doc);
+#endif
+}
 
-#define CHAINED_ID "[chained-id]"
-#define SELECTION_ID "[selection-id]"
-#define SELECTION_SECONDARY_ID "[selection-secondary-id]"
+#ifndef NO_EDIT_SUPPORT
 
 void EditorToolkit::ResetSelect()
 {
@@ -89,9 +101,14 @@ bool EditorToolkit::InsertAfter(std::string &elementId, const std::string &eleme
     return true;
 }
 
-Object *EditorToolkit::GetElement(const std::string &elementId)
+Object *EditorToolkit::GetElement(const std::string &elementId, bool logError)
 {
     Object *element = NULL;
+
+    if (elementId == MAIN_SCOREDEF) {
+        ScoreOrPartElement *scoreOrPart = m_doc->GetFirstVisibleScoreOrPart();
+        return scoreOrPart ? scoreOrPart->GetScoreDef() : NULL;
+    }
 
     // Try to get the element on the current drawing page
     if (m_doc->GetDrawingPage()) {
@@ -101,9 +118,8 @@ Object *EditorToolkit::GetElement(const std::string &elementId)
     if (!element) {
         element = m_doc->FindDescendantByID(elementId);
     }
-
-    if (!element) {
-        LogError("Element '%s' could not be found", elementId.c_str());
+    if (!element && logError) {
+        LogError("Element '{}' could not be found", elementId);
     }
 
     return element;
@@ -115,13 +131,13 @@ Object *EditorToolkit::PrepareInsertion(Object *parent, const std::string &eleme
 
     ClassId classId = ObjectFactory::GetInstance().GetClassId(elementName);
     if (!parent->IsSupportedChild(classId)) {
-        LogError("Element '%s' is not supported as child of '%s'", elementName.c_str(), parent->GetClassName().c_str());
+        LogError("Element '{}' is not supported as child of '{}'", elementName, parent->GetClassName());
         return NULL;
     }
 
     Object *childElement = ObjectFactory::GetInstance().Create(elementName);
     if (!childElement) {
-        LogError("Creating a '%s' object failed", elementName.c_str());
+        LogError("Creating a '{}' object failed", elementName);
     }
     else {
         m_chainedId = childElement->GetID();

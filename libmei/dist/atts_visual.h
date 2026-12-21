@@ -247,8 +247,8 @@ public:
     beamingVis_BEAMREND GetBeamRend() const { return m_beamRend; }
     bool HasBeamRend() const;
     //
-    void SetBeamSlope(double beamSlope_) { m_beamSlope = beamSlope_; }
-    double GetBeamSlope() const { return m_beamSlope; }
+    void SetBeamSlope(data_MEASUREMENTSIGNED beamSlope_) { m_beamSlope = beamSlope_; }
+    data_MEASUREMENTSIGNED GetBeamSlope() const { return m_beamSlope; }
     bool HasBeamSlope() const;
     ///@}
 
@@ -257,8 +257,12 @@ private:
     std::string m_beamColor;
     /** Encodes whether a beam is "feathered" and in which direction. **/
     beamingVis_BEAMREND m_beamRend;
-    /** Captures beam slope. **/
-    double m_beamSlope;
+    /**
+     * Records the slope of a beam; e.g., in terms of MEI virtual units.
+     * Positive values indicate upward slope, negative values indicate slope downward,
+     * and a zero value indicates the beam is horizontal.
+     **/
+    data_MEASUREMENTSIGNED m_beamSlope;
 };
 
 //----------------------------------------------------------------------------
@@ -2254,6 +2258,10 @@ public:
     data_STAFFREL_basic GetBracketPlace() const { return m_bracketPlace; }
     bool HasBracketPlace() const;
     //
+    void SetBracketSlope(data_MEASUREMENTSIGNED bracketSlope_) { m_bracketSlope = bracketSlope_; }
+    data_MEASUREMENTSIGNED GetBracketSlope() const { return m_bracketSlope; }
+    bool HasBracketSlope() const;
+    //
     void SetBracketVisible(data_BOOLEAN bracketVisible_) { m_bracketVisible = bracketVisible_; }
     data_BOOLEAN GetBracketVisible() const { return m_bracketVisible; }
     bool HasBracketVisible() const;
@@ -2269,6 +2277,12 @@ private:
      * heads.
      **/
     data_STAFFREL_basic m_bracketPlace;
+    /**
+     * Records the slope of a bracket; e.g., in terms of MEI virtual units.
+     * Positive values indicate upward slope, negative values indicate slope downward,
+     * and a zero value indicates the bracket is horizontal.
+     **/
+    data_MEASUREMENTSIGNED m_bracketSlope;
     /** States whether a bracket should be rendered with a tuplet. **/
     data_BOOLEAN m_bracketVisible;
     /** Controls how the num:numbase ratio is to be displayed. **/

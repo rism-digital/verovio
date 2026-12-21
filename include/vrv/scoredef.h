@@ -227,12 +227,10 @@ public:
     ///@}
 
     /**
-     * @name Set and get the scoreDef drawing width.
+     * Calculate the drawing width (clef and key sig) of the scoreDef: the widest key signature, with a G clef as
+     * the default clef width. The cast-off and the justification reserve it at the start of each system.
      */
-    ///@{
-    int GetDrawingWidth() const { return m_drawingWidth; }
-    void SetDrawingWidth(int drawingWidth);
-    ///@}
+    int CalcDrawingWidth(const Doc *doc) const;
 
     /**
      * @name Set and get the drawing label width.
@@ -241,6 +239,14 @@ public:
     int GetDrawingLabelsWidth() const { return m_drawingLabelsWidth; }
     void SetDrawingLabelsWidth(int width);
     void ResetDrawingLabelsWidth() { m_drawingLabelsWidth = 0; }
+    ///@}
+
+    /**
+     * @name Save, restore, or clear the cached layout
+     */
+    ///@{
+    void CacheLayout(bool restore = false);
+    void ResetCachedLayout() override;
     ///@}
 
     /**
@@ -324,10 +330,10 @@ public:
 private:
     /** Flags for indicating whether labels need to be drawn or not */
     bool m_drawLabels;
-    /** Store the drawing width (clef and key sig) of the scoreDef */
-    int m_drawingWidth;
     /** Store the label drawing width of the scoreDef */
     int m_drawingLabelsWidth;
+    /** The cached labels width for caching the horizontal layout */
+    int m_cachedLabelsWidth;
     /** Custom tuning */
     CustomTuning *m_customTuning;
 };

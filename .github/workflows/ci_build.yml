@@ -75,46 +75,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04
-            compiler: g++
-            version: "11"
-
-          - os: ubuntu-22.04
-            compiler: g++
-            version: "12"
-
-          - os: ubuntu-24.04
-            compiler: g++
-            version: "12"
-
-          - os: ubuntu-24.04
-            compiler: g++
-            version: "13"
-
           - os: ubuntu-24.04
             compiler: g++
             version: "14"
 
-          - os: ubuntu-22.04
-            compiler: clang
-            version: "12"
-
-          - os: ubuntu-22.04
-            compiler: clang
-            version: "13"
-
-          - os: ubuntu-22.04
-            compiler: clang
+          - os: ubuntu-26.04
+            compiler: g++
             version: "14"
-
-          - os: ubuntu-22.04
-            compiler: clang
+            
+          - os: ubuntu-26.04
+            compiler: g++
             version: "15"
-
-          - os: ubuntu-24.04
-            compiler: clang
+            
+          - os: ubuntu-26.04
+            compiler: g++
             version: "16"
-
+            
           - os: ubuntu-24.04
             compiler: clang
             version: "17"
@@ -123,13 +99,25 @@ jobs:
             compiler: clang
             version: "18"
 
-          - os: macos-14
-            compiler: xcode
-            version: "15.4"
+          - os: ubuntu-26.04
+            compiler: clang
+            version: "20"
 
-          - os: macos-15
+          - os: ubuntu-26.04
+            compiler: clang
+            version: "21"
+
+          - os: ubuntu-26.04
+            compiler: clang
+            version: "22"
+
+          - os: macos-26
             compiler: xcode
-            version: "16.2"
+            version: "26.6"
+
+          - os: macos-26
+            compiler: g++
+            version: "15"
 
     steps:
       - name: Checkout main repo
@@ -203,6 +191,45 @@ jobs:
           make -j8
 
 
+  #####################################
+  # Test individual CMake options     #
+  #####################################
+  build_cmake_options:
+    if: "! contains(toJSON(github.event.commits.*.message), '[skip-ci]')"
+    name: CMake option (${{ matrix.option }})
+    runs-on: ubuntu-26.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        option:
+          - "-DVRV_DYNAMIC_CAST=ON"
+          - "-DNO_DARMS_SUPPORT=OFF"
+          - "-DNO_PAE_SUPPORT=ON"
+          - "-DNO_ABC_SUPPORT=ON"
+          - "-DNO_GABC_SUPPORT=ON"
+          - "-DNO_MUSICXML_SUPPORT=ON"
+          - "-DNO_MXL_SUPPORT=ON"
+          - "-DNO_HUMDRUM_SUPPORT=ON"
+          - "-DMUSICXML_DEFAULT_HUMDRUM=ON"
+          - "-DNO_EDIT_SUPPORT=ON"
+          - "-DNO_RUNTIME=OFF"
+          - "-DUSE_PAE_OLD_PARSER=ON"
+
+    steps:
+      - name: Checkout main repo
+        uses: actions/checkout@v7.0.1
+
+      - name: Register gcc problem matcher
+        run: echo "::add-matcher::.github/problem_matchers/gcc.json"
+
+      - name: Configure and build with ${{ matrix.option }}
+        working-directory: ${{ github.workspace }}
+        run: |
+          cmake -S cmake -B build_opt ${{ matrix.option }}
+          cmake --build build_opt -j$(nproc)
+
+
   ##################################
   # Build the Java toolkit         #
   ##################################
@@ -211,14 +238,14 @@ jobs:
     if: "! contains(toJSON(github.event.commits.*.message), '[skip-ci]')"
 
     name: Build Java toolkit
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout main repo
         uses: actions/checkout@v7.0.1
 
       - name: Restore cache
-        uses: actions/setup-java@v6.0.1
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -252,7 +279,7 @@ jobs:
     if: "! contains(toJSON(github.event.commits.*.message), '[skip-ci]')"
 
     name: Build Go bindings
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout main repo
@@ -289,7 +316,7 @@ jobs:
     if: "! contains(toJSON(github.event.commits.*.message), '[skip-ci]')"
 
     name: Set up and cache emscripten
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Set up cache
@@ -315,7 +342,7 @@ jobs:
   ##################################
   build_js:
     name: Build JS toolkit
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     needs: [setup_emscripten]
 
     # set matrix with toolkit options (runs the following steps for every target in parallel)
@@ -390,7 +417,7 @@ jobs:
   #########################
   build_npm:
     name: Build NPM package
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     needs: [build_js]
 
     steps:
@@ -402,7 +429,7 @@ jobs:
         run: mkdir -p npm/dist
 
       - name: Download JS artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           path: ${{ github.workspace }}/emscripten/artifacts
 
@@ -421,14 +448,14 @@ jobs:
         run: npm install && npm link verovio && npm test
 
   ############################
-  # Copy the font CSS files  #
+  # Copy the font files      #
   ############################
   copy_font_files:
     # skip job if commit message contains "[skip-ci]"
     if: "! contains(toJSON(github.event.commits.*.message), '[skip-ci]')"
 
     name: Copy the font files
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout main repo
@@ -439,7 +466,7 @@ jobs:
         run: mkdir -p $TEMP_DIR/data
 
       - name: Copy build into TEMP_DIR
-        run: cp data/*.css $GITHUB_WORKSPACE/$TEMP_DIR/data/
+        run: cp -R data/fonts $GITHUB_WORKSPACE/$TEMP_DIR/data/
 
       - name: Upload font data artifact
         uses: actions/upload-artifact@v7
@@ -452,7 +479,7 @@ jobs:
   ##################################
   check_deploy_settings:
     name: Check settings for deployment
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     # run deployment only after finishing the build jobs
     needs: [build_cpp, build_js]
 
@@ -487,7 +514,7 @@ jobs:
   #########################################
   deploy_toolkit:
     name: Deploy JS toolkit
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     if: ${{ needs.check_deploy_settings.outputs._DISABLE_DEPLOY_STEPS == 'false' }}
     # run deployment only after finishing the build jobs
     needs: [build_cpp, build_js, check_deploy_settings]
@@ -507,7 +534,7 @@ jobs:
           path: ${{ env.GH_PAGES_DIR }}
 
       - name: Download TOOLKIT_BUILD artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: ${{ env.TOOLKIT_BUILD }}-wasm-${{ github.run_id }}
           path: artifacts/${{ env.TOOLKIT_BUILD }}
@@ -517,7 +544,7 @@ jobs:
           cp -r artifacts/$TOOLKIT_BUILD/* $GH_PAGES_DIR/javascript/develop/
 
       - name: Download FONTS artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: ${{ env.FONTS }}-${{ github.run_id }}
           path: artifacts/${{ env.FONTS }}
@@ -581,7 +608,7 @@ jobs:
   ###################################
   build_docs:
     name: Build documentation
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     # run only after finishing other build jobs
     needs: [build_cpp, build_js]
 
@@ -617,7 +644,7 @@ jobs:
   ###############################################
   deploy_docs:
     name: Deploy documentation
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     if: ${{ needs.check_deploy_settings.outputs._DISABLE_DEPLOY_STEPS == 'false' }}
     # run deployment only after finishing the build job
     needs: [build_docs, check_deploy_settings]
@@ -637,7 +664,7 @@ jobs:
           path: ${{ env.DOXYGEN_DIR }}
 
       - name: Download DOC_BUILD artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@v8.0.2
         with:
           name: ${{ env.DOC_BUILD }}-${{ github.run_id }}
           path: artifacts/${{ env.DOC_BUILD }}
@@ -702,7 +729,7 @@ jobs:
   ###############################################
   skip_deploy:
     name: Skip deployment if set
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     # always() is needed here to meet if-condition even if earlier steps failed
     # cf. https://github.com/actions/runner/issues/491
     if: ${{ always() && needs.check_deploy_settings.outputs._DISABLE_DEPLOY_STEPS == 'true' }}

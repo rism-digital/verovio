@@ -52,7 +52,7 @@ void Arpeg::Reset()
     this->ResetEnclosingChars();
 
     m_drawingXRel = 0;
-    m_cachedXRel = VRV_UNSET;
+    this->ResetCachedLayout();
 }
 
 int Arpeg::GetDrawingX() const
@@ -76,8 +76,7 @@ int Arpeg::GetDrawingX() const
 bool Arpeg::IsValidRef(const Object *ref) const
 {
     if (!ref->IsAnyOf(std::array{ CHORD, NOTE })) {
-        LogWarning(
-            "%s is not supported as @plist target for %s", ref->GetClassName().c_str(), this->GetClassName().c_str());
+        LogWarning("{} is not supported as @plist target for {}", ref->GetClassName(), this->GetClassName());
         return false;
     }
     return true;
@@ -97,7 +96,7 @@ void Arpeg::SetDrawingXRel(int drawingXRel)
     }
 }
 
-void Arpeg::CacheXRel(bool restore)
+void Arpeg::CacheLayout(bool restore)
 {
     if (restore) {
         m_drawingXRel = m_cachedXRel;
@@ -105,6 +104,12 @@ void Arpeg::CacheXRel(bool restore)
     else {
         m_cachedXRel = m_drawingXRel;
     }
+}
+
+void Arpeg::ResetCachedLayout()
+{
+    ControlElement::ResetCachedLayout();
+    m_cachedXRel = VRV_UNSET;
 }
 
 std::set<Note *> Arpeg::GetNotes()

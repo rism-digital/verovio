@@ -31,6 +31,7 @@
 #include "offsetinterface.h"
 #include "ossia.h"
 #include "page.h"
+#include "pedal.h"
 #include "refrain.h"
 #include "repeatmark.h"
 #include "rest.h"
@@ -282,6 +283,10 @@ FunctorCode ResetDataFunctor::VisitLayer(Layer *layer)
 
     layer->SetCrossStaffFromAbove(false);
     layer->SetCrossStaffFromBelow(false);
+    // A shallow layer clone can still refer to the original layer's cursor.
+    if (Cursor *cursor = layer->GetCursor(); cursor && cursor->GetParent() == layer) {
+        cursor->ResetCachedLayout();
+    }
 
     return FUNCTOR_CONTINUE;
 }
@@ -382,6 +387,8 @@ FunctorCode ResetDataFunctor::VisitNc(Nc *nc)
 
 FunctorCode ResetDataFunctor::VisitObject(Object *object)
 {
+    object->ResetCachedLayout();
+
     if (object->HasInterface(INTERFACE_ALT_SYM)) {
         AltSymInterface *interface = object->GetAltSymInterface();
         assert(interface);
@@ -437,6 +444,18 @@ FunctorCode ResetDataFunctor::VisitPage(Page *page)
     this->VisitObject(page);
 
     page->DeprecateLayout();
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode ResetDataFunctor::VisitPedal(Pedal *pedal)
+{
+    // Call parent one too
+    this->VisitControlElement(pedal);
+
+    pedal->SetDrawingStyle(PEDALSTYLE_NONE);
+    pedal->SetEndJoint(PedalLineJoint::None);
+    pedal->SetStartJoint(PedalLineJoint::None);
 
     return FUNCTOR_CONTINUE;
 }
@@ -504,6 +523,17 @@ FunctorCode ResetDataFunctor::VisitStaff(Staff *staff)
     return FUNCTOR_CONTINUE;
 }
 
+FunctorCode ResetDataFunctor::VisitStaffAlignment(StaffAlignment *staffAlignment)
+{
+    this->VisitObject(staffAlignment);
+
+    for (FloatingPositioner *positioner : staffAlignment->GetFloatingPositioners()) {
+        positioner->ResetCachedLayout();
+    }
+
+    return FUNCTOR_CONTINUE;
+}
+
 FunctorCode ResetDataFunctor::VisitStaffDef(StaffDef *staffDef)
 {
     // Call parent one too
@@ -541,6 +571,9 @@ FunctorCode ResetDataFunctor::VisitSystem(System *system)
     this->VisitObject(system);
     // Drawing interface functor to be called explicitly
     system->DrawingListInterface::InterfaceResetData(*this);
+
+    // The aligner owns the positioners and is outside the object tree.
+    system->m_systemAligner.Process(*this);
 
     return FUNCTOR_CONTINUE;
 }
@@ -749,7 +782,7 @@ FunctorCode ResetHorizontalAlignmentFunctor::VisitLayer(Layer *layer)
     }
 
     if (layer->HasCursor()) {
-        this->VisitCursor(layer->GetCursor());
+        layer->GetCursor()->Process(*this);
     }
 
     return FUNCTOR_CONTINUE;
@@ -841,6 +874,17 @@ FunctorCode ResetHorizontalAlignmentFunctor::VisitSystem(System *system)
 {
     system->SetDrawingXRel(0);
     system->ResetDrawingAbbrLabelsWidth();
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode ResetHorizontalAlignmentFunctor::VisitTempo(Tempo *tempo)
+{
+    // Call parent one too
+    this->VisitFloatingObject(tempo);
+
+    // The shift is set again by AdjustTempoFunctor once the measure is aligned
+    tempo->ResetDrawingXRelative();
 
     return FUNCTOR_CONTINUE;
 }

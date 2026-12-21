@@ -20,7 +20,7 @@
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 namespace vrv {
 
@@ -42,25 +42,25 @@ bool DocSelection::Parse(const std::string &selection)
     m_selectionRangeEnd = VRV_UNSET;
     m_measureRange = "";
 
-    jsonxx::Object json;
-
     // Empty string - we reset the selection
     if (selection.empty()) return true;
 
-    if (!json.parse(selection)) {
+    const nlohmann::json json = nlohmann::json::parse(selection, nullptr, false);
+    if (!json.is_object()) {
         LogWarning("Cannot parse JSON std::string. No selection set.");
         return false;
     }
     // No start and no end - we reset the selection
-    else if (!json.has<jsonxx::String>("start") && !json.has<jsonxx::String>("end")
-        && !json.has<jsonxx::String>("measureRange")) {
+    else if (!(json.contains("start") && json.at("start").is_string())
+        && !(json.contains("end") && json.at("end").is_string())
+        && !(json.contains("measureRange") && json.at("measureRange").is_string())) {
         LogWarning("Cannot extract a selection.");
         return false;
     }
     else {
         // Only a start or an end - this is not valid
-        if (json.has<jsonxx::String>("measureRange")) {
-            m_measureRange = json.get<jsonxx::String>("measureRange");
+        if (json.contains("measureRange") && json.at("measureRange").is_string()) {
+            m_measureRange = json.at("measureRange").get<std::string>();
             if (m_measureRange == "all") {
                 m_selectionRangeStart = -1;
                 m_selectionRangeEnd = -1;
@@ -99,12 +99,13 @@ bool DocSelection::Parse(const std::string &selection)
             }
         }
         else {
-            if (!json.has<jsonxx::String>("start") || !json.has<jsonxx::String>("end")) {
+            if (!(json.contains("start") && json.at("start").is_string())
+                || !(json.contains("end") && json.at("end").is_string())) {
                 LogWarning("Selection requires 'start' and 'end'. No selection set.");
                 return false;
             }
-            m_selectionStart = json.get<jsonxx::String>("start");
-            m_selectionEnd = json.get<jsonxx::String>("end");
+            m_selectionStart = json.at("start").get<std::string>();
+            m_selectionEnd = json.at("end").get<std::string>();
         }
         return true;
     }
@@ -126,7 +127,7 @@ void DocSelection::Set(Doc *doc)
         ListOfObjects measures = doc->FindAllDescendantsByType(MEASURE, false);
 
         if (measures.empty()) {
-            LogWarning("No measure found for selection '%s'.", m_measureRange.c_str());
+            LogWarning("No measure found for selection '{}'.", m_measureRange);
             return;
         }
 
@@ -139,7 +140,7 @@ void DocSelection::Set(Doc *doc)
             selectionStartId = (*it)->GetID();
         }
         else {
-            LogWarning("Measure range start for selection '%s' could not be found.", m_measureRange.c_str());
+            LogWarning("Measure range start for selection '{}' could not be found.", m_measureRange);
             return;
         }
 
@@ -152,7 +153,7 @@ void DocSelection::Set(Doc *doc)
             selectionEndId = (*it)->GetID();
         }
         else {
-            LogWarning("Measure range end for selection '%s' could not be found.", m_measureRange.c_str());
+            LogWarning("Measure range end for selection '{}' could not be found.", m_measureRange);
             return;
         }
         doc->m_selectionStart = selectionStartId;

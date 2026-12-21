@@ -52,6 +52,7 @@
 #include "reh.h"
 #include "smufl.h"
 #include "staff.h"
+#include "staffdef.h"
 #include "system.h"
 #include "text.h"
 #include "tuplet.h"
@@ -72,9 +73,6 @@ void View::DrawCurrentPage(DeviceContext *dc, bool background)
     // Ensure that resources are set
     const bool dcHasResources = dc->HasResources();
     if (!dcHasResources) dc->SetResources(&m_doc->GetResources());
-
-    // Keep the width of the initial scoreDef
-    this->SetScoreDefDrawingWidth(dc, &m_currentPage->m_drawingScoreDef);
 
     // Set the current score def to the page one
     // The page one has previously been set by the ScoreDefSetCurrentFunctor
@@ -122,44 +120,6 @@ double View::GetPPUFactor() const
     if (!m_currentPage) return 1.0;
 
     return m_currentPage->GetPPUFactor();
-}
-
-void View::SetScoreDefDrawingWidth(DeviceContext *dc, ScoreDef *scoreDef)
-{
-    assert(dc);
-    assert(scoreDef);
-
-    char numAlteration = 0;
-
-    // key signature of the scoreDef
-    if (scoreDef->HasKeySigInfo()) {
-        KeySig *keySig = scoreDef->GetKeySig();
-        assert(keySig);
-        numAlteration = (keySig->GetAccidCount() > numAlteration) ? keySig->GetAccidCount() : numAlteration;
-    }
-
-    // longest key signature of the staffDefs
-    const ListOfObjects &childList = scoreDef->GetList(); // make sure it's initialized
-    for (Object *child : childList) {
-        StaffDef *staffDef = vrv_cast<StaffDef *>(child);
-        assert(staffDef);
-        if (!staffDef->HasKeySigInfo()) continue;
-        KeySig *keySig = staffDef->GetKeySig();
-        assert(keySig);
-        numAlteration = (keySig->GetAccidCount() > numAlteration) ? keySig->GetAccidCount() : numAlteration;
-    }
-
-    const int unit = m_doc->GetDrawingUnit(100);
-    int width = 0;
-    // G-clef as default width
-    width += m_doc->GetGlyphWidth(SMUFL_E050_gClef, 100, false)
-        + (m_doc->GetLeftMargin(CLEF) + m_doc->GetRightMargin(CLEF)) * unit;
-    if (numAlteration > 0) {
-        width += m_doc->GetGlyphWidth(SMUFL_E262_accidentalSharp, 100, false) * TEMP_KEYSIG_STEP
-            + (m_doc->GetLeftMargin(KEYSIG) + m_doc->GetRightMargin(KEYSIG)) * unit;
-    }
-
-    scoreDef->SetDrawingWidth(width);
 }
 
 void View::DrawPageElement(DeviceContext *dc, PageElement *element)
@@ -316,7 +276,7 @@ void View::DrawStaffGrp(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp,
 
     if (!first || !last) {
         LogDebug(
-            "Could not get staff (%d; %d) while drawing staffGrp - DrawStaffGrp", firstDef->GetN(), lastDef->GetN());
+            "Could not get staff ({}; {}) while drawing staffGrp - DrawStaffGrp", firstDef->GetN(), lastDef->GetN());
         return;
     }
 
@@ -419,7 +379,7 @@ void View::DrawGrpSym(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp, i
     Staff *last = vrv_cast<Staff *>(measure->FindDescendantByComparison(&comparisonLast, 1));
 
     if (!first || !last) {
-        LogDebug("Could not get staff (%d; %d) while drawing staffGrp - DrawStaffGrp",
+        LogDebug("Could not get staff ({}; {}) while drawing staffGrp - DrawStaffGrp",
             groupSymbol->GetStartDef()->GetN(), groupSymbol->GetEndDef()->GetN());
         return;
     }
@@ -513,10 +473,10 @@ void View::DrawLabels(
         return;
     }
 
-    FontInfo labelTxt;
-    if (!dc->UseGlobalStyling()) {
-        labelTxt.SetFaceName(m_doc->GetResources().GetTextFont());
-    }
+    const StaffDef *labelStaffDef = dynamic_cast<const StaffDef *>(object);
+    const ScoreDefInterface *textStyle = labelStaffDef ? static_cast<const ScoreDefInterface *>(labelStaffDef)
+                                                       : static_cast<const ScoreDefInterface *>(scoreDef);
+    FontInfo labelTxt = m_doc->GetDrawingTextFont(staffSize, textStyle);
     labelTxt.SetPointSize(m_doc->GetDrawingLyricFont(staffSize)->GetPointSize());
 
     int lineCount = graphic->GetChildCount(LB) + 1;
@@ -946,8 +906,7 @@ void View::DrawBarLine(DeviceContext *dc, int yTop, int yBottom, BarLine *barLin
             break;
         default:
             // Use solid barline as fallback
-            LogWarning(
-                "%s bar lines not supported", barLine->AttBarLineLog::BarrenditionToStr(barLine->GetForm()).c_str());
+            LogWarning("{} bar lines not supported", barLine->AttBarLineLog::BarrenditionToStr(barLine->GetForm()));
             this->DrawVerticalSegmentedLine(dc, x, line, barLineWidth);
             break;
     }
@@ -1142,11 +1101,12 @@ void View::DrawMNum(DeviceContext *dc, MNum *mnum, Measure *measure, System *sys
 
         dc->StartGraphic(mnum, "", mnum->GetID());
 
-        FontInfo mnumTxt;
-        if (!dc->UseGlobalStyling()) {
-            mnumTxt.SetFaceName(m_doc->GetResources().GetTextFont());
+        const ScoreDefInterface *textStyle = staff->m_drawingStaffDef;
+        FontInfo mnumTxt = m_doc->GetDrawingTextFont(staff->m_drawingStaffSize, textStyle);
+        if (!dc->UseGlobalTextStyling() && !mnum->HasFontstyle() && (!textStyle || !textStyle->HasTextStyle())) {
             mnumTxt.SetStyle(FONTSTYLE_italic);
         }
+        m_doc->ApplyTypography(mnumTxt, mnum, staff->m_drawingStaffSize);
 
         TextDrawingParams params;
 
@@ -1701,6 +1661,9 @@ void View::DrawPlaceholder(DeviceContext *dc, Object *object, System *system)
 
     if (object->GetParent() != system) return;
 
+    // Placeholders are hidden by the global CSS, so without it (e.g., with mmOutput) they are not drawn
+    if (!dc->Is(BBOX_DEVICE_CONTEXT) && !dc->UseGlobalStyling()) return;
+
     if (m_doc->GetOptions()->m_showHidden.GetValue()) dc->AddGraphicClass(CSS_SHOW_HIDDEN);
 
     int x = 0;
@@ -1764,8 +1727,6 @@ void View::DrawSystemChildren(DeviceContext *dc, Object *parent, System *system)
             }
 
             dc->EndGraphic(scoreDef, this);
-
-            this->SetScoreDefDrawingWidth(dc, scoreDef);
         }
         else if (current->IsSystemElement()) {
             // cast to SystemElement check in DrawSystemEditorial element
@@ -1818,7 +1779,7 @@ void View::DrawMeasureChildren(DeviceContext *dc, Object *parent, Measure *measu
             this->DrawMeasureEditorialElement(dc, dynamic_cast<EditorialElement *>(current), measure, system);
         }
         else {
-            LogDebug("Current is %s", current->GetClassName().c_str());
+            LogDebug("Current is {}", current->GetClassName());
             assert(false);
         }
     }

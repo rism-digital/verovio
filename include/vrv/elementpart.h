@@ -177,6 +177,14 @@ public:
     ///@}
 
     /**
+     * @name Save, restore, or clear the cached layout
+     */
+    ///@{
+    void CacheLayout(bool restore = false) override;
+    void ResetCachedLayout() override;
+    ///@}
+
+    /**
      * @name Setter and getter for drawing positions.
      * Takes into account:
      * - the position of the first and last element.
@@ -237,6 +245,13 @@ private:
     int m_drawingYRelRight = 0;
     /** A pointer to the num with which the TupletBracket is aligned (if any) */
     TupletNum *m_alignedNum;
+    /**
+     * @name The cached XRel shifts for caching the horizontal layout
+     */
+    ///@{
+    int m_cachedXRelLeft;
+    int m_cachedXRelRight;
+    ///@}
 };
 
 //----------------------------------------------------------------------------
@@ -282,6 +297,14 @@ public:
     void SetAlignedBracket(TupletBracket *alignedBracket);
     ///@}
 
+    /**
+     * @name Save, restore, or clear the cached layout
+     */
+    ///@{
+    void CacheLayout(bool restore = false) override;
+    void ResetCachedLayout() override;
+    ///@}
+
     //----------//
     // Functors //
     //----------//
@@ -303,6 +326,8 @@ public:
 private:
     /** A pointer to the bracket with which the TupletNum is aligned (if any) */
     TupletBracket *m_alignedBracket;
+    /** The cached aligned bracket for caching the horizontal layout */
+    TupletBracket *m_cachedAlignedBracket;
 };
 
 } // namespace vrv

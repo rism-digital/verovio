@@ -19,7 +19,6 @@
 #include "layerelement.h"
 #include "resources.h"
 #include "smufl.h"
-#include "system.h"
 #include "vrv.h"
 
 //----------------------------------------------------------------------------
@@ -39,6 +38,8 @@ Pedal::Pedal()
     , TimeSpanningInterface()
     , AttExtSymAuth()
     , AttExtSymNames()
+    , AttLineRend()
+    , AttLineRendBase()
     , AttPedalLog()
     , AttPedalVis()
     , AttPlacementRelStaff()
@@ -47,6 +48,8 @@ Pedal::Pedal()
     this->RegisterInterface(TimeSpanningInterface::GetAttClasses(), TimeSpanningInterface::IsInterface());
     this->RegisterAttClass(ATT_EXTSYMAUTH);
     this->RegisterAttClass(ATT_EXTSYMNAMES);
+    this->RegisterAttClass(ATT_LINEREND);
+    this->RegisterAttClass(ATT_LINERENDBASE);
     this->RegisterAttClass(ATT_PEDALLOG);
     this->RegisterAttClass(ATT_PEDALVIS);
     this->RegisterAttClass(ATT_PLACEMENTRELSTAFF);
@@ -63,12 +66,16 @@ void Pedal::Reset()
     TimeSpanningInterface::Reset();
     this->ResetExtSymAuth();
     this->ResetExtSymNames();
+    this->ResetLineRend();
+    this->ResetLineRendBase();
     this->ResetPedalLog();
     this->ResetPedalVis();
     this->ResetPlacementRelStaff();
     this->ResetVerticalGroup();
 
-    m_endsWithBounce = false;
+    m_endJoint = PedalLineJoint::None;
+    m_startJoint = PedalLineJoint::None;
+    m_drawingPedalStyle = PEDALSTYLE_NONE;
 }
 
 char32_t Pedal::GetPedalGlyph() const
@@ -87,23 +94,35 @@ char32_t Pedal::GetPedalGlyph() const
         if (resources->GetGlyph(code)) return code;
     }
 
+    if ((this->GetDir() == pedalLog_DIR_half) && resources->GetGlyph(SMUFL_E656_keyboardPedalHalf)) {
+        return SMUFL_E656_keyboardPedalHalf;
+    }
+
     return (this->GetFunc() == "sostenuto") ? SMUFL_E659_keyboardPedalSost : SMUFL_E650_keyboardPedalPed;
 }
 
-data_PEDALSTYLE Pedal::GetPedalForm(const Doc *doc, const System *system) const
+int Pedal::GetLineWidth(const Doc *doc, int unit) const
 {
-    data_PEDALSTYLE style = static_cast<data_PEDALSTYLE>(doc->GetOptions()->m_pedalStyle.GetValue());
-    if (style != PEDALSTYLE_NONE) {
-        return style;
+    int lineWidth = doc->GetOptions()->m_pedalLineThickness.GetValue() * unit;
+    if (this->HasLwidth()) {
+        if (this->GetLwidth().GetType() == LINEWIDTHTYPE_lineWidthTerm) {
+            switch (this->GetLwidth().GetLineWithTerm()) {
+                case LINEWIDTHTERM_narrow: lineWidth *= LINEWIDTHTERM_factor_narrow; break;
+                case LINEWIDTHTERM_medium: lineWidth *= LINEWIDTHTERM_factor_medium; break;
+                case LINEWIDTHTERM_wide: lineWidth *= LINEWIDTHTERM_factor_wide; break;
+                default: break;
+            }
+        }
+        else if (this->GetLwidth().GetType() == LINEWIDTHTYPE_measurementunsigned) {
+            if (this->GetLwidth().GetMeasurementunsigned().GetType() == MEASUREMENTTYPE_px) {
+                lineWidth = this->GetLwidth().GetMeasurementunsigned().GetPx();
+            }
+            else {
+                lineWidth = this->GetLwidth().GetMeasurementunsigned().GetVu() * unit;
+            }
+        }
     }
-    else if (this->HasForm()) {
-        style = this->GetForm();
-    }
-    else if (const ScoreDef *scoreDef = system->GetDrawingScoreDef(); scoreDef && scoreDef->HasPedalStyle()) {
-        style = scoreDef->GetPedalStyle();
-    }
-
-    return style;
+    return lineWidth;
 }
 
 //----------------------------------------------------------------------------
