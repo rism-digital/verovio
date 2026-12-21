@@ -35,9 +35,6 @@ const std::map<int, std::string> Option::s_durationEq
 const std::map<int, std::string> Option::s_elision = { { ELISION_regular, "regular" }, { ELISION_narrow, "narrow" },
     { ELISION_wide, "wide" }, { ELISION_unicode, "unicode" } };
 
-const std::map<int, std::string> Option::s_fontFallback
-    = { { FONT_FALLBACK_Leipzig, "Leipzig" }, { FONT_FALLBACK_Bravura, "Bravura" } };
-
 const std::map<int, std::string> Option::s_footer
     = { { FOOTER_none, "none" }, { FOOTER_auto, "auto" }, { FOOTER_encoded, "encoded" }, { FOOTER_always, "always" } };
 
@@ -54,7 +51,7 @@ const std::map<int, std::string> Option::s_multiRestStyle = { { MULTIRESTSTYLE_a
     { MULTIRESTSTYLE_default, "default" }, { MULTIRESTSTYLE_block, "block" }, { MULTIRESTSTYLE_symbols, "symbols" } };
 
 const std::map<int, std::string> Option::s_pedalStyle = { { PEDALSTYLE_NONE, "auto" }, { PEDALSTYLE_line, "line" },
-    { PEDALSTYLE_pedstar, "pedstar" }, { PEDALSTYLE_altpedstar, "altpedstar" } };
+    { PEDALSTYLE_pedline, "pedline" }, { PEDALSTYLE_pedstar, "pedstar" }, { PEDALSTYLE_altpedstar, "altpedstar" } };
 
 const std::map<int, std::string> Option::s_systemDivider = { { SYSTEMDIVIDER_none, "none" },
     { SYSTEMDIVIDER_auto, "auto" }, { SYSTEMDIVIDER_left, "left" }, { SYSTEMDIVIDER_left_right, "left-right" } };
@@ -81,36 +78,36 @@ void Option::SetShortOption(char shortOption, bool isCmdOnly)
 bool Option::SetValueBool(bool value)
 {
     // If not overriden
-    LogError("Unsupported type bool for %s", m_key.c_str());
+    LogError("Unsupported type bool for {}", m_key);
     return false;
 }
 
 bool Option::SetValueDbl(double value)
 {
     // If not overriden
-    LogError("Unsupported type double for %s", m_key.c_str());
+    LogError("Unsupported type double for {}", m_key);
     return false;
 }
 
 bool Option::SetValueArray(const std::vector<std::string> &values)
 {
     // If not overriden
-    LogError("Unsupported type array for %s", m_key.c_str());
+    LogError("Unsupported type array for {}", m_key);
     return false;
 }
 
 bool Option::SetValue(const std::string &value)
 {
     // If not overriden
-    LogError("Unsupported type string for %s", m_key.c_str());
+    LogError("Unsupported type string for {}", m_key);
     return false;
 }
 
-jsonxx::Object Option::ToJson() const
+nlohmann::json Option::ToJson() const
 {
-    jsonxx::Object opt;
-    opt << "title" << this->GetTitle();
-    opt << "description" << this->GetDescription();
+    nlohmann::json opt = nlohmann::json::object();
+    opt["title"] = this->GetTitle();
+    opt["description"] = this->GetDescription();
 
     const OptionDbl *optDbl = dynamic_cast<const OptionDbl *>(this);
     const OptionInt *optInt = dynamic_cast<const OptionInt *>(this);
@@ -120,56 +117,50 @@ jsonxx::Object Option::ToJson() const
     const OptionBool *optBool = dynamic_cast<const OptionBool *>(this);
 
     if (optBool) {
-        opt << "type" << "bool";
-        opt << "default" << optBool->GetDefault();
+        opt["type"] = "bool";
+        opt["default"] = optBool->GetDefault();
     }
     else if (optDbl) {
-        opt << "type" << "double";
-        jsonxx::Value value(optDbl->GetDefault());
-        value.precision_ = 2;
-        opt << "default" << value;
-        value = optDbl->GetMin();
-        value.precision_ = 2;
-        opt << "min" << value;
-        value = optDbl->GetMax();
-        value.precision_ = 2;
-        opt << "max" << value;
+        opt["type"] = "double";
+        opt["default"] = nlohmann::json::parse(StringFormat("{:.2f}", optDbl->GetDefault()));
+        opt["min"] = nlohmann::json::parse(StringFormat("{:.2f}", optDbl->GetMin()));
+        opt["max"] = nlohmann::json::parse(StringFormat("{:.2f}", optDbl->GetMax()));
     }
     else if (optInt) {
-        opt << "type" << "int";
-        opt << "default" << optInt->GetDefault();
-        opt << "min" << optInt->GetMin();
-        opt << "max" << optInt->GetMax();
+        opt["type"] = "int";
+        opt["default"] = optInt->GetDefault();
+        opt["min"] = optInt->GetMin();
+        opt["max"] = optInt->GetMax();
     }
     else if (optString) {
-        opt << "type" << "std::string";
-        opt << "default" << optString->GetDefault();
+        opt["type"] = "std::string";
+        opt["default"] = optString->GetDefault();
     }
     else if (optArray) {
-        opt << "type" << "array";
+        opt["type"] = "array";
         std::vector<std::string> strValues = optArray->GetDefault();
-        jsonxx::Array values;
+        nlohmann::json values = nlohmann::json::array();
         for (const std::string &value : strValues) {
-            values << value;
+            values.push_back(value);
         }
-        opt << "default" << values;
+        opt["default"] = values;
     }
     else if (optIntMap) {
-        opt << "type" << "std::string-list";
-        opt << "default" << optIntMap->GetDefaultStrValue();
+        opt["type"] = "std::string-list";
+        opt["default"] = optIntMap->GetDefaultStrValue();
         std::vector<std::string> strValues = optIntMap->GetStrValues(false);
-        jsonxx::Array values;
+        nlohmann::json values = nlohmann::json::array();
         for (const std::string &value : strValues) {
-            values << value;
+            values.push_back(value);
         }
-        opt << "values" << values;
+        opt["values"] = values;
     }
 
     if (this->IsCmdOnly()) {
-        opt << "cmdOnly" << true;
+        opt["cmdOnly"] = true;
     }
     if (this->GetShortOption()) {
-        opt << "shortOption" << std::string(1, this->GetShortOption());
+        opt["shortOption"] = std::string(1, this->GetShortOption());
     }
 
     return opt;
@@ -257,8 +248,7 @@ void OptionDbl::Init(double defaultValue, double minValue, double maxValue, bool
 bool OptionDbl::SetValue(const std::string &value)
 {
     if (!IsValidDouble(value)) {
-        LogError("Unable to set parameter value %s for '%s'; conversion to double failed", value.c_str(),
-            this->GetKey().c_str());
+        LogError("Unable to set parameter value {} for '{}'; conversion to double failed", value, this->GetKey());
         return false;
     }
     // Convert string to double
@@ -270,12 +260,12 @@ bool OptionDbl::SetValue(const std::string &value)
 
 std::string OptionDbl::GetStrValue() const
 {
-    return StringFormat("%f", m_value);
+    return StringFormat("{}", m_value);
 }
 
 std::string OptionDbl::GetDefaultStrValue() const
 {
-    return StringFormat("%f", m_defaultValue);
+    return StringFormat("{}", m_defaultValue);
 }
 
 bool OptionDbl::SetValueDbl(double value)
@@ -296,8 +286,8 @@ double OptionDbl::GetUnfactoredValue() const
 bool OptionDbl::SetValue(double value)
 {
     if ((value < m_minValue) || (value > m_maxValue)) {
-        LogError("Parameter value %f for '%s' out of bounds; default is %f, minimum %f, and maximum %f", value,
-            this->GetKey().c_str(), m_defaultValue, m_minValue, m_maxValue);
+        LogError("Parameter value {} for '{}' out of bounds; default is {}, minimum {}, and maximum {}", value,
+            this->GetKey(), m_defaultValue, m_minValue, m_maxValue);
         return false;
     }
     m_value = value;
@@ -342,8 +332,7 @@ bool OptionInt::SetValueDbl(double value)
 bool OptionInt::SetValue(const std::string &value)
 {
     if (!IsValidInteger(value)) {
-        LogError("Unable to set parameter value %s for '%s'; conversion to integer failed", value.c_str(),
-            this->GetKey().c_str());
+        LogError("Unable to set parameter value {} for '{}'; conversion to integer failed", value, this->GetKey());
         return false;
     }
     // Convert string to int
@@ -355,12 +344,12 @@ bool OptionInt::SetValue(const std::string &value)
 
 std::string OptionInt::GetStrValue() const
 {
-    return StringFormat("%d", m_value);
+    return StringFormat("{}", m_value);
 }
 
 std::string OptionInt::GetDefaultStrValue() const
 {
-    return StringFormat("%d", m_defaultValue);
+    return StringFormat("{}", m_defaultValue);
 }
 
 int OptionInt::GetValue() const
@@ -376,8 +365,8 @@ int OptionInt::GetUnfactoredValue() const
 bool OptionInt::SetValue(int value)
 {
     if ((value < m_minValue) || (value > m_maxValue)) {
-        LogError("Parameter value %d for '%s' out of bounds; default is %d, minimum %d, and maximum %d", value,
-            this->GetKey().c_str(), m_defaultValue, m_minValue, m_maxValue);
+        LogError("Parameter value {} for '{}' out of bounds; default is {}, minimum {}, and maximum {}", value,
+            this->GetKey(), m_defaultValue, m_minValue, m_maxValue);
         return false;
     }
     m_value = value;
@@ -538,7 +527,7 @@ bool OptionIntMap::SetValue(const std::string &value)
             m_value = it->first;
             return true;
         }
-    LogError("Parameter '%s' not valid for '%s'", value.c_str(), this->GetKey().c_str());
+    LogError("Parameter '{}' not valid for '{}'", value, this->GetKey());
     return false;
 }
 
@@ -630,7 +619,7 @@ bool OptionStaffrel::SetValue(const std::string &value)
     AttConverter converter;
     data_STAFFREL staffrel = converter.StrToStaffrel(value);
     if (staffrel == STAFFREL_NONE) {
-        LogError("Parameter '%s' not valid", value.c_str());
+        LogError("Parameter '{}' not valid", value);
         return false;
     }
     m_value = staffrel;
@@ -663,6 +652,8 @@ bool OptionStaffrel::IsSet() const
 // OptionJson
 //----------------------------------------------------------------------------
 
+OptionJson::OptionJson() : m_values(nlohmann::json::object()), m_defaultValues(nlohmann::json::object()) {}
+
 void OptionJson::CopyTo(Option *option)
 {
     OptionJson *child = dynamic_cast<OptionJson *>(option);
@@ -681,7 +672,7 @@ JsonSource OptionJson::GetSource() const
     return m_source;
 }
 
-jsonxx::Object OptionJson::GetValue(bool getDefault) const
+nlohmann::json OptionJson::GetValue(bool getDefault) const
 {
     return getDefault ? m_defaultValues : m_values;
 }
@@ -699,7 +690,7 @@ bool OptionJson::SetValue(const std::string &value)
                 ok = true;
             }
             else {
-                LogError("Input file '%s' is not valid or contains errors", value.c_str());
+                LogError("Input file '{}' is not valid or contains errors", value);
             }
         }
     }
@@ -708,17 +699,17 @@ bool OptionJson::SetValue(const std::string &value)
 
 std::string OptionJson::GetStrValue() const
 {
-    return m_values.json();
+    return m_values.dump(2);
 }
 
 std::string OptionJson::GetDefaultStrValue() const
 {
-    return m_defaultValues.json();
+    return m_defaultValues.dump(2);
 }
 
 void OptionJson::Reset()
 {
-    m_values.reset();
+    m_values.clear();
 }
 
 bool OptionJson::IsSet() const
@@ -726,12 +717,11 @@ bool OptionJson::IsSet() const
     return (this->GetStrValue() != this->GetDefaultStrValue());
 }
 
-bool OptionJson::ReadJson(jsonxx::Object &output, const std::string &input) const
+bool OptionJson::ReadJson(nlohmann::json &output, const std::string &input) const
 {
-    bool ok = false;
-    jsonxx::Object content;
+    nlohmann::json content;
     if (m_source == JsonSource::String) {
-        ok = content.parse(input);
+        content = nlohmann::json::parse(input, nullptr, false);
     }
     else {
         // Input is file path
@@ -739,14 +729,13 @@ bool OptionJson::ReadJson(jsonxx::Object &output, const std::string &input) cons
         if (!in.is_open()) {
             return false;
         }
-        ok = content.parse(in);
-        in.close();
+        content = nlohmann::json::parse(in, nullptr, false);
+        if (in.bad()) return false;
     }
 
-    if (ok) {
-        output = content;
-    }
-    return ok;
+    if (!content.is_object()) return false;
+    output = std::move(content);
+    return true;
 }
 
 bool OptionJson::HasValue(const std::vector<std::string> &jsonNodePath) const
@@ -770,9 +759,9 @@ double OptionJson::GetDblValue(const std::vector<std::string> &jsonNodePath, boo
         path = StringPath2NodePath(m_defaultValues, jsonNodePath);
     }
 
-    if ((path.size() != jsonNodePath.size()) || !path.back().get().is<jsonxx::Number>()) return 0;
+    if (path.empty() || (path.size() != jsonNodePath.size()) || !path.back().get().is_number()) return 0;
 
-    return path.back().get().get<jsonxx::Number>();
+    return path.back().get().get<double>();
 }
 
 std::string OptionJson::GetStrValue(const std::vector<std::string> &jsonNodePath, bool getDefault) const
@@ -783,9 +772,9 @@ std::string OptionJson::GetStrValue(const std::vector<std::string> &jsonNodePath
         path = StringPath2NodePath(m_defaultValues, jsonNodePath);
     }
 
-    if ((path.size() != jsonNodePath.size()) || !path.back().get().is<jsonxx::String>()) return "";
+    if (path.empty() || (path.size() != jsonNodePath.size()) || !path.back().get().is_string()) return "";
 
-    return path.back().get().get<jsonxx::String>();
+    return path.back().get().get<std::string>();
 }
 
 bool OptionJson::UpdateNodeValue(const std::vector<std::string> &jsonNodePath, const std::string &value)
@@ -803,15 +792,17 @@ bool OptionJson::UpdateNodeValue(const std::vector<std::string> &jsonNodePath, c
         return false;
     }
 
-    path.back().get().parse(value);
+    nlohmann::json parsed = nlohmann::json::parse(value, nullptr, false);
+    if (parsed.is_discarded()) return false;
+    path.back().get() = std::move(parsed);
     return true;
 }
 
 std::set<std::string> OptionJson::GetKeys() const
 {
     std::set<std::string> keys;
-    for (const auto &mapEntry : m_values.kv_map()) {
-        keys.insert(mapEntry.first);
+    for (nlohmann::json::const_iterator entry = m_values.cbegin(); entry != m_values.cend(); ++entry) {
+        keys.insert(entry.key());
     }
     return keys;
 }
@@ -821,36 +812,36 @@ std::set<std::string> OptionJson::GetKeysByNode(const std::string &nodeName, std
     std::set<std::string> keys;
 
     // Try to find node by the name, otherwise use root node
-    const jsonxx::Object *node = FindNodeByName(m_values, nodeName, jsonNodePath);
+    const nlohmann::json *node = FindNodeByName(m_values, nodeName, jsonNodePath);
     if (!node) node = &m_values;
 
-    for (const auto &mapEntry : node->kv_map()) {
-        keys.insert(mapEntry.first);
+    for (nlohmann::json::const_iterator entry = node->cbegin(); entry != node->cend(); ++entry) {
+        keys.insert(entry.key());
     }
 
     return keys;
 }
 
 OptionJson::JsonPath OptionJson::StringPath2NodePath(
-    const jsonxx::Object &obj, const std::vector<std::string> &jsonNodePath) const
+    const nlohmann::json &obj, const std::vector<std::string> &jsonNodePath) const
 {
     JsonPath path;
-    if (jsonNodePath.empty() || !obj.has<jsonxx::Value>(jsonNodePath.front())) {
+    if (jsonNodePath.empty() || !(obj.contains(jsonNodePath.front()))) {
         return path;
     }
     path.reserve(jsonNodePath.size());
-    path.push_back(const_cast<jsonxx::Value &>(obj.get<jsonxx::Value>(jsonNodePath.front())));
+    path.push_back(const_cast<nlohmann::json &>(obj.at(jsonNodePath.front())));
     for (const std::string &jsonNode : jsonNodePath) {
-        jsonxx::Value &val = path.back();
-        if (val.is<jsonxx::Object>() && val.get<jsonxx::Object>().has<jsonxx::Value>(jsonNode)) {
-            path.push_back(val.get<jsonxx::Object>().get<jsonxx::Value>(jsonNode));
+        nlohmann::json &val = path.back();
+        if (val.is_object() && (val.contains(jsonNode))) {
+            path.push_back(val.at(jsonNode));
         }
-        else if (val.is<jsonxx::Array>()) {
+        else if (val.is_array()) {
             if (IsValidInteger(jsonNode)) {
                 const int index = (int)std::strtol(jsonNode.c_str(), NULL, 10);
-                if (!val.get<jsonxx::Array>().has<jsonxx::Value>(index)) break;
+                if (!(static_cast<size_t>(index) < val.size())) break;
 
-                path.push_back(val.get<jsonxx::Array>().get<jsonxx::Value>(index));
+                path.push_back(val.at(index));
             }
             else {
                 // invalid index, leaving
@@ -862,23 +853,22 @@ OptionJson::JsonPath OptionJson::StringPath2NodePath(
     return path;
 }
 
-const jsonxx::Object *OptionJson::FindNodeByName(
-    const jsonxx::Object &obj, const std::string &jsonNodeName, std::list<std::string> &jsonNodePath) const
+const nlohmann::json *OptionJson::FindNodeByName(
+    const nlohmann::json &obj, const std::string &jsonNodeName, std::list<std::string> &jsonNodePath) const
 {
-    for (const auto &mapEntry : obj.kv_map()) {
+    for (nlohmann::json::const_iterator entry = obj.begin(); entry != obj.end(); ++entry) {
         // skip non-objects
-        if (!mapEntry.second->is<jsonxx::Object>()) continue;
+        if (!entry->is_object()) continue;
         // return current object if name matches
-        if (mapEntry.first == jsonNodeName) {
-            jsonNodePath.emplace_back(mapEntry.first);
-            return &mapEntry.second->get<jsonxx::Object>();
+        if (entry.key() == jsonNodeName) {
+            jsonNodePath.emplace_back(entry.key());
+            return &entry.value();
         }
         // otherwise recursively process current object
         else {
-            const jsonxx::Object *result
-                = FindNodeByName(mapEntry.second->get<jsonxx::Object>(), jsonNodeName, jsonNodePath);
+            const nlohmann::json *result = FindNodeByName(entry.value(), jsonNodeName, jsonNodePath);
             if (result) {
-                jsonNodePath.emplace_front(mapEntry.first);
+                jsonNodePath.emplace_front(entry.key());
                 return result;
             }
         }
@@ -924,9 +914,9 @@ Options::Options()
     m_baseOptions.AddOption(&m_allPages);
 
     m_inputFrom.SetInfo("Input from",
-        "Select input format from: \"abc\", \"cmme.xml\", \"darms\", \"esac\", \"humdrum\", \"mei\", \"pae\", "
-        "\"volpiano\", \"xml\" "
-        "(musicxml), \"musicxml-hum\" (musicxml via humdrum) or \"mei-pb-serialized\"");
+        "Select input format from: \"abc\", \"cmme.xml\", \"darms\", \"esac\", \"gabc\", \"humdrum\", "
+        "\"mei\", \"pae\", \"volpiano\", \"xml\" (deprecated), "
+        "\"musicxml\", \"musicxml-hum\" (musicxml via humdrum) or \"mei-pb-serialized\"");
     m_inputFrom.Init("mei");
     m_inputFrom.SetKey("inputFrom");
     m_inputFrom.SetShortOption('f', false);
@@ -964,7 +954,7 @@ Options::Options()
 
     m_outputTo.SetInfo("Output to",
         "Select output format to: \"mei\", \"mei-pb\", \"mei-facs\", \"mei-basic\", \"svg\", \"midi\", \"timemap\", "
-        "\"expansionmap\", \"humdrum\", \"pae\" or \"mei-pb-serialized\"");
+        "\"expansionmap\", \"humdrum\", \"pae\", \"musicxml\" or \"mei-pb-serialized\"");
     m_outputTo.Init("svg");
     m_outputTo.SetKey("outputTo");
     m_outputTo.SetShortOption('t', true);
@@ -1022,6 +1012,10 @@ Options::Options()
         "Condense tempo pages", "When condensing a score also condense pages with a tempo change");
     m_condenseTempoPages.Init(false);
     this->Register(&m_condenseTempoPages, "condenseTempoPages", &m_general);
+
+    m_convertAttributes.SetInfo("Convert attributes", "Convert analytical markup and attributes to permanent elements");
+    m_convertAttributes.Init(false);
+    this->Register(&m_convertAttributes, "convertAttributes", &m_general);
 
     m_evenNoteSpacing.SetInfo("Even note spacing", "Align notes and rests without adding duration based space");
     m_evenNoteSpacing.Init(false);
@@ -1090,6 +1084,10 @@ Options::Options()
     m_outputIndentTab.Init(false);
     this->Register(&m_outputIndentTab, "outputIndentTab", &m_general);
 
+    m_outputReleaseSchema.SetInfo("Output release MEI schema", "Output using the release version of the MEI schema");
+    m_outputReleaseSchema.Init(false);
+    this->Register(&m_outputReleaseSchema, "outputReleaseSchema", &m_general);
+
     m_outputSmuflXmlEntities.SetInfo(
         "Output SMuFL XML entities", "Output SMuFL characters as XML entities instead of hex byte codes ");
     m_outputSmuflXmlEntities.Init(false);
@@ -1140,6 +1138,10 @@ Options::Options()
     m_setLocale.Init(false);
     this->Register(&m_setLocale, "setLocale", &m_general);
 
+    m_showHidden.SetInfo("Show hidden elements", "Display <space>, <mSpace> and invisible or gestural elements");
+    m_showHidden.Init(false);
+    this->Register(&m_showHidden, "showHidden", &m_general);
+
     m_showRuntime.SetInfo("Show runtime on CLI", "Display the total runtime on command-line");
     m_showRuntime.Init(false);
     this->Register(&m_showRuntime, "showRuntime", &m_general);
@@ -1187,6 +1189,17 @@ Options::Options()
         "Removes the xlink: prefix on href attributes for compatibility with some newer browsers");
     m_svgRemoveXlink.Init(false);
     this->Register(&m_svgRemoveXlink, "svgRemoveXlink", &m_general);
+
+    m_svgTextAsPaths.SetInfo("Render SVG text as paths",
+        "Render text as glyph outlines instead of SVG text elements, making the output independent of the fonts "
+        "available to the SVG renderer");
+    m_svgTextAsPaths.Init(false);
+    this->Register(&m_svgTextAsPaths, "svgTextAsPaths", &m_general);
+
+    m_svgTextEmbedFont.SetInfo("Embed text font in SVG",
+        "Embed the registered text fonts used in the SVG as base64 @font-face rules (ignored with svgTextAsPaths)");
+    m_svgTextEmbedFont.Init(false);
+    this->Register(&m_svgTextEmbedFont, "svgTextEmbedFont", &m_general);
 
     m_svgAdditionalAttribute.SetInfo("Add additional attribute in SVG",
         "Add additional attribute for graphical elements in SVG as \"data-*\", for "
@@ -1302,21 +1315,31 @@ Options::Options()
     m_font.Init("Leipzig");
     this->Register(&m_font, "font", &m_generalLayout);
 
-    m_fontAddCustom.SetInfo("Add custom font", "Add a custom music font as zip file");
-    m_fontAddCustom.Init();
-    this->Register(&m_fontAddCustom, "fontAddCustom", &m_generalLayout);
+    m_fontAddMusic.SetInfo("Add music font", "Register a static SMuFL OTF, TTF, WOFF, or WOFF2 font file");
+    m_fontAddMusic.Init();
+    this->Register(&m_fontAddMusic, "fontAddMusic", &m_generalLayout);
+
+    m_fontAddMusicAs.SetInfo(
+        "Add music font with alias", "Register a static SMuFL font using an ALIAS=FILE specification");
+    m_fontAddMusicAs.Init();
+    this->Register(&m_fontAddMusicAs, "fontAddMusicAs", &m_generalLayout);
+
+    m_fontAddText.SetInfo("Add text font", "Register a static text OTF, TTF, WOFF, or WOFF2 font file");
+    m_fontAddText.Init();
+    this->Register(&m_fontAddText, "fontAddText", &m_generalLayout);
+
+    m_fontAddTextAs.SetInfo(
+        "Add text font with alias", "Register a static text font using an ALIAS=FILE specification");
+    m_fontAddTextAs.Init();
+    this->Register(&m_fontAddTextAs, "fontAddTextAs", &m_generalLayout);
 
     m_fontFallback.SetInfo("Font fallback", "The music font fallback for missing glyphs");
-    m_fontFallback.Init(FONT_FALLBACK_Leipzig, &Option::s_fontFallback);
+    m_fontFallback.Init("Bravura");
     this->Register(&m_fontFallback, "fontFallback", &m_generalLayout);
 
-    m_fontLoadAll.SetInfo("Font init all", "Load all music fonts");
-    m_fontLoadAll.Init(false);
-    this->Register(&m_fontLoadAll, "fontLoadAll", &m_generalLayout);
-
-    m_fontTextLiberation.SetInfo("Font text Liberation", "Use the Liberation text font");
-    m_fontTextLiberation.Init(false);
-    this->Register(&m_fontTextLiberation, "fontTextLiberation", &m_generalLayout);
+    m_fontText.SetInfo("Text font", "Set the default registered text font family");
+    m_fontText.Init("Tinos");
+    this->Register(&m_fontText, "fontText", &m_generalLayout);
 
     m_graceFactor.SetInfo("Grace factor", "The grace size ratio numerator");
     m_graceFactor.Init(0.75, 0.5, 1.0);
@@ -1890,6 +1913,35 @@ Options::Options()
     m_mensuralScoreUp.Init(false);
     this->Register(&m_mensuralScoreUp, "mensuralScoreUp", &m_mensural);
 
+    /********* Neume *********/
+
+    m_neume.SetLabel("Neumatic notation options", "7-neume");
+    m_neume.SetCategory(OptionsCategory::Neume);
+    m_grps.push_back(&m_neume);
+
+    // 18-may-2026 GABC options — cover features of the GABC grammar that have no direct MEI Neume
+    // counterpart (S-GABC paper, Table mei1; sec. 6.3/6.5).
+    m_gabcAquitanianContext.SetInfo("GABC Aquitanian context",
+        "Render the GABC `V` left-stem (grule virga_left) using tilt=\"ne\" instead of the default "
+        "tilt=\"n\" used for square notation.");
+    m_gabcAquitanianContext.Init(false);
+    this->Register(&m_gabcAquitanianContext, "gabcAquitanianContext", &m_neume);
+
+    m_gabcExtendedSymbols.SetInfo("GABC extended (S-GABC) symbols",
+        "Enable the S-GABC proposed symbols: `r` for uncertain reading and `\"` "
+        "for clarifying lines");
+    m_gabcExtendedSymbols.Init(false);
+    this->Register(&m_gabcExtendedSymbols, "gabcExtendedSymbols", &m_neume);
+
+    m_gabcStaffLines.SetInfo(
+        "GABC staff lines", "Number of staff lines for GABC import (the GABC `staff-lines:` header value)");
+    m_gabcStaffLines.Init(4, 4, 5);
+    this->Register(&m_gabcStaffLines, "gabcStaffLines", &m_neume);
+
+    m_liquescentWithoutTails.SetInfo("Liquescent without tails", "Render liquescent head without tails");
+    m_liquescentWithoutTails.Init(false);
+    this->Register(&m_liquescentWithoutTails, "liquescentWithoutTails", &m_neume);
+
     /********* Method JSON options to the command-line *********/
 
     m_jsonCmdLineOptions.SetLabel("Method JSON options for the command-line", "7-methodJson");
@@ -1982,11 +2034,14 @@ bool Options::SetOutputTo(std::string const &outputTo)
     else if (outputTo == "pae") {
         m_outputToFormat = PAE;
     }
+    else if (outputTo == "musicxml") {
+        m_outputToFormat = MUSICXML;
+    }
     else if (outputTo == "mei-pb-serialized") {
         m_outputToFormat = SERIALIZATION;
     }
     else if (outputTo != "svg") {
-        LogError("Output format '%s' is not supported", outputTo.c_str());
+        LogError("Output format '{}' is not supported", outputTo);
         return false;
     }
     return true;
@@ -2009,6 +2064,12 @@ bool Options::SetInputFrom(std::string const &inputFrom)
     else if (inputFrom == "cmme.xml") {
         m_inputFromFormat = CMME;
     }
+    else if (inputFrom == "esac") {
+        m_inputFromFormat = ESAC;
+    }
+    else if (inputFrom == "gabc") {
+        m_inputFromFormat = GABC;
+    }
     else if ((inputFrom == "humdrum") || (inputFrom == "hum")) {
         m_inputFromFormat = HUMDRUM;
     }
@@ -2016,6 +2077,7 @@ bool Options::SetInputFrom(std::string const &inputFrom)
         m_inputFromFormat = MEI;
     }
     else if ((inputFrom == "musicxml") || (inputFrom == "xml")) {
+        if (inputFrom == "xml") LogWarning("Input from 'xml' is deprecated, use 'musicxml' instead");
         m_inputFromFormat = MUSICXML;
     }
     else if (inputFrom == "md") {
@@ -2033,9 +2095,6 @@ bool Options::SetInputFrom(std::string const &inputFrom)
     else if (inputFrom == "mei-hum") {
         m_inputFromFormat = MEIHUM;
     }
-    else if (inputFrom == "esac") {
-        m_inputFromFormat = ESAC;
-    }
     else if (inputFrom == "mei-pb-serialized") {
         m_inputFromFormat = SERIALIZATION;
     }
@@ -2043,7 +2102,7 @@ bool Options::SetInputFrom(std::string const &inputFrom)
         m_inputFromFormat = AUTO;
     }
     else {
-        LogError("Input format '%s' is not supported", inputFrom.c_str());
+        LogError("Input format '{}' is not supported", inputFrom);
         return false;
     }
     return true;
@@ -2108,14 +2167,14 @@ void Options::Sync()
         }
         else if (jsonValue * 2.0 != pair.second->GetValue()) {
             LogWarning(
-                "The engraving default '%s' is skipped because the corresponding option '%s' was set before to %f.",
-                pair.first.c_str(), pair.second->GetKey().c_str(), pair.second->GetValue());
+                "The engraving default '{}' is skipped because the corresponding option '{}' was set before to {}.",
+                pair.first, pair.second->GetKey(), pair.second->GetValue());
         }
         unmatchedKeys.erase(pair.first);
     }
 
     std::for_each(unmatchedKeys.cbegin(), unmatchedKeys.cend(),
-        [](const std::string &key) { LogError("Unsupported engraving default '%s'", key.c_str()); });
+        [](const std::string &key) { LogError("Unsupported engraving default '{}'", key); });
 }
 
 void Options::Register(Option *option, const std::string &key, OptionGrp *grp)
@@ -2128,18 +2187,18 @@ void Options::Register(Option *option, const std::string &key, OptionGrp *grp)
     grp->AddOption(option);
 }
 
-jsonxx::Object Options::GetBaseOptGrp()
+nlohmann::json Options::GetBaseOptGrp()
 {
-    jsonxx::Object grpBase;
-    jsonxx::Object baseOpts;
-    grpBase << "name" << m_baseOptions.GetLabel();
+    nlohmann::json grpBase = nlohmann::json::object();
+    nlohmann::json baseOpts = nlohmann::json::object();
+    grpBase["name"] = m_baseOptions.GetLabel();
 
     const std::vector<Option *> *options = this->GetBaseOptions();
     for (Option *option : *options) {
-        baseOpts << option->GetKey() << option->ToJson();
+        baseOpts[option->GetKey()] = option->ToJson();
     }
 
-    grpBase << "options" << baseOpts;
+    grpBase["options"] = baseOpts;
 
     return grpBase;
 }

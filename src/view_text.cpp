@@ -157,18 +157,12 @@ void View::DrawHarmString(DeviceContext *dc, const std::u32string &str, TextDraw
     assert(dc);
     assert(dc->HasFont());
 
-    int toDcX = this->ToDeviceContextX(params.m_x);
-    int toDcY = this->ToDeviceContextY(params.m_y);
-
     size_t prevPos = 0, pos;
     while ((pos = str.find_first_of(VRV_TEXT_HARM, prevPos)) != std::wstring::npos) {
         // If pos is > than the previous, it is the substring to extract
         if (pos > prevPos) {
             std::u32string substr = str.substr(prevPos, pos - prevPos);
-            dc->DrawText(UTF32to8(substr), substr, toDcX, toDcY);
-            // Once we have rendered the some text to not pass x / y anymore
-            toDcX = VRV_UNSET;
-            toDcY = VRV_UNSET;
+            dc->DrawText(UTF32to8(substr), substr);
         }
 
         // if it is the same or we still have space, it is the accidental
@@ -201,11 +195,8 @@ void View::DrawHarmString(DeviceContext *dc, const std::u32string &str, TextDraw
             bool isFallbackNeeded = (m_doc->GetResources()).IsSmuflFallbackNeeded(smuflAccid);
             vrvTxt.SetSmuflWithFallback(isFallbackNeeded);
             dc->SetFont(&vrvTxt);
-            // Once we have rendered the some text to not pass x / y anymore
-            dc->DrawText(UTF32to8(smuflAccid), smuflAccid, toDcX, toDcY);
+            dc->DrawText(UTF32to8(smuflAccid), smuflAccid);
             dc->ResetFont();
-            toDcX = VRV_UNSET;
-            toDcY = VRV_UNSET;
         }
         // Skip the accidental and continue
         prevPos = pos + 1;
@@ -213,11 +204,10 @@ void View::DrawHarmString(DeviceContext *dc, const std::u32string &str, TextDraw
     // Print the remainder of the string, or the full string if no accid
     if (prevPos < str.length()) {
         std::u32string substr = str.substr(prevPos, std::wstring::npos);
-        dc->DrawText(UTF32to8(substr), substr, toDcX, toDcY);
+        dc->DrawText(UTF32to8(substr), substr);
     }
 
-    // Disable x for what is coming next as child of <f>
-    // The value is reset in DrawFb
+    // Continue subsequent harmony children in the current text run.
     params.m_x = VRV_UNSET;
 }
 
@@ -382,16 +372,20 @@ void View::DrawRend(DeviceContext *dc, Rend *rend, TextDrawingParams &params)
         }
     }
 
-    FontInfo rendFont;
+    FontInfo rendFont = dc->HasFont() ? *dc->GetFont() : FontInfo();
     bool customFont = false;
     if (rend->HasFontname()) {
         rendFont.SetFaceName(rend->GetFontname().c_str());
         customFont = true;
     }
+    else if (rend->HasFontfam()) {
+        rendFont.SetFaceName(rend->GetFontfam().c_str());
+        customFont = true;
+    }
     if (rend->HasFontsize()) {
         data_FONTSIZE *fs = rend->GetFontsizeAlternate();
         if (fs->GetType() == FONTSIZE_fontSizeNumeric) {
-            rendFont.SetPointSize(fs->GetFontSizeNumeric());
+            rendFont.SetPointSize(this->ConvertFontSizeNumeric(*fs, params.m_staffSize));
         }
         else if (fs->GetType() == FONTSIZE_term) {
             const int percent = fs->GetPercentForTerm();
@@ -460,7 +454,12 @@ void View::DrawRend(DeviceContext *dc, Rend *rend, TextDrawingParams &params)
 
     // Do not render enclosings if the content is empty
     if (rend->HasEnclosure()) {
-        params.m_enclosedRend.push_back(rend);
+        const FontInfo *font = dc->GetFont();
+        const int fontBottom = params.m_y + m_doc->GetTextGlyphDescender(U'p', font, false);
+        const int hTop = m_doc->GetTextGlyphDescender(U'h', font, false) + m_doc->GetTextGlyphHeight(U'h', font, false);
+        const int tTop = m_doc->GetTextGlyphDescender(U't', font, false) + m_doc->GetTextGlyphHeight(U't', font, false);
+        const int fontTop = params.m_y + std::max(hTop, tTop);
+        params.m_enclosedRend.push_back({ rend, fontBottom, fontTop });
         params.m_x = rend->GetContentRight() + m_doc->GetDrawingUnit(100);
         params.m_explicitPosition = true;
         params.m_enclose = rend->GetRend();
@@ -483,12 +482,7 @@ void View::DrawText(DeviceContext *dc, Text *text, TextDrawingParams &params)
     assert(dc->HasFont());
     assert(text);
 
-    const Resources *resources = dc->GetResources();
-    assert(resources);
-
     dc->StartTextGraphic(text, "", text->GetID());
-
-    resources->SelectTextFont(dc->GetFont()->GetWeight(), dc->GetFont()->GetStyle());
 
     if (params.m_explicitPosition) {
         dc->MoveTextTo(
@@ -527,8 +521,6 @@ void View::DrawText(DeviceContext *dc, Text *text, TextDrawingParams &params)
     }
 
     params.m_actualWidth = text->GetContentRight();
-
-    resources->SelectTextFont(FONTWEIGHT_NONE, FONTSTYLE_NONE);
 
     dc->EndTextGraphic(text, this);
 }
@@ -604,7 +596,7 @@ void View::DrawSymbol(DeviceContext *dc, Symbol *symbol, TextDrawingParams &para
     if (symbol->HasFontsize()) {
         data_FONTSIZE *fs = symbol->GetFontsizeAlternate();
         if (fs->GetType() == FONTSIZE_fontSizeNumeric) {
-            symbolFont.SetPointSize(fs->GetFontSizeNumeric());
+            symbolFont.SetPointSize(this->ConvertFontSizeNumeric(*fs, params.m_staffSize));
         }
         else if (fs->GetType() == FONTSIZE_term) {
             const int percent = fs->GetPercentForTerm();
@@ -651,26 +643,25 @@ void View::DrawRunningElements(DeviceContext *dc, Page *page)
     }
 
     RunningElement *header = page->GetHeader();
+    const ScoreDefInterface *textStyle = &page->m_drawingScoreDef;
     if (header) {
-        this->DrawTextLayoutElement(dc, header);
+        this->DrawTextLayoutElement(dc, header, textStyle);
     }
     RunningElement *footer = page->GetFooter();
     if (footer) {
-        this->DrawTextLayoutElement(dc, footer);
+        this->DrawTextLayoutElement(dc, footer, textStyle);
     }
 }
 
-void View::DrawTextLayoutElement(DeviceContext *dc, TextLayoutElement *textLayoutElement)
+void View::DrawTextLayoutElement(
+    DeviceContext *dc, TextLayoutElement *textLayoutElement, const ScoreDefInterface *textStyle)
 {
     assert(dc);
     assert(textLayoutElement);
 
     dc->StartGraphic(textLayoutElement, "", textLayoutElement->GetID());
 
-    FontInfo textElementFont;
-    if (!dc->UseGlobalStyling()) {
-        textElementFont.SetFaceName(m_doc->GetResources().GetTextFont());
-    }
+    FontInfo textElementFont = m_doc->GetDrawingTextFont(100, textStyle);
 
     TextDrawingParams params;
 
@@ -695,7 +686,7 @@ void View::DrawTextLayoutElement(DeviceContext *dc, TextLayoutElement *textLayou
 
 void View::DrawDiv(DeviceContext *dc, Div *div, System *system)
 {
-    this->DrawTextLayoutElement(dc, div);
+    this->DrawTextLayoutElement(dc, div, system ? system->GetDrawingScoreDef() : NULL);
 }
 
 } // namespace vrv

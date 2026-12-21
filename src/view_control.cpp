@@ -49,7 +49,7 @@
 #include "reh.h"
 #include "rend.h"
 #include "repeatmark.h"
-#include "score.h"
+#include "scoreorpartelement.h"
 #include "slur.h"
 #include "smufl.h"
 #include "staff.h"
@@ -79,11 +79,9 @@ void View::DrawControlElement(DeviceContext *dc, ControlElement *element, Measur
     this->StartOffset(dc, element, 100);
 
     // For dir, dynam, fermata, and harm, we do not consider the @tstamp2 for rendering
-    if (element->Is({ ANNOTSCORE, BEAMSPAN, BRACKETSPAN, FIGURE, GLISS, HAIRPIN, LV, OCTAVE, PHRASE, PITCHINFLECTION,
-            SLUR, TIE })) {
-        // create placeholder
-        dc->StartGraphic(element, "", element->GetID());
-        dc->EndGraphic(element, this);
+    if (element->IsAnyOf(std::array{ ANNOTSCORE, BEAMSPAN, BRACKETSPAN, FIGURE, GLISS, HAIRPIN, LV, OCTAVE, PHRASE,
+            PITCHINFLECTION, SLUR, TIE })) {
+        dc->CreateGraphicPlaceholder(element, "", element->GetID(), this);
         system->AddToDrawingList(element);
     }
     else if (element->Is(ARPEG)) {
@@ -190,7 +188,7 @@ void View::DrawTimeSpanningElement(DeviceContext *dc, Object *element, System *s
         BBoxDeviceContext *bBoxDC = vrv_cast<BBoxDeviceContext *>(dc);
         assert(bBoxDC);
         if (!bBoxDC->UpdateVerticalValues()) {
-            if (element->Is({ ANNOTSCORE, BRACKETSPAN, HAIRPIN, OCTAVE, PITCHINFLECTION })) return;
+            if (element->IsAnyOf(std::array{ ANNOTSCORE, BRACKETSPAN, HAIRPIN, OCTAVE, PITCHINFLECTION })) return;
         }
     }
 
@@ -326,7 +324,7 @@ void View::DrawTimeSpanningElement(DeviceContext *dc, Object *element, System *s
 
         // TimeSpanning elements are not necessary floating elements (e.g., syl) - we have a bounding box only for them
         if (element->IsControlElement()) {
-            if (element->Is({ PHRASE, SLUR })) {
+            if (element->IsAnyOf(std::array{ PHRASE, SLUR })) {
                 if (this->GetSlurHandling() == SlurHandling::Ignore) break;
                 Slur *slur = vrv_cast<Slur *>(element);
                 assert(slur);
@@ -446,14 +444,13 @@ bool View::HasValidTimeSpanningOrder(DeviceContext *dc, Object *element, LayerEl
                 }
             }
         }
-        else if (element->Is({ OCTAVE, SYL })) {
+        else if (element->IsAnyOf(std::array{ OCTAVE, SYL })) {
             return true;
         }
         // To avoid showing the same warning multiple times, display a warning only during actual drawing
         if (!dc->Is(BBOX_DEVICE_CONTEXT) && (m_currentPage == vrv_cast<Page *>(start->GetFirstAncestor(PAGE)))) {
-            LogWarning("%s '%s' is ignored, since start '%s' does not occur temporally before end '%s'.",
-                element->GetClassName().c_str(), element->GetID().c_str(), start->GetID().c_str(),
-                end->GetID().c_str());
+            LogWarning("{} '{}' is ignored, since start '{}' does not occur temporally before end '{}'.",
+                element->GetClassName(), element->GetID(), start->GetID(), end->GetID());
         }
         return false;
     }
@@ -1091,13 +1088,11 @@ void View::DrawTie(DeviceContext *dc, Tie *tie, int x1, int x2, Staff *staff, ch
     }
 
     // set pen width and calculate tie thickness coefficient to adjust tie width in according to it
-    const int thickness
-        = m_doc->GetDrawingUnit(staff->m_drawingStaffSize) * m_doc->GetOptions()->m_tieMidpointThickness.GetValue();
-    const int penWidth
-        = m_doc->GetOptions()->m_tieEndpointThickness.GetValue() * m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
+    const int staffSize = staff->IsTabGuitar() ? staff->GetDrawingStaffNotationSize() : staff->m_drawingStaffSize;
+    const int thickness = m_doc->GetDrawingUnit(staffSize) * m_doc->GetOptions()->m_tieMidpointThickness.GetValue();
+    const int penWidth = m_doc->GetOptions()->m_tieEndpointThickness.GetValue() * m_doc->GetDrawingUnit(staffSize);
     const double thicknessCoefficient = BoundingBox::GetBezierThicknessCoefficient(bezier, thickness, penWidth);
-    this->DrawThickBezierCurve(
-        dc, bezier, thicknessCoefficient * thickness, staff->m_drawingStaffSize, penWidth, penStyle);
+    this->DrawThickBezierCurve(dc, bezier, thicknessCoefficient * thickness, staffSize, penWidth, penStyle);
 
     if (graphic) {
         dc->EndResumedGraphic(graphic, this);
@@ -1117,6 +1112,8 @@ void View::DrawPedalLine(
     assert(pedal->GetStart());
     assert(pedal->GetEnd());
 
+    const data_PEDALSTYLE style = pedal->GetDrawingStyle();
+
     int y = pedal->GetDrawingY();
     this->CalcOffsetY(dc, y);
 
@@ -1130,17 +1127,50 @@ void View::DrawPedalLine(
         endRadius = pedal->GetEnd()->GetDrawingRadius(m_doc);
     }
 
-    // Adjust the start if necessary
-    if (spanningType == SPANNING_START_END || spanningType == SPANNING_START) {
-        x1 -= startRadius;
-        // With pedline we need to take into account the initial symbol
-        if ((pedal->GetForm() == PEDALSTYLE_pedline) || (pedal->GetForm() == PEDALSTYLE_pedstar)) {
-            x1 += m_doc->GetGlyphWidth(SMUFL_E650_keyboardPedalPed, staff->m_drawingStaffSize, false);
+    const bool hasStartEndpoint = (spanningType == SPANNING_START_END) || (spanningType == SPANNING_START);
+    const bool hasEndEndpoint = (spanningType == SPANNING_START_END) || (spanningType == SPANNING_END);
+    const PedalLineJoint startJoint = hasStartEndpoint ? pedal->GetStartJoint() : PedalLineJoint::None;
+    const PedalLineJoint endJoint = hasEndEndpoint ? pedal->GetEndJoint() : PedalLineJoint::None;
+    const bool startBounce = (startJoint == PedalLineJoint::Bounce);
+    const bool startJoined = (startJoint != PedalLineJoint::None);
+    const bool endBounce = (endJoint == PedalLineJoint::Bounce);
+    const bool endStep = (endJoint == PedalLineJoint::Step);
+    const bool endJoined = (endJoint != PedalLineJoint::None);
+    const bool startHook
+        = hasStartEndpoint && !startJoined && (style != PEDALSTYLE_pedline) && (style != PEDALSTYLE_pedstar);
+    const bool endStar = hasEndEndpoint && !endJoined && (style == PEDALSTYLE_pedstar);
+    const bool endHook = hasEndEndpoint && !endJoined && !endStar;
+
+    const int unit = m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
+    const int bracketSize = m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize);
+    const int lineWidth = pedal->GetLineWidth(m_doc, unit);
+
+    int startX = x1;
+    if (hasStartEndpoint) {
+        if (!startJoined) {
+            startX -= startRadius - lineWidth / 2;
+            // With pedline we need to take into account the initial symbol
+            if ((style == PEDALSTYLE_pedline) || (style == PEDALSTYLE_pedstar)) {
+                startX
+                    += m_doc->GetGlyphWidth(pedal->GetPedalGlyph(), staff->m_drawingStaffSize, false) + bracketSize / 2;
+            }
         }
     }
-    // Adjust the end if necessary
-    if (spanningType == SPANNING_START_END || spanningType == SPANNING_END) {
-        x2 -= endRadius - m_doc->GetDrawingStemWidth(staff->m_drawingStaffSize);
+    else {
+        startX += bracketSize / 2 + lineWidth / 2;
+    }
+
+    int endX = x2;
+    if (hasEndEndpoint) {
+        if (!endJoined) {
+            endX -= endRadius - m_doc->GetDrawingStemWidth(staff->m_drawingStaffSize) + lineWidth / 2;
+            if (endStar) {
+                endX -= bracketSize / 2;
+            }
+        }
+    }
+    else {
+        endX -= bracketSize / 2 + lineWidth / 2;
     }
 
     if (graphic) {
@@ -1150,33 +1180,103 @@ void View::DrawPedalLine(
         dc->StartGraphic(pedal, "", pedal->GetID(), SPANNING);
     }
 
-    const int bracketSize = m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize);
-    const int lineWidth = m_options->m_pedalLineThickness.GetValue() * m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
-
-    // Opening bracket - but only if not a pedline value
-    if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_START)) {
-        if ((pedal->GetForm() != PEDALSTYLE_pedline && pedal->GetForm() != PEDALSTYLE_pedstar)) {
-            this->DrawFilledRectangle(dc, x1, y, x1 + bracketSize / 2, y + lineWidth);
-            this->DrawFilledRectangle(dc, x1, y, x1 + lineWidth, y + bracketSize);
-        }
+    if (endStar) {
+        std::u32string str;
+        str.push_back(SMUFL_E655_keyboardPedalUp);
+        const int staffSize = staff->m_drawingStaffSize;
+        dc->SetFont(m_doc->GetDrawingSmuflFont(staffSize, false));
+        this->DrawSmuflString(dc, endX + lineWidth / 2 + bracketSize / 2, y, str, HORIZONTALALIGNMENT_left, staffSize);
+        dc->ResetFont();
     }
-    // Closing bracket
-    if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_END)) {
-        if (pedal->GetForm() != PEDALSTYLE_pedstar) {
-            this->DrawFilledRectangle(dc, x2 - bracketSize / 2, y, x2, y + lineWidth);
-            this->DrawFilledRectangle(dc, x2 - lineWidth, y, x2, y + bracketSize);
+
+    const bool isHalf = (pedal->GetDir() == pedalLog_DIR_half);
+    const int yFull = this->ToDeviceContextY(y + lineWidth / 2);
+    const int yHalf = this->ToDeviceContextY(y + bracketSize / 2);
+    const int yBody = isHalf ? yHalf : yFull;
+    const int yStepTarget = isHalf ? yFull : yHalf;
+    const int yTop = this->ToDeviceContextY(y + bracketSize - lineWidth / 2);
+
+    if (endX > startX) {
+        const int spanWidth = endX - startX;
+        const int maxNotch = (startBounce && (endBounce || endStep)) ? (spanWidth * 2 / 5) : (spanWidth * 3 / 5);
+        const int notchWidth = std::min(bracketSize * 3 / 4, maxNotch);
+        const int stepWidth = std::min(bracketSize * 3 / 8, maxNotch);
+        const int bodyStartX = startBounce ? (startX + notchWidth) : startX;
+        const int bodyEndX = endBounce ? (endX - notchWidth) : (endStep ? (endX - stepWidth) : endX);
+        const bool hasEndTrail = endBounce || endStep || endHook;
+        const int yEndTrail = endStep ? yStepTarget : yTop;
+        const data_LINEFORM lform = pedal->HasLform() ? pedal->GetLform() : LINEFORM_solid;
+        const LineCapStyle cap = (startJoined || endJoined) ? LINECAP_ROUND : LINECAP_SQUARE;
+
+        if ((lform == LINEFORM_dashed) || (lform == LINEFORM_dotted) || (lform == LINEFORM_wavy)) {
+            dc->SetPen(lineWidth, PEN_SOLID, 0, 0, cap, LINEJOIN_MITER);
+            if (startBounce || startHook) {
+                dc->DrawLine(this->ToDeviceContextX(startX), yTop, this->ToDeviceContextX(bodyStartX), yBody);
+            }
+            if (hasEndTrail) {
+                dc->DrawLine(this->ToDeviceContextX(bodyEndX), yBody, this->ToDeviceContextX(endX), yEndTrail);
+            }
+            dc->ResetPen();
+
+            if (bodyEndX > bodyStartX) {
+                if (lform == LINEFORM_wavy) {
+                    const int bodyWidth = bodyEndX - bodyStartX;
+                    const int numPeaks = std::max(1, bodyWidth / (unit * 2));
+                    const int yWavePeak = this->ToDeviceContextY(y + (isHalf ? bracketSize : (bracketSize * 3 / 5)));
+                    std::vector<Point> wavePoints;
+                    wavePoints.reserve(static_cast<size_t>(numPeaks) * 2 + 1);
+                    wavePoints.push_back({ this->ToDeviceContextX(bodyStartX), yBody });
+                    for (int i = 0; i < numPeaks; ++i) {
+                        const int xPeak = bodyStartX + ((2 * i + 1) * bodyWidth) / (2 * numPeaks);
+                        const int xValley = bodyStartX + ((2 * i + 2) * bodyWidth) / (2 * numPeaks);
+                        wavePoints.push_back({ this->ToDeviceContextX(xPeak), yWavePeak });
+                        wavePoints.push_back({ this->ToDeviceContextX(xValley), yBody });
+                    }
+                    dc->SetPen(lineWidth, PEN_SOLID, 0, 0, LINECAP_ROUND, LINEJOIN_ROUND);
+                    dc->DrawPolyline(static_cast<int>(wavePoints.size()), wavePoints.data());
+                    dc->ResetPen();
+                }
+                else {
+                    int patternStartX = bodyStartX + (startHook ? (lineWidth * 2) : 0);
+                    int patternEndX = bodyEndX - (endHook ? (lineWidth * 2) : 0);
+                    if (patternEndX <= patternStartX) {
+                        patternStartX = bodyStartX;
+                        patternEndX = bodyEndX;
+                    }
+                    const PenStyle penStyle = (lform == LINEFORM_dotted) ? PEN_DOT : PEN_LONG_DASH;
+                    const LineCapStyle patternCap = (lform == LINEFORM_dotted) ? LINECAP_ROUND : LINECAP_SQUARE;
+                    dc->SetPen(lineWidth, penStyle, 0, 0, patternCap);
+                    dc->DrawLine(
+                        this->ToDeviceContextX(patternStartX), yBody, this->ToDeviceContextX(patternEndX), yBody);
+                    dc->ResetPen();
+                }
+            }
         }
         else {
-            std::u32string str;
-            str.push_back(SMUFL_E655_keyboardPedalUp);
-            const int staffSize = staff->m_drawingStaffSize;
-            data_HORIZONTALALIGNMENT alignment = HORIZONTALALIGNMENT_left;
-            dc->SetFont(m_doc->GetDrawingSmuflFont(staffSize, false));
-            this->DrawSmuflString(dc, x2, y, str, alignment, staffSize);
-            dc->ResetFont();
+            Point points[4];
+            int pointCount = 0;
+            if (startBounce || startHook) {
+                points[pointCount++] = { this->ToDeviceContextX(startX), yTop };
+            }
+            points[pointCount++] = { this->ToDeviceContextX(bodyStartX), yBody };
+            if (bodyEndX > bodyStartX) {
+                points[pointCount++] = { this->ToDeviceContextX(bodyEndX), yBody };
+            }
+            if (hasEndTrail) {
+                points[pointCount++] = { this->ToDeviceContextX(endX), yEndTrail };
+            }
+
+            dc->SetPen(lineWidth, PEN_SOLID, 0, 0, cap, LINEJOIN_MITER);
+            dc->DrawPolyline(pointCount, points);
+            dc->ResetPen();
         }
     }
-    this->DrawFilledRectangle(dc, x1 + bracketSize / 2, y, x2 - bracketSize / 2, y + lineWidth);
+    else if (endHook) {
+        const int hookX = this->ToDeviceContextX(std::max(startX, endX));
+        dc->SetPen(lineWidth, PEN_SOLID, 0, 0, LINECAP_SQUARE, LINEJOIN_MITER);
+        dc->DrawLine(hookX, yBody, hookX, yTop);
+        dc->ResetPen();
+    }
 
     if (graphic) {
         dc->EndResumedGraphic(graphic, this);
@@ -1398,7 +1498,8 @@ void View::DrawSylConnector(
     assert(syl->GetStart() && syl->GetEnd());
     if (!syl->GetStart() || !syl->GetEnd()) return;
 
-    int y = staff->GetDrawingY() + this->GetSylYRel(syl->m_drawingVerseN, staff, syl->m_drawingVersePlace);
+    int y = staff->GetDrawingY()
+        + this->GetSylYRel(syl->m_drawingVerseN, staff, syl->m_drawingVersePlace, syl->m_drawingVoltaN);
     this->CalcOffsetY(dc, y);
 
     // Invalid bounding boxes might occur for empty syllables without text child
@@ -1471,16 +1572,9 @@ void View::DrawSylConnectorLines(DeviceContext *dc, int x1, int x2, int y, Syl *
         return;
     }
 
-    int thickness = m_options->m_lyricLineThickness.GetValue() * m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
-    Syl::AdjustToLyricSize(m_doc, thickness);
-
     if (syl->GetCon() == sylLog_CON_d) {
-
-        y += (m_options->m_lyricSize.GetValue() * m_doc->GetDrawingUnit(staff->m_drawingStaffSize) / 5);
-
         // the length of the dash and the space between them
         const int dashLength = syl->CalcHyphenLength(m_doc, staff->m_drawingStaffSize);
-        const int halfDashLength = dashLength / 2;
 
         const int dashSpace = m_doc->GetDrawingStaffSize(staff->m_drawingStaffSize) * 5 / 3;
         const int dist = x2 - x1;
@@ -1499,15 +1593,21 @@ void View::DrawSylConnectorLines(DeviceContext *dc, int x1, int x2, int y, Syl *
             margin = (dist - ((nbDashes - 1) * dashSpace)) / 2;
         }
 
+        FontInfo hyphenFont = syl->GetDrawingFont(m_doc, staff->m_drawingStaffSize);
+        dc->SetFont(&hyphenFont);
         for (int i = 0; i < nbDashes; ++i) {
             int x = x1 + margin + (i * dashSpace);
             x = std::max(x, x1);
 
-            this->DrawFilledRectangle(dc, x - halfDashLength, y, x + halfDashLength, y + thickness);
+            dc->StartText(this->ToDeviceContextX(x), this->ToDeviceContextY(y), HORIZONTALALIGNMENT_center);
+            dc->DrawText("-", U"-");
+            dc->EndText();
         }
-        // this->DrawFilledRectangle(dc, x1, y, x2, y + width);
+        dc->ResetFont();
     }
     else if (syl->GetCon() == sylLog_CON_u) {
+        int thickness = m_options->m_lyricLineThickness.GetValue() * m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
+        Syl::AdjustToLyricSize(m_doc, thickness);
         x1 += (int)m_doc->GetDrawingUnit(staff->m_drawingStaffSize) / 2;
         if (x2 > x1) {
             this->DrawFilledRectangle(dc, x1, y, x2, y + thickness);
@@ -1762,12 +1862,6 @@ void View::DrawControlElementText(DeviceContext *dc, ControlElement *element, Me
 
     const data_STAFFREL place = interfaceTextDir->GetPlace();
 
-    FontInfo dirTxt;
-    if (!dc->UseGlobalStyling()) {
-        dirTxt.SetFaceName(m_doc->GetResources().GetTextFont());
-        dirTxt.SetStyle(FONTSTYLE_italic);
-    }
-
     const int lineCount = interfaceTextDir->GetNumberOfLines(element);
 
     data_HORIZONTALALIGNMENT alignment = element->GetChildRendAlignment();
@@ -1790,7 +1884,14 @@ void View::DrawControlElementText(DeviceContext *dc, ControlElement *element, Me
         TextDrawingParams params;
         params.m_x = x;
         params.m_y = y;
+        params.m_staffSize = staffSize;
         params.m_pointSize = m_doc->GetDrawingLyricFont(staffSize)->GetPointSize();
+
+        const ScoreDefInterface *textStyle = staff->m_drawingStaffDef;
+        FontInfo dirTxt = m_doc->GetDrawingTextFont(staffSize, textStyle);
+        if (!dc->UseGlobalTextStyling() && (!textStyle || !textStyle->HasTextStyle())) {
+            dirTxt.SetStyle(FONTSTYLE_italic);
+        }
 
         int xAdjust = 0;
         const bool isBetweenStaves = (place == STAFFREL_between)
@@ -1840,12 +1941,6 @@ void View::DrawDynam(DeviceContext *dc, Dynam *dynam, Measure *measure, System *
 
     bool isSymbolOnly = dynam->IsSymbolOnly();
 
-    FontInfo dynamTxt;
-    if (!dc->UseGlobalStyling()) {
-        dynamTxt.SetFaceName(m_doc->GetResources().GetTextFont());
-        dynamTxt.SetStyle(FONTSTYLE_italic);
-    }
-
     const int lineCount = dynam->GetNumberOfLines(dynam);
 
     data_HORIZONTALALIGNMENT alignment = dynam->GetChildRendAlignment();
@@ -1870,7 +1965,14 @@ void View::DrawDynam(DeviceContext *dc, Dynam *dynam, Measure *measure, System *
         TextDrawingParams params;
         params.m_x = x;
         params.m_y = y;
+        params.m_staffSize = staffSize;
         params.m_pointSize = m_doc->GetDrawingLyricFont(staffSize)->GetPointSize();
+
+        const ScoreDefInterface *textStyle = staff->m_drawingStaffDef;
+        FontInfo dynamTxt = m_doc->GetDrawingTextFont(staffSize, textStyle);
+        if (!dc->UseGlobalTextStyling() && (!textStyle || !textStyle->HasTextStyle())) {
+            dynamTxt.SetStyle(FONTSTYLE_italic);
+        }
 
         if (dynam->HasEnclose()) {
             params.m_textEnclose = dynam->GetEnclose();
@@ -1964,13 +2066,13 @@ void View::DrawFb(DeviceContext *dc, Staff *staff, Fb *fb, TextDrawingParams &pa
 
     dc->StartGraphic(fb, "", fb->GetID());
 
-    FontInfo *fontDim = m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize);
-    const int lineHeight = m_doc->GetTextLineHeight(fontDim, false);
+    FontInfo fontDim = m_doc->GetDrawingTextFont(staff->m_drawingStaffSize, staff->m_drawingStaffDef);
+    const int lineHeight = m_doc->GetTextLineHeight(&fontDim, false);
     const int startX = params.m_x;
 
-    fontDim->SetPointSize(m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize)->GetPointSize());
+    fontDim.SetPointSize(m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize)->GetPointSize());
 
-    dc->SetFont(fontDim);
+    dc->SetFont(&fontDim);
 
     for (Object *current : fb->GetChildren()) {
         dc->StartText(this->ToDeviceContextX(params.m_x), this->ToDeviceContextY(params.m_y), HORIZONTALALIGNMENT_left);
@@ -2101,11 +2203,6 @@ void View::DrawFing(DeviceContext *dc, Fing *fing, Measure *measure, System *sys
 
     dc->StartGraphic(fing, "", fing->GetID());
 
-    FontInfo fingTxt;
-    if (!dc->UseGlobalStyling()) {
-        fingTxt.SetFaceName(m_doc->GetResources().GetTextFont());
-    }
-
     // center fingering
     data_HORIZONTALALIGNMENT alignment = HORIZONTALALIGNMENT_center;
 
@@ -2124,8 +2221,14 @@ void View::DrawFing(DeviceContext *dc, Fing *fing, Measure *measure, System *sys
         TextDrawingParams params;
         params.m_x = x;
         params.m_y = y;
+        params.m_staffSize = staffSize;
         params.m_pointSize = m_doc->GetFingeringFont(staffSize)->GetPointSize();
 
+        const ScoreDefInterface *textStyle = staff->m_drawingStaffDef;
+        FontInfo fingTxt = m_doc->GetDrawingTextFont(staffSize, textStyle);
+        if (!dc->UseGlobalTextStyling() && (!textStyle || !textStyle->HasTextWeight())) {
+            fingTxt.SetWeight(FONTWEIGHT_bold);
+        }
         fingTxt.SetPointSize(params.m_pointSize);
 
         dc->SetFont(&fingTxt);
@@ -2297,11 +2400,6 @@ void View::DrawHarm(DeviceContext *dc, Harm *harm, Measure *measure, System *sys
 
     dc->StartGraphic(harm, "", harm->GetID());
 
-    FontInfo harmTxt;
-    if (!dc->UseGlobalStyling()) {
-        harmTxt.SetFaceName(m_doc->GetResources().GetTextFont());
-    }
-
     data_HORIZONTALALIGNMENT alignment = harm->GetChildRendAlignment();
     // harm are centered aligned by default;
     if (alignment == 0) {
@@ -2324,6 +2422,7 @@ void View::DrawHarm(DeviceContext *dc, Harm *harm, Measure *measure, System *sys
         TextDrawingParams params;
         params.m_x = x;
         params.m_y = y;
+        params.m_staffSize = staffSize;
 
         if (harm->GetFirst() && harm->GetFirst()->Is(FB)) {
             this->DrawFb(dc, staff, dynamic_cast<Fb *>(harm->GetFirst()), params);
@@ -2331,6 +2430,7 @@ void View::DrawHarm(DeviceContext *dc, Harm *harm, Measure *measure, System *sys
         else {
             params.m_pointSize = m_doc->GetDrawingLyricFont(staffSize)->GetPointSize();
 
+            FontInfo harmTxt = m_doc->GetDrawingTextFont(staffSize, staff->m_drawingStaffDef);
             harmTxt.SetPointSize(params.m_pointSize);
 
             dc->SetFont(&harmTxt);
@@ -2519,16 +2619,21 @@ void View::DrawPedal(DeviceContext *dc, Pedal *pedal, Measure *measure, System *
 
     dc->StartGraphic(pedal, "", pedal->GetID());
 
-    data_PEDALSTYLE form = pedal->GetPedalForm(m_doc, system);
+    const data_PEDALSTYLE style = pedal->GetDrawingStyle();
 
-    bool drawSymbol = (form != PEDALSTYLE_line);
-    if (pedal->GetDir() == pedalLog_DIR_up && form == PEDALSTYLE_pedline) drawSymbol = false;
+    bool drawSymbol = (style != PEDALSTYLE_line);
+    if (style == PEDALSTYLE_pedline) {
+        if ((pedal->GetDir() == pedalLog_DIR_up) || (pedal->GetDir() == pedalLog_DIR_bounce)
+            || (pedal->GetStartJoint() != PedalLineJoint::None)) {
+            drawSymbol = false;
+        }
+    }
 
     // Draw a symbol, if it's not a line
     if (drawSymbol) {
 
         bool bounceStar = true;
-        if (form == PEDALSTYLE_altpedstar) bounceStar = false;
+        if (style == PEDALSTYLE_altpedstar) bounceStar = false;
 
         int drawingX = pedal->GetStart()->GetDrawingX() + pedal->GetStart()->GetDrawingRadius(m_doc);
 
@@ -2592,12 +2697,6 @@ void View::DrawReh(DeviceContext *dc, Reh *reh, Measure *measure, System *system
 
     dc->StartGraphic(reh, "", reh->GetID());
 
-    FontInfo rehTxt;
-    if (!dc->UseGlobalStyling()) {
-        rehTxt.SetFaceName(m_doc->GetResources().GetTextFont());
-        rehTxt.SetWeight(FONTWEIGHT_bold);
-    }
-
     // Number of units above the staff - 3 by default, 5 when above a clef
     int yMargin = 3;
 
@@ -2650,8 +2749,14 @@ void View::DrawReh(DeviceContext *dc, Reh *reh, Measure *measure, System *system
         TextDrawingParams params;
         params.m_x = x;
         params.m_y = y;
+        params.m_staffSize = staffSize;
         params.m_pointSize = m_doc->GetDrawingLyricFont(staffSize)->GetPointSize();
 
+        const ScoreDefInterface *textStyle = staff->m_drawingStaffDef;
+        FontInfo rehTxt = m_doc->GetDrawingTextFont(staffSize, textStyle);
+        if (!dc->UseGlobalTextStyling() && (!textStyle || !textStyle->HasTextWeight())) {
+            rehTxt.SetWeight(FONTWEIGHT_bold);
+        }
         rehTxt.SetPointSize(params.m_pointSize);
 
         dc->SetFont(&rehTxt);
@@ -2743,12 +2848,6 @@ void View::DrawTempo(DeviceContext *dc, Tempo *tempo, Measure *measure, System *
 
     dc->StartGraphic(tempo, "", tempo->GetID());
 
-    FontInfo tempoTxt;
-    if (!dc->UseGlobalStyling()) {
-        tempoTxt.SetFaceName(m_doc->GetResources().GetTextFont());
-        tempoTxt.SetWeight(FONTWEIGHT_bold);
-    }
-
     int lineCount = tempo->GetNumberOfLines(tempo);
 
     data_HORIZONTALALIGNMENT alignment = tempo->GetChildRendAlignment();
@@ -2770,8 +2869,14 @@ void View::DrawTempo(DeviceContext *dc, Tempo *tempo, Measure *measure, System *
         TextDrawingParams params;
         params.m_x = x;
         params.m_y = y;
+        params.m_staffSize = staffSize;
         params.m_pointSize = m_doc->GetDrawingLyricFont(staffSize)->GetPointSize();
 
+        const ScoreDefInterface *textStyle = staff->m_drawingStaffDef;
+        FontInfo tempoTxt = m_doc->GetDrawingTextFont(staffSize, textStyle);
+        if (!dc->UseGlobalTextStyling() && (!textStyle || !textStyle->HasTextWeight())) {
+            tempoTxt.SetWeight(FONTWEIGHT_bold);
+        }
         tempoTxt.SetPointSize(params.m_pointSize);
 
         if (tempo->GetPlace() == STAFFREL_between) {
@@ -3028,19 +3133,21 @@ void View::DrawSystemElement(DeviceContext *dc, SystemElement *element, System *
         // Create placeholder - A graphic for the end milestone will be created
         // but only if it is on a different system - See View::DrawEnding
         // The Ending is added to the System drawing list by View::DrawMeasure
-        dc->StartGraphic(element, "systemMilestone", element->GetID());
-        dc->EndGraphic(element, this);
+        dc->CreateGraphicPlaceholder(element, "systemMilestone", element->GetID(), this);
     }
     else if (element->Is(PB)) {
-        dc->StartGraphic(element, "", element->GetID());
+        dc->StartGraphic(element, "placeholder", element->GetID());
+        this->DrawPlaceholder(dc, element, system);
         dc->EndGraphic(element, this);
     }
     else if (element->Is(SB)) {
-        dc->StartGraphic(element, "", element->GetID());
+        dc->StartGraphic(element, "placeholder", element->GetID());
+        this->DrawPlaceholder(dc, element, system);
         dc->EndGraphic(element, this);
     }
     else if (element->Is(SECTION)) {
-        dc->StartGraphic(element, "systemMilestone", element->GetID());
+        dc->StartGraphic(element, "placeholder systemMilestone", element->GetID());
+        this->DrawPlaceholder(dc, element, system);
         dc->EndGraphic(element, this);
     }
 }
@@ -3132,13 +3239,6 @@ void View::DrawEnding(DeviceContext *dc, Ending *ending, System *system)
         spanningType = SPANNING_MIDDLE;
     }
 
-    if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_START)) {
-        dc->ResumeGraphic(ending, ending->GetID());
-    }
-    else {
-        dc->StartGraphic(ending, "", ending->GetID(), SPANNING);
-    }
-
     std::vector<Staff *> staffList;
     assert(system->GetDrawingScoreDef());
     assert(measure);
@@ -3157,7 +3257,17 @@ void View::DrawEnding(DeviceContext *dc, Ending *ending, System *system)
     else {
         staffList = measure->GetFirstStaffGrpStaves(system->GetDrawingScoreDef());
     }
+    if (staffList.empty()) return;
 
+    const bool resume = (spanningType == SPANNING_START_END) || (spanningType == SPANNING_START);
+    if (resume) {
+        dc->ResumeGraphic(ending, ending->GetID());
+    }
+    else {
+        dc->StartGraphic(ending, "", ending->GetID(), SPANNING);
+    }
+
+    View *boundingBoxView = NULL;
     for (Staff *staff : staffList) {
         if (!system->SetCurrentFloatingPositioner(staff->GetN(), ending, objectX, staff)) {
             continue;
@@ -3167,8 +3277,11 @@ void View::DrawEnding(DeviceContext *dc, Ending *ending, System *system)
 
         dc->StartCustomGraphic("voltaBracket");
 
-        FontInfo currentFont = *m_doc->GetDrawingLyricFont(staffSize);
-        // currentFont.SetWeight(FONTWEIGHT_bold);
+        const ScoreDefInterface *textStyle = staff->m_drawingStaffDef;
+        FontInfo currentFont = m_doc->GetDrawingTextFont(staffSize, textStyle);
+        if (!dc->UseGlobalTextStyling() && (!textStyle || !textStyle->HasTextWeight())) {
+            currentFont.SetWeight(FONTWEIGHT_bold);
+        }
         // currentFont.SetPointSize(currentFont.GetPointSize() * 2 / 3);
         dc->SetFont(&currentFont);
 
@@ -3177,7 +3290,7 @@ void View::DrawEnding(DeviceContext *dc, Ending *ending, System *system)
 
         const int unit = m_doc->GetDrawingUnit(staffSize);
         if (ending->HasN() || ending->HasLabel()) {
-            const std::string endingText = (ending->HasN()) ? ending->GetN() : ending->GetLabel();
+            const std::string endingText = (ending->HasLabel()) ? ending->GetLabel() : ending->GetN();
             std::stringstream strStream;
             // Maybe we want to add ( ) after system breaks? Or . as a styling options?
             if ((spanningType == SPANNING_END) || (spanningType == SPANNING_MIDDLE)) strStream << "(";
@@ -3252,13 +3365,15 @@ void View::DrawEnding(DeviceContext *dc, Ending *ending, System *system)
         dc->ResetPen();
 
         dc->EndCustomGraphic();
+        dc->DrawGraphicBoundingBox(ending, this);
+        boundingBoxView = this;
     }
 
-    if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_START)) {
-        dc->EndResumedGraphic(ending, this);
+    if (resume) {
+        dc->EndResumedGraphic(ending, boundingBoxView);
     }
     else {
-        dc->EndGraphic(ending, this);
+        dc->EndGraphic(ending, boundingBoxView);
     }
 }
 
@@ -3270,11 +3385,13 @@ void View::DrawTextEnclosure(DeviceContext *dc, const TextDrawingParams &params,
 
     dc->SetPushBack();
 
-    for (const auto rend : params.m_enclosedRend) {
+    for (const TextEnclosure &enclosure : params.m_enclosedRend) {
+        const TextElement *rend = enclosure.m_element;
+        assert(rend);
         int x1 = rend->GetContentLeft() - margin;
         int x2 = rend->GetContentRight() + margin;
-        int y1 = rend->GetContentBottom() - margin / 2;
-        int y2 = rend->GetContentTop() + margin;
+        int y1 = std::min(rend->GetContentBottom(), enclosure.m_fontBottom) - margin / 2;
+        int y2 = std::max(rend->GetContentTop(), enclosure.m_fontTop) + margin;
         const int width = std::abs(x2 - x1);
         const int height = std::abs(y2 - y1);
 

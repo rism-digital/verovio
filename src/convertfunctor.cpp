@@ -20,8 +20,9 @@
 #include "mdiv.h"
 #include "mrest.h"
 #include "page.h"
+#include "parts.h"
 #include "rest.h"
-#include "score.h"
+#include "scoreorpartelement.h"
 #include "section.h"
 #include "staff.h"
 #include "syllable.h"
@@ -110,10 +111,24 @@ FunctorCode ConvertToPageBasedFunctor::VisitMdivEnd(Mdiv *mdiv)
     return FUNCTOR_CONTINUE;
 }
 
-FunctorCode ConvertToPageBasedFunctor::VisitScore(Score *score)
+FunctorCode ConvertToPageBasedFunctor::VisitParts(Parts *parts)
+{
+    parts->MoveItselfTo(m_page);
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode ConvertToPageBasedFunctor::VisitPartsEnd(Parts *parts)
+{
+    parts->ConvertToPageBasedMilestone(parts, m_page);
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode ConvertToPageBasedFunctor::VisitScoreOrPartElement(ScoreOrPartElement *scoreOrPart)
 {
     assert(!m_currentSystem);
-    score->MoveItselfTo(m_page);
+    scoreOrPart->MoveItselfTo(m_page);
     System *system = new System();
     m_currentSystem = system;
     m_page->AddChild(system);
@@ -121,9 +136,9 @@ FunctorCode ConvertToPageBasedFunctor::VisitScore(Score *score)
     return FUNCTOR_CONTINUE;
 }
 
-FunctorCode ConvertToPageBasedFunctor::VisitScoreEnd(Score *score)
+FunctorCode ConvertToPageBasedFunctor::VisitScoreOrPartElementEnd(ScoreOrPartElement *scoreOrPart)
 {
-    score->ConvertToPageBasedMilestone(score, m_page);
+    scoreOrPart->ConvertToPageBasedMilestone(scoreOrPart, m_page);
     m_currentSystem = NULL;
 
     return FUNCTOR_CONTINUE;
@@ -296,7 +311,9 @@ void ConvertToCastOffMensuralFunctor::InitSegment(Object *object)
     LayerElement *element = NULL;
     if (object->IsLayerElement()) element = vrv_cast<LayerElement *>(object);
 
-    if (element && element->GetAlignment() && (element->GetAlignment() == *m_currentBreakPoint)) {
+    // There is no break point left once the last segment is reached
+    const bool hasBreakPoint = (m_currentBreakPoint != m_breakPoints.end());
+    if (hasBreakPoint && element && element->GetAlignment() && (element->GetAlignment() == *m_currentBreakPoint)) {
         m_targetStaff = NULL;
         m_targetLayer = NULL;
         std::advance(m_currentBreakPoint, 1);
@@ -374,10 +391,11 @@ FunctorCode ConvertToUnCastOffMensuralFunctor::VisitSection(Section *section)
 // ConvertToCmnFunctor
 //----------------------------------------------------------------------------
 
-ConvertToCmnFunctor::ConvertToCmnFunctor(Doc *doc, System *targetSystem, Score *score) : DocFunctor(doc)
+ConvertToCmnFunctor::ConvertToCmnFunctor(Doc *doc, System *targetSystem, ScoreOrPartElement *scoreOrPart)
+    : DocFunctor(doc)
 {
     m_targetSystem = targetSystem;
-    m_score = score;
+    m_score = scoreOrPart;
     m_currentStaff = NULL;
     m_n = 0;
 }
@@ -443,6 +461,7 @@ FunctorCode ConvertToCmnFunctor::VisitLayer(Layer *layer)
     m_currentParams.mensur = layer->GetCurrentMensur();
     m_currentParams.meterSig = layer->GetCurrentMeterSig();
     m_currentParams.proport = layer->GetCurrentProport();
+    std::tie(m_currentParams.num, m_currentParams.numbase) = layer->GetCurrentNumAndNumbase();
 
     m_ligature = NULL;
     m_coloration = NULL;
@@ -481,11 +500,11 @@ FunctorCode ConvertToCmnFunctor::VisitLayerElement(LayerElement *layerElement)
         // Reset the tuplet since we expect the num / numbase to be different
         m_proportTuplet = NULL;
     }
-    else if (layerElement->Is({ ACCID, BARLINE, DOT })) {
+    else if (layerElement->IsAnyOf(std::array{ ACCID, BARLINE, DOT })) {
         // can be ignored
     }
     else {
-        LogDebug(layerElement->GetClassName().c_str());
+        LogDebug("{}", layerElement->GetClassName());
     }
 
     return FUNCTOR_SIBLINGS;
@@ -887,8 +906,8 @@ void ConvertToCmnFunctor::SplitDurationInterface(
             // measures - create a tuplet with according ratio
             Fraction tupletRatio = (hasProportion) ? durationWithoutProport / Fraction(noteDur) * 2
                                                    : durationWithoutProport / Fraction(noteDur);
-            LogWarning("The tuplet corresponding to proportion is not appropriate and must be changed to %s",
-                tupletRatio.ToString().c_str());
+            LogWarning("The tuplet corresponding to proportion is not appropriate and must be changed to {}",
+                tupletRatio.ToString());
             m_proportTuplet->SetNum(tupletRatio.GetDenominator());
             m_proportTuplet->SetNumbase(tupletRatio.GetNumerator());
             m_proportTuplet->SetNumFormat(tupletVis_NUMFORMAT_ratio);
@@ -917,8 +936,7 @@ void ConvertToCmnFunctor::SplitDurationInterface(
 
     // Add them to the layer using the ObjectFactory (create notes or rests)
     for (const CmnDuration &cmnDuration : cmnDurations) {
-        ObjectFactory *instance = ObjectFactory::GetInstance();
-        Object *layerElement = instance->Create(classId);
+        Object *layerElement = ObjectFactory::GetInstance().Create(classId);
         assert(layerElement);
         // Add it to the durationElement for post processing (e.g., setting note attributes or adding ties)
         m_durationElements.push_back(layerElement);
@@ -1201,7 +1219,7 @@ FunctorCode ConvertMarkupAnalyticalFunctor::VisitNote(Note *note)
                 }
             }
             else {
-                LogWarning("Expected @tie median or terminal in note '%s', skipping it", note->GetID().c_str());
+                LogWarning("Expected @tie median or terminal in note '{}', skipping it", note->GetID());
             }
             iter = m_currentNotes.erase(iter);
             // we are done for this note
@@ -1303,8 +1321,7 @@ void ConvertMarkupArticFunctor::SplitMultival(Artic *artic) const
     // Multiple valued attributes cannot be preserved as such
     if (artic->IsAttribute()) {
         artic->IsAttribute(false);
-        LogInfo("Multiple valued attribute @artic on '%s' permanently converted to <artic> elements",
-            parent->GetID().c_str());
+        LogInfo("Multiple valued attribute @artic on '{}' permanently converted to <artic> elements", parent->GetID());
     }
 }
 
@@ -1317,10 +1334,10 @@ ConvertMarkupScoreDefFunctor::ConvertMarkupScoreDefFunctor(Doc *doc) : DocFuncto
     m_currentScoreDef = NULL;
 }
 
-FunctorCode ConvertMarkupScoreDefFunctor::VisitScore(Score *score)
+FunctorCode ConvertMarkupScoreDefFunctor::VisitScoreOrPartElement(ScoreOrPartElement *scoreOrPart)
 {
     // Evaluate functor on scoreDef
-    score->GetScoreDef()->Process(*this);
+    scoreOrPart->GetScoreDef()->Process(*this);
 
     return FUNCTOR_CONTINUE;
 }

@@ -69,6 +69,7 @@
 #import <VerovioFramework/choice.h>
 #import <VerovioFramework/chord.h>
 #import <VerovioFramework/clef.h>
+#import <VerovioFramework/clipboard.h>
 #import <VerovioFramework/comparison.h>
 #import <VerovioFramework/controlelement.h>
 #import <VerovioFramework/convertfunctor.h>
@@ -76,6 +77,7 @@
 #import <VerovioFramework/course.h>
 #import <VerovioFramework/cpmark.h>
 #import <VerovioFramework/crc.h>
+#import <VerovioFramework/cursor.h>
 #import <VerovioFramework/customtuning.h>
 #import <VerovioFramework/custos.h>
 #import <VerovioFramework/damage.h>
@@ -100,6 +102,7 @@
 #import <VerovioFramework/editortoolkit_shared.h>
 #import <VerovioFramework/elementpart.h>
 #import <VerovioFramework/ending.h>
+#import <VerovioFramework/episema.h>
 #import <VerovioFramework/expan.h>
 #import <VerovioFramework/expansion.h>
 #import <VerovioFramework/expansionmap.h>
@@ -116,6 +119,7 @@
 #import <VerovioFramework/findlayerelementsfunctor.h>
 #import <VerovioFramework/fing.h>
 #import <VerovioFramework/floatingobject.h>
+#import <VerovioFramework/fontstore.h>
 #import <VerovioFramework/fraction.h>
 #import <VerovioFramework/ftrem.h>
 #import <VerovioFramework/functor.h>
@@ -138,12 +142,14 @@
 #import <VerovioFramework/iobase.h>
 #import <VerovioFramework/iocmme.h>
 #import <VerovioFramework/iodarms.h>
+#import <VerovioFramework/iogabc.h>
 #import <VerovioFramework/iohumdrum.h>
 #import <VerovioFramework/iomei.h>
-#import <VerovioFramework/iomusxml.h>
+#import <VerovioFramework/iomusxmlinput.h>
+#import <VerovioFramework/iomusxmloutput.h>
 #import <VerovioFramework/iopae.h>
 #import <VerovioFramework/iovolpiano.h>
-#import <VerovioFramework/jsonxx.h>
+#import <VerovioFramework/json.hpp>
 #import <VerovioFramework/justifyfunctor.h>
 #import <VerovioFramework/keyaccid.h>
 #import <VerovioFramework/keysig.h>
@@ -159,11 +165,13 @@
 #import <VerovioFramework/linkinginterface.h>
 #import <VerovioFramework/liquescent.h>
 #import <VerovioFramework/lv.h>
+#import <VerovioFramework/lyricelement.h>
 #import <VerovioFramework/mdiv.h>
 #import <VerovioFramework/measure.h>
 #import <VerovioFramework/mensur.h>
 #import <VerovioFramework/metersig.h>
 #import <VerovioFramework/metersiggrp.h>
+#import <VerovioFramework/midibuilder.h>
 #import <VerovioFramework/midifunctor.h>
 #import <VerovioFramework/miscfunctor.h>
 #import <VerovioFramework/mnum.h>
@@ -190,6 +198,8 @@
 #import <VerovioFramework/pageelement.h>
 #import <VerovioFramework/pagemilestone.h>
 #import <VerovioFramework/pages.h>
+#import <VerovioFramework/part.h>
+#import <VerovioFramework/parts.h>
 #import <VerovioFramework/pb.h>
 #import <VerovioFramework/pedal.h>
 #import <VerovioFramework/pgfoot.h>
@@ -205,6 +215,7 @@
 #import <VerovioFramework/quilisma.h>
 #import <VerovioFramework/rdg.h>
 #import <VerovioFramework/ref.h>
+#import <VerovioFramework/refrain.h>
 #import <VerovioFramework/reg.h>
 #import <VerovioFramework/reh.h>
 #import <VerovioFramework/rend.h>
@@ -220,6 +231,7 @@
 #import <VerovioFramework/score.h>
 #import <VerovioFramework/scoredef.h>
 #import <VerovioFramework/scoredefinterface.h>
+#import <VerovioFramework/scoreorpartelement.h>
 #import <VerovioFramework/scoringupfunctor.h>
 #import <VerovioFramework/section.h>
 #import <VerovioFramework/setscoredeffunctor.h>
@@ -231,6 +243,7 @@
 #import <VerovioFramework/staffdef.h>
 #import <VerovioFramework/staffgrp.h>
 #import <VerovioFramework/stem.h>
+#import <VerovioFramework/strophicus.h>
 #import <VerovioFramework/subst.h>
 #import <VerovioFramework/supplied.h>
 #import <VerovioFramework/surface.h>
@@ -267,6 +280,7 @@
 #import <VerovioFramework/verse.h>
 #import <VerovioFramework/verticalaligner.h>
 #import <VerovioFramework/view.h>
+#import <VerovioFramework/volta.h>
 #import <VerovioFramework/vrv.h>
 #import <VerovioFramework/vrvdef.h>
 #import <VerovioFramework/zone.h>

@@ -27,9 +27,9 @@ class FontInfo;
 class Glyph;
 class Pages;
 class Page;
-class Score;
+class ScoreOrPartElement;
 
-enum DocType { Raw = 0, Rendering, Transcription, Facs };
+enum DocType { Raw = 0, Rendering, FacTranscription };
 
 //----------------------------------------------------------------------------
 // Doc
@@ -130,10 +130,8 @@ public:
     ///@{
     DocType GetType() const { return m_type; }
     void SetType(DocType type);
-    bool IsFacs() const { return (m_type == Facs); }
     bool IsRaw() const { return (m_type == Raw); }
-    bool IsRendering() const { return (m_type == Rendering); }
-    bool IsTranscription() const { return (m_type == Transcription); }
+    bool IsFacTranscription() const { return (m_type == FacTranscription); }
     ///@}
 
     /**
@@ -165,24 +163,31 @@ public:
     ///@}
 
     /**
-     * Get all visible scores / the first visible score
-     * Lazily updates the visible scores, hence not const
+     * Get all visible scores or parts / the first visible score or part
+     * Lazily updates the visible scores or parts, hence not const
      */
     ///@{
-    std::list<Score *> GetVisibleScores();
-    Score *GetFirstVisibleScore();
+    std::list<ScoreOrPartElement *> GetVisibleScoresOrParts();
+    ScoreOrPartElement *GetFirstVisibleScoreOrPart();
     ///@}
 
     /**
      * Get the corresponding score for a node
      */
     ///@{
-    Score *GetCorrespondingScore(const Object *object);
-    const Score *GetCorrespondingScore(const Object *object) const;
+    ScoreOrPartElement *GetCorrespondingScoreOrPart(const Object *object);
+    const ScoreOrPartElement *GetCorrespondingScoreOrPart(const Object *object) const;
     // Generic version that does not necessarily rely on precalculated visible scores
-    Score *GetCorrespondingScore(const Object *object, const std::list<Score *> &scores);
-    const Score *GetCorrespondingScore(const Object *object, const std::list<Score *> &scores) const;
+    ScoreOrPartElement *GetCorrespondingScoreOrPart(
+        const Object *object, const std::list<ScoreOrPartElement *> &scores);
+    const ScoreOrPartElement *GetCorrespondingScoreOrPart(
+        const Object *object, const std::list<ScoreOrPartElement *> &scores) const;
     ///@}
+
+    /**
+     * Collect the IDs of all objects referring to the element or one of its descendants.
+     */
+    void CollectReferringObjects(const Object *element, std::set<std::string> &referring, SetOfConstObjects &visited);
 
     /**
      * Return true if the MIDI generation is already done
@@ -193,13 +198,13 @@ public:
      * @name Get the height or width for a glyph taking into account the staff and grace sizes
      */
     ///@{
-    int GetGlyphHeight(char32_t code, int staffSize, bool graceSize) const;
-    int GetGlyphWidth(char32_t code, int staffSize, bool graceSize) const;
-    int GetGlyphLeft(char32_t code, int staffSize, bool graceSize) const;
-    int GetGlyphRight(char32_t code, int staffSize, bool graceSize) const;
-    int GetGlyphBottom(char32_t code, int staffSize, bool graceSize) const;
-    int GetGlyphTop(char32_t code, int staffSize, bool graceSize) const;
-    int GetGlyphAdvX(char32_t code, int staffSize, bool graceSize) const;
+    int GetGlyphHeight(char32_t code, int staffSize, bool graceSize, const std::string &fontName = "") const;
+    int GetGlyphWidth(char32_t code, int staffSize, bool graceSize, const std::string &fontName = "") const;
+    int GetGlyphLeft(char32_t code, int staffSize, bool graceSize, const std::string &fontName = "") const;
+    int GetGlyphRight(char32_t code, int staffSize, bool graceSize, const std::string &fontName = "") const;
+    int GetGlyphBottom(char32_t code, int staffSize, bool graceSize, const std::string &fontName = "") const;
+    int GetGlyphTop(char32_t code, int staffSize, bool graceSize, const std::string &fontName = "") const;
+    int GetGlyphAdvX(char32_t code, int staffSize, bool graceSize, const std::string &fontName = "") const;
     int GetDrawingUnit(int staffSize) const;
     int GetDrawingDoubleUnit(int staffSize) const;
     int GetDrawingStaffSize(int staffSize) const;
@@ -239,10 +244,16 @@ public:
      * (no const because the size of the member font is changed)
      */
     ///@{
-    FontInfo *GetDrawingSmuflFont(int staffSize, bool graceSize);
+    FontInfo *GetDrawingSmuflFont(int staffSize, bool graceSize, const std::string &fontName = "");
     FontInfo *GetDrawingLyricFont(int staffSize);
+    FontInfo GetDrawingTextFont(int staffSize, const ScoreDefInterface *style, bool lyric = false);
     FontInfo *GetFingeringFont(int staffSize);
     ///@}
+
+    /**
+     * Apply the typography attributes (font family, size, style, weight, and letter spacing) to a font
+     */
+    void ApplyTypography(FontInfo &font, const AttTypography *typography, int staffSize) const;
 
     /**
      * Get the ratio between the lyric font size and the music font size.
@@ -286,8 +297,10 @@ public:
     /**
      * Export the document to a MIDI file.
      * Run trough all the layers and fill the MIDI file content.
+     * If midiJson is given, the MIDI is also exported to it as JSON, with the structure of \@tonejs/midi
+     * (Midi.toJSON()) and the ID of the note added to each note.
      */
-    void ExportMIDI(smf::MidiFile *midiFile);
+    void ExportMIDI(smf::MidiFile *midiFile, std::string *midiJson = NULL);
 
     /**
      * Extract a timemap from the document to a JSON string.
@@ -518,6 +531,15 @@ public:
     bool IsCastOff() const { return m_isCastOff; }
 
     /**
+     * Set the cast off flags (i.e., when loading page-based MEI).
+     */
+    void MarkAsCastOff()
+    {
+        m_isCastOff = true;
+        m_mensuralCastOff = this->IsMensuralMusicOnly();
+    }
+
+    /**
      * @name Methods for managing a selection.
      */
     ///@{
@@ -564,6 +586,11 @@ private:
     int CalcMusicFontSize();
 
     /**
+     * Return the glyph in the music font (the current one if empty) or in the fallback fonts
+     */
+    const Glyph *GetMusicGlyph(char32_t code, const std::string &fontName) const;
+
+    /**
      * Generate the measure indices
      */
     void PrepareMeasureIndices();
@@ -571,7 +598,7 @@ private:
     /**
      * Determine all visible scores
      */
-    void CollectVisibleScores();
+    void CollectVisibleScoresOrParts();
 
     /**
      * Reset the document focus
@@ -658,14 +685,19 @@ private:
 
     /**
      * The list of all visible scores
-     * Used in Doc::GetCorrespondingScore to quickly determine the score for an object
+     * Used in Doc::GetCorrespondingScoreOrPart to quickly determine the score for an object
      */
-    std::list<Score *> m_visibleScores;
+    std::list<ScoreOrPartElement *> m_visibleScoresOrParts;
 
     /**
      * A flag indicating if the document has been cast off or not.
      */
     bool m_isCastOff;
+
+    /**
+     * The ID counter at the first cast-off, which each later cast-off starts from (deterministic IDs only)
+     */
+    std::optional<uint32_t> m_castOffIDCounter;
 
     /**
      * A flag indicating the focus status (unset, set, used)

@@ -62,6 +62,8 @@ FunctorCode AdjustTempoFunctor::VisitTempo(Tempo *tempo)
 
         if (std::abs(left) != std::abs(VRV_UNSET)) {
             tempo->SetDrawingXRelative(staffN, left - start);
+            // Move the bounding box with the text for the functors that follow (e.g., AdjustXOverflowFunctor)
+            positioner->SetDrawingXRel(left - start);
         }
     }
 

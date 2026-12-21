@@ -8,6 +8,9 @@ excludes:
     data.DURATION.mensural,
     data.DURATION.GESTURAL,
     data.DURATIONRESTS,
+    data.FRETNUMBER,
+    data.FRETNUMBER.omit,
+    data.FRETNUMBEROROMIT,
     data.HEXNUM,
     data.KEYSIGNATURE,
     data.MEASUREMENTTYPOGRAPHYSIGNED,
@@ -76,6 +79,8 @@ mapped:
         std::string
     data.KEYSIGTOKEN:
         std::string
+    data.LINEHEIGHT:
+        std::string
     data.LINESTARTENDSYMBOLSIZE:
         std::string
     data.MEASUREBEATOFFSET:
@@ -93,6 +98,10 @@ mapped:
     data.ORNAM.cmn:
         std::string
     data.PAGE.PANELS:
+        std::string
+    data.PART:
+        std::string
+    data.PARTSTAFF:
         std::string
     data.PGSCALE:
         std::string
@@ -123,8 +132,6 @@ mapped:
     # For MEI Basic
     data.FINGER.FRET:
         std::string
-    data.FRETNUMBER:
-        int
     data.STRINGNUMBER:
         std::string
 
@@ -145,7 +152,7 @@ defaults:
         0
     data_FONTSIZE:
         data_FONTSIZE()
-    data_FRETNUMBER:
+    data_FRETNUMBEROMIT:
         MEI_UNSET
     data_KEYSIGNATURE:
         std::make_pair(-1, ACCIDENTAL_WRITTEN_NONE)
@@ -259,6 +266,12 @@ modules:
             tstamp:
                 default: -1.0
 
+    stringtab:
+        att.stringtab:
+            tab.fret:
+                type: int
+                default: MEI_UNSET
+    
     visual:
         att.mensural.vis:
             mensur.slash:

@@ -14,15 +14,12 @@
 
 #include "alignfunctor.h"
 
-namespace smf {
-class MidiFile;
-}
-
 namespace vrv {
 
 class CustomTuning;
 class FeatureExtractor;
 class InstrDef;
+class MIDIBuilder;
 class Timemap;
 
 //----------------------------------------------------------------------------
@@ -344,7 +341,7 @@ struct MIDIHeldNote {
 };
 
 /**
- * This class performs the export to a MidiFile.
+ * This class turns notation and playback timing into events for MIDIBuilder.
  */
 class GenerateMIDIFunctor : public ConstFunctor {
 public:
@@ -352,7 +349,7 @@ public:
      * @name Constructors, destructors
      */
     ///@{
-    GenerateMIDIFunctor(smf::MidiFile *midiFile);
+    explicit GenerateMIDIFunctor(MIDIBuilder &midiBuilder);
     virtual ~GenerateMIDIFunctor() = default;
     ///@}
 
@@ -384,7 +381,7 @@ public:
     void SetTrack(int track) { m_midiTrack = track; }
     void SetTransSemi(int transSemi) { m_transSemi = transSemi; }
     void SetInstrDef(const InstrDef *instrDef) { m_instrDef = instrDef; }
-    void SetCustomTuning(const CustomTuning *customTuning) { m_customTuning = customTuning; }
+    void SetCustomTuning(CustomTuning *customTuning) { m_customTuning = customTuning; }
     ///@}
 
     /*
@@ -407,6 +404,8 @@ public:
     FunctorCode VisitStaff(const Staff *staff) override;
     FunctorCode VisitStaffDef(const StaffDef *staffDef) override;
     FunctorCode VisitSyl(const Syl *syl) override;
+    FunctorCode VisitVolta(const Volta *volta) override;
+    FunctorCode VisitRefrain(const Refrain *refrain) override;
     FunctorCode VisitVerse(const Verse *verse) override;
     ///@}
 
@@ -424,6 +423,15 @@ private:
     void HandleOctave(const LayerElement *layerElement);
 
     /**
+     * @name Add events to the current track and channel
+     */
+    ///@{
+    void AddNoteOn(const Note *note, int tick, int pitch, int velocity);
+    void AddNoteOff(int tick, int pitch);
+    void AddControlChange(int tick, int controller, int value);
+    ///@}
+
+    /**
      * Convenience helper
      */
     int GetMIDIPitch(const Note *note);
@@ -431,8 +439,8 @@ private:
 public:
     //
 private:
-    // The MidiFile we are writing to
-    smf::MidiFile *m_midiFile;
+    // The builder collecting the generated events
+    MIDIBuilder &m_midiBuilder;
     // The MIDI track number
     int m_midiTrack;
     // The MIDI channel number
@@ -469,7 +477,7 @@ private:
     // Current instrument definition
     const InstrDef *m_instrDef;
     // Current custom tuning
-    const CustomTuning *m_customTuning;
+    CustomTuning *m_customTuning;
 };
 
 //----------------------------------------------------------------------------

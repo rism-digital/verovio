@@ -23,6 +23,7 @@
 #include "clef.h"
 #include "comparison.h"
 #include "controlelement.h"
+#include "cursor.h"
 #include "devicecontext.h"
 #include "div.h"
 #include "doc.h"
@@ -51,6 +52,7 @@
 #include "reh.h"
 #include "smufl.h"
 #include "staff.h"
+#include "staffdef.h"
 #include "system.h"
 #include "text.h"
 #include "tuplet.h"
@@ -72,12 +74,10 @@ void View::DrawCurrentPage(DeviceContext *dc, bool background)
     const bool dcHasResources = dc->HasResources();
     if (!dcHasResources) dc->SetResources(&m_doc->GetResources());
 
-    // Keep the width of the initial scoreDef
-    this->SetScoreDefDrawingWidth(dc, &m_currentPage->m_drawingScoreDef);
-
     // Set the current score def to the page one
     // The page one has previously been set by the ScoreDefSetCurrentFunctor
     m_drawingScoreDef = m_currentPage->m_drawingScoreDef;
+    m_drawingScoreDef.CloneReset();
 
     if ((m_doc->GetAdjustedDrawingPageHeight() > dc->GetHeight()) && m_options->m_shrinkToFit.GetValue()) {
         dc->SetContentHeight(m_doc->GetAdjustedDrawingPageHeight());
@@ -122,44 +122,6 @@ double View::GetPPUFactor() const
     return m_currentPage->GetPPUFactor();
 }
 
-void View::SetScoreDefDrawingWidth(DeviceContext *dc, ScoreDef *scoreDef)
-{
-    assert(dc);
-    assert(scoreDef);
-
-    char numAlteration = 0;
-
-    // key signature of the scoreDef
-    if (scoreDef->HasKeySigInfo()) {
-        KeySig *keySig = scoreDef->GetKeySig();
-        assert(keySig);
-        numAlteration = (keySig->GetAccidCount() > numAlteration) ? keySig->GetAccidCount() : numAlteration;
-    }
-
-    // longest key signature of the staffDefs
-    const ListOfObjects &childList = scoreDef->GetList(); // make sure it's initialized
-    for (Object *child : childList) {
-        StaffDef *staffDef = vrv_cast<StaffDef *>(child);
-        assert(staffDef);
-        if (!staffDef->HasKeySigInfo()) continue;
-        KeySig *keySig = staffDef->GetKeySig();
-        assert(keySig);
-        numAlteration = (keySig->GetAccidCount() > numAlteration) ? keySig->GetAccidCount() : numAlteration;
-    }
-
-    const int unit = m_doc->GetDrawingUnit(100);
-    int width = 0;
-    // G-clef as default width
-    width += m_doc->GetGlyphWidth(SMUFL_E050_gClef, 100, false)
-        + (m_doc->GetLeftMargin(CLEF) + m_doc->GetRightMargin(CLEF)) * unit;
-    if (numAlteration > 0) {
-        width += m_doc->GetGlyphWidth(SMUFL_E262_accidentalSharp, 100, false) * TEMP_KEYSIG_STEP
-            + (m_doc->GetLeftMargin(KEYSIG) + m_doc->GetRightMargin(KEYSIG)) * unit;
-    }
-
-    scoreDef->SetDrawingWidth(width);
-}
-
 void View::DrawPageElement(DeviceContext *dc, PageElement *element)
 {
     assert(dc);
@@ -178,7 +140,11 @@ void View::DrawPageElement(DeviceContext *dc, PageElement *element)
         dc->StartGraphic(element, elementStart, element->GetID());
         dc->EndGraphic(element, this);
     }
-    else if (element->Is(SCORE)) {
+    else if (element->Is(PARTS)) {
+        dc->StartGraphic(element, "pageMilestone", element->GetID());
+        dc->EndGraphic(element, this);
+    }
+    else if (element->IsScoreOrPartElement()) {
         dc->StartGraphic(element, "pageMilestone", element->GetID());
         dc->EndGraphic(element, this);
     }
@@ -310,7 +276,7 @@ void View::DrawStaffGrp(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp,
 
     if (!first || !last) {
         LogDebug(
-            "Could not get staff (%d; %d) while drawing staffGrp - DrawStaffGrp", firstDef->GetN(), lastDef->GetN());
+            "Could not get staff ({}; {}) while drawing staffGrp - DrawStaffGrp", firstDef->GetN(), lastDef->GetN());
         return;
     }
 
@@ -413,7 +379,7 @@ void View::DrawGrpSym(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp, i
     Staff *last = vrv_cast<Staff *>(measure->FindDescendantByComparison(&comparisonLast, 1));
 
     if (!first || !last) {
-        LogDebug("Could not get staff (%d; %d) while drawing staffGrp - DrawStaffGrp",
+        LogDebug("Could not get staff ({}; {}) while drawing staffGrp - DrawStaffGrp",
             groupSymbol->GetStartDef()->GetN(), groupSymbol->GetEndDef()->GetN());
         return;
     }
@@ -489,7 +455,7 @@ void View::DrawLabels(
 {
     assert(dc);
     assert(scoreDef);
-    assert(object->Is({ LAYERDEF, STAFFDEF, STAFFGRP }));
+    assert(object->IsAnyOf(std::array{ LAYERDEF, STAFFDEF, STAFFGRP }));
 
     Label *label = vrv_cast<Label *>(object->FindDescendantByType(LABEL, 1));
     LabelAbbr *labelAbbr = vrv_cast<LabelAbbr *>(object->FindDescendantByType(LABELABBR, 1));
@@ -507,10 +473,10 @@ void View::DrawLabels(
         return;
     }
 
-    FontInfo labelTxt;
-    if (!dc->UseGlobalStyling()) {
-        labelTxt.SetFaceName(m_doc->GetResources().GetTextFont());
-    }
+    const StaffDef *labelStaffDef = dynamic_cast<const StaffDef *>(object);
+    const ScoreDefInterface *textStyle = labelStaffDef ? static_cast<const ScoreDefInterface *>(labelStaffDef)
+                                                       : static_cast<const ScoreDefInterface *>(scoreDef);
+    FontInfo labelTxt = m_doc->GetDrawingTextFont(staffSize, textStyle);
     labelTxt.SetPointSize(m_doc->GetDrawingLyricFont(staffSize)->GetPointSize());
 
     int lineCount = graphic->GetChildCount(LB) + 1;
@@ -521,6 +487,7 @@ void View::DrawLabels(
     TextDrawingParams params;
     params.m_x = x;
     params.m_y = y;
+    params.m_staffSize = staffSize;
     params.m_pointSize = labelTxt.GetPointSize();
 
     dc->SetFont(&labelTxt);
@@ -585,7 +552,7 @@ void View::DrawBracketSq(DeviceContext *dc, int x, int y1, int y2, int staffSize
     this->DrawSquareBracket(dc, true, x - width, y, height, width, horizontalThickness, verticalThickness);
 }
 
-void View::DrawBrace(DeviceContext *dc, int x, int y1, int y2, int staffSize)
+void View::DrawBrace(DeviceContext *dc, int x, int y1, int y2, int staffSize, bool forceGlyph)
 {
     assert(dc);
 
@@ -593,7 +560,7 @@ void View::DrawBrace(DeviceContext *dc, int x, int y1, int y2, int staffSize)
 
     x -= basicDist;
 
-    if (m_doc->GetOptions()->m_useBraceGlyph.GetValue()) {
+    if (forceGlyph || m_doc->GetOptions()->m_useBraceGlyph.GetValue()) {
         FontInfo *font = m_doc->GetDrawingSmuflFont(staffSize, false);
         const int width = m_doc->GetGlyphWidth(SMUFL_E000_brace, staffSize, false);
         const int height = 8 * m_doc->GetDrawingUnit(staffSize);
@@ -683,6 +650,8 @@ void View::DrawBarLines(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp,
     assert(staffGrp);
     assert(barLine);
 
+    const bool showHidden = (m_doc->GetOptions()->m_showHidden.GetValue());
+
     if (staffGrp->GetDrawingVisibility() == OPTIMIZATION_HIDDEN) {
         return;
     }
@@ -729,11 +698,12 @@ void View::DrawBarLines(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp,
         // Get the corresponding staff
         AttNIntegerComparison comparison(STAFF, staffDef->GetN());
         Staff *staff = vrv_cast<Staff *>(measure->FindDescendantByComparison(&comparison, 1));
-        if (!staff || (staff->HasVisible() && (staff->GetVisible() == BOOLEAN_false))) {
+        const bool hiddenStaff = (!staff || (staff->HasVisible() && (staff->GetVisible() == BOOLEAN_false)));
+        if (!showHidden && hiddenStaff) {
             yBottomPrevious = VRV_UNSET;
             continue;
         }
-        if (!barlineThrough && (staff->GetVisible() == BOOLEAN_false)) {
+        if (!barlineThrough && hiddenStaff) {
             yBottomPrevious = VRV_UNSET;
             continue;
         }
@@ -819,7 +789,7 @@ void View::DrawBarLine(DeviceContext *dc, int yTop, int yBottom, BarLine *barLin
     assert(barLine);
 
     Staff *staff = barLine->GetAncestorStaff(ANCESTOR_ONLY, false);
-    const int staffSize = (staff) ? staff->m_drawingStaffSize : 100;
+    const int staffSize = (staff) ? staff->GetDrawingStaffNotationSize() : 100;
     const int unit = m_doc->GetDrawingUnit(staffSize);
 
     const int x = barLine->GetDrawingX();
@@ -936,8 +906,7 @@ void View::DrawBarLine(DeviceContext *dc, int yTop, int yBottom, BarLine *barLin
             break;
         default:
             // Use solid barline as fallback
-            LogWarning(
-                "%s bar lines not supported", barLine->AttBarLineLog::BarrenditionToStr(barLine->GetForm()).c_str());
+            LogWarning("{} bar lines not supported", barLine->AttBarLineLog::BarrenditionToStr(barLine->GetForm()));
             this->DrawVerticalSegmentedLine(dc, x, line, barLineWidth);
             break;
     }
@@ -1058,14 +1027,14 @@ void View::DrawMeasure(DeviceContext *dc, Measure *measure, System *system)
     }
 
     /*
-    //Debug code for displaying aligner positions
-    for (auto &child : measure->m_measureAligner.GetChildren()) {
-        Alignment *alignment = vrv_cast<Alignment *>(child);
-        int x = alignment->GetXRel() + measure->GetDrawingX();
-        int y = system->GetDrawingY() - m_doc->GetDrawingStaffSize(100);
-        this->DrawVerticalLine(dc, y, y + m_doc->GetDrawingUnit(100), x, 20);
-    }
-    */
+     //Debug code for displaying aligner positions
+     for (auto &child : measure->m_measureAligner.GetChildren()) {
+     Alignment *alignment = vrv_cast<Alignment *>(child);
+     int x = alignment->GetXRel() + measure->GetDrawingX();
+     int y = system->GetDrawingY() - m_doc->GetDrawingStaffSize(100);
+     this->DrawVerticalLine(dc, y, y + m_doc->GetDrawingUnit(100), x, 20);
+     }
+     */
 }
 
 void View::DrawMeterSigGrp(DeviceContext *dc, Layer *layer, Staff *staff)
@@ -1074,15 +1043,18 @@ void View::DrawMeterSigGrp(DeviceContext *dc, Layer *layer, Staff *staff)
     assert(layer);
     assert(staff);
 
+    const bool showHidden = (m_doc->GetOptions()->m_showHidden.GetValue());
+
     MeterSigGrp *meterSigGrp = layer->GetStaffDefMeterSigGrp();
     ListOfObjects childList = meterSigGrp->GetList();
 
     // Ignore invisible meter signatures and those without count
     childList.erase(std::remove_if(childList.begin(), childList.end(),
-                        [](Object *object) {
+                        [showHidden](Object *object) {
                             MeterSig *meterSig = vrv_cast<MeterSig *>(object);
                             assert(meterSig);
-                            return ((meterSig->GetVisible() == BOOLEAN_false) || !meterSig->HasCount());
+                            return (
+                                (!showHidden && (meterSig->GetVisible() == BOOLEAN_false)) || !meterSig->HasCount());
                         }),
         childList.end());
 
@@ -1129,11 +1101,12 @@ void View::DrawMNum(DeviceContext *dc, MNum *mnum, Measure *measure, System *sys
 
         dc->StartGraphic(mnum, "", mnum->GetID());
 
-        FontInfo mnumTxt;
-        if (!dc->UseGlobalStyling()) {
-            mnumTxt.SetFaceName(m_doc->GetResources().GetTextFont());
+        const ScoreDefInterface *textStyle = staff->m_drawingStaffDef;
+        FontInfo mnumTxt = m_doc->GetDrawingTextFont(staff->m_drawingStaffSize, textStyle);
+        if (!dc->UseGlobalTextStyling() && !mnum->HasFontstyle() && (!textStyle || !textStyle->HasTextStyle())) {
             mnumTxt.SetStyle(FONTSTYLE_italic);
         }
+        m_doc->ApplyTypography(mnumTxt, mnum, staff->m_drawingStaffSize);
 
         TextDrawingParams params;
 
@@ -1145,22 +1118,25 @@ void View::DrawMNum(DeviceContext *dc, MNum *mnum, Measure *measure, System *sys
         // we set mNum to a fixed height above the system and make it a bit smaller than other text
         params.m_x = measure->GetDrawingX();
         params.m_y = staff->GetDrawingY() + yOffset;
+        params.m_staffSize = staff->m_drawingStaffSize;
+        const int basePointSize = m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize)->GetPointSize();
         if (mnum->HasFontsize()) {
             data_FONTSIZE *fs = mnum->GetFontsizeAlternate();
             if (fs->GetType() == FONTSIZE_fontSizeNumeric) {
-                mnumTxt.SetPointSize(fs->GetFontSizeNumeric());
+                mnumTxt.SetPointSize(this->ConvertFontSizeNumeric(*fs, staff->m_drawingStaffSize));
             }
             else if (fs->GetType() == FONTSIZE_term) {
                 const int percent = fs->GetPercentForTerm();
-                mnumTxt.SetPointSize(m_doc->GetDrawingLyricFont(percent)->GetPointSize());
+                mnumTxt.SetPointSize(basePointSize * percent / 100);
             }
             else if (fs->GetType() == FONTSIZE_percent) {
-                mnumTxt.SetPointSize(m_doc->GetDrawingLyricFont(fs->GetPercent())->GetPointSize());
+                mnumTxt.SetPointSize(basePointSize * fs->GetPercent() / 100);
             }
         }
         else {
             mnumTxt.SetPointSize(m_doc->GetDrawingLyricFont(80)->GetPointSize());
         }
+        params.m_pointSize = mnumTxt.GetPointSize();
 
         dc->SetFont(&mnumTxt);
 
@@ -1277,16 +1253,12 @@ void View::DrawStaff(DeviceContext *dc, Staff *staff, Measure *measure, System *
 
     dc->StartGraphic(staff, "", staff->GetID());
 
-    if (m_doc->IsFacs()) {
-        staff->SetFromFacsimile(m_doc);
-    }
-
     MRest *mrest = vrv_cast<MRest *>(staff->FindDescendantByType(MREST));
     if (!mrest || mrest->GetCutout() != cutout_CUTOUT_cutout) {
         this->DrawStaffLines(dc, staff, staffDef, measure, system);
     }
 
-    if (staffDef && (m_doc->GetType() != Facs)) {
+    if (staffDef) {
         this->DrawStaffDef(dc, staff, measure);
     }
 
@@ -1550,7 +1522,7 @@ int View::CalculatePitchCode(Layer *layer, int y_n, int x_pos, int *octave)
 
     LayerElement *previous = NULL;
     LayerElement *pelement = layer->GetAtPos(x_pos);
-    if ((previous = layer->GetPrevious(pelement))) pelement = previous;
+    if ((previous = layer->GetPreviousInLayer(pelement))) pelement = previous;
 
     Clef *clef = layer->GetClef(pelement);
     if (clef) {
@@ -1587,6 +1559,10 @@ void View::DrawLayer(DeviceContext *dc, Layer *layer, Staff *staff, Measure *mea
     dc->StartGraphic(layer, "", layer->GetID());
 
     this->DrawLayerChildren(dc, layer, layer, staff, measure);
+
+    if (layer->HasCursor()) {
+        this->DrawCursor(dc, layer->GetCursor(), layer, staff, measure);
+    }
 
     dc->EndGraphic(layer, this);
 
@@ -1679,6 +1655,39 @@ void View::DrawSystemDivider(DeviceContext *dc, System *system, Measure *firstMe
     }
 }
 
+void View::DrawPlaceholder(DeviceContext *dc, Object *object, System *system)
+{
+    assert(object && object->GetParent());
+
+    if (object->GetParent() != system) return;
+
+    // Placeholders are hidden by the global CSS, so without it (e.g., with mmOutput) they are not drawn
+    if (!dc->Is(BBOX_DEVICE_CONTEXT) && !dc->UseGlobalStyling()) return;
+
+    if (m_doc->GetOptions()->m_showHidden.GetValue()) dc->AddGraphicClass(CSS_SHOW_HIDDEN);
+
+    int x = 0;
+    int idx = object->GetIdx();
+    const Measure *measure = vrv_cast<const Measure *>(system->GetNext(object, MEASURE));
+    if (measure) {
+        x = measure->GetDrawingX();
+        idx = measure->GetIdx() - idx;
+    }
+    else {
+        measure = vrv_cast<const Measure *>(system->GetPrevious(object, MEASURE));
+        if (!measure) return;
+        x = measure->GetDrawingX() + measure->GetWidth();
+        idx = idx - measure->GetIdx();
+    }
+    idx--;
+    const int unit = m_doc->GetDrawingUnit(100);
+    const int y = system->GetDrawingY() + (unit * 3 * idx);
+    dc->SetPen(0, PEN_SOLID);
+    dc->DrawCircle(this->ToDeviceContextX(x), this->ToDeviceContextY(y), unit);
+    dc->ResetPen();
+    // this->DrawFilledRectangle(dc, x, system->GetDrawingY(), x + 100, system->GetDrawingY() - system->GetHeight());
+}
+
 //----------------------------------------------------------------------------
 // View - Children
 //----------------------------------------------------------------------------
@@ -1700,6 +1709,9 @@ void View::DrawSystemChildren(DeviceContext *dc, Object *parent, System *system)
             ScoreDef *scoreDef = vrv_cast<ScoreDef *>(current);
             assert(scoreDef);
 
+            dc->StartGraphic(scoreDef, "placeholder", scoreDef->GetID());
+            this->DrawPlaceholder(dc, scoreDef, system);
+
             Measure *nextMeasure = vrv_cast<Measure *>(system->GetNext(scoreDef, MEASURE));
             if (nextMeasure && scoreDef->DrawLabels()) {
                 ScoreDef *scoreDefToDraw = scoreDef;
@@ -1714,7 +1726,7 @@ void View::DrawSystemChildren(DeviceContext *dc, Object *parent, System *system)
                     dc, scoreDefToDraw, nextMeasure, nextMeasure->GetDrawingX(), NULL, false, false, noLabels);
             }
 
-            this->SetScoreDefDrawingWidth(dc, scoreDef);
+            dc->EndGraphic(scoreDef, this);
         }
         else if (current->IsSystemElement()) {
             // cast to SystemElement check in DrawSystemEditorial element
@@ -1767,7 +1779,7 @@ void View::DrawMeasureChildren(DeviceContext *dc, Object *parent, Measure *measu
             this->DrawMeasureEditorialElement(dc, dynamic_cast<EditorialElement *>(current), measure, system);
         }
         else {
-            LogDebug("Current is %s", current->GetClassName().c_str());
+            LogDebug("Current is {}", current->GetClassName());
             assert(false);
         }
     }
@@ -1811,7 +1823,7 @@ void View::DrawLayerChildren(DeviceContext *dc, Object *parent, Layer *layer, St
             // cast to EditorialElement check in DrawLayerEditorialElement
             this->DrawLayerEditorialElement(dc, dynamic_cast<EditorialElement *>(current), layer, staff, measure);
         }
-        else if (!current->Is({ LABEL, LABELABBR })) {
+        else if (!current->IsAnyOf(std::array{ LABEL, LABELABBR })) {
             assert(false);
         }
     }

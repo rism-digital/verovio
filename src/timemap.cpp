@@ -13,11 +13,14 @@
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
 #include "measure.h"
 #include "note.h"
 #include "rest.h"
 #include "vrv.h"
+
+//----------------------------------------------------------------------------
+
+#include "json.hpp"
 
 namespace vrv {
 
@@ -39,72 +42,38 @@ void Timemap::Reset()
 
 void Timemap::ToJson(std::string &output, bool includeRests, bool includeMeasures, bool useFractions)
 {
+    nlohmann::json timemap = nlohmann::json::array();
+    timemap.get_ref<nlohmann::json::array_t &>().reserve(m_map.size());
     double currentTempo = -1000.0;
-    double newTempo;
-
-    jsonxx::Array timemap;
-
-    for (auto &[qstamp, entry] : m_map) {
-        jsonxx::Object o;
-        if (useFractions) {
-            o << "qfrac" << Timemap::ToArray(qstamp);
-        }
-        else {
-            o << "qstamp" << qstamp.ToDouble();
-        }
-        o << "tstamp" << entry.tstamp;
-
-        // on / off
-        if (!entry.notesOn.empty()) {
-            jsonxx::Array notesOn;
-            for (auto note : entry.notesOn) notesOn << note;
-            o << "on" << notesOn;
-        }
-        if (!entry.notesOff.empty()) {
-            jsonxx::Array notesOff;
-            for (auto note : entry.notesOff) notesOff << note;
-            o << "off" << notesOff;
-        }
-
-        // restsOn / restsOff
+    for (const std::pair<const Fraction, TimemapEntry> &item : m_map) {
+        const Fraction &quarter = item.first;
+        const TimemapEntry &entry = item.second;
+        nlohmann::json &event = timemap.emplace_back(nlohmann::json::object());
+        if (useFractions)
+            event["qfrac"] = { quarter.GetNumerator(), quarter.GetDenominator() };
+        else
+            event["qstamp"] = quarter.ToDouble();
+        event["tstamp"] = entry.tstamp;
+        if (!entry.notesOn.empty()) event["on"] = entry.notesOn;
+        if (!entry.notesOff.empty()) event["off"] = entry.notesOff;
         if (includeRests) {
-            if (!entry.restsOn.empty()) {
-                jsonxx::Array restsOn;
-                for (auto rest : entry.restsOn) restsOn << rest;
-                o << "restsOn" << restsOn;
-            }
-            if (!entry.restsOff.empty()) {
-                jsonxx::Array restsOff;
-                for (auto rest : entry.restsOff) restsOff << rest;
-                o << "restsOff" << restsOff;
-            }
+            if (!entry.restsOn.empty()) event["restsOn"] = entry.restsOn;
+            if (!entry.restsOff.empty()) event["restsOff"] = entry.restsOff;
         }
-
-        // tempo
-        if (entry.tempo != -1000.0) {
-            newTempo = entry.tempo;
-            if (newTempo != currentTempo) {
-                currentTempo = newTempo;
-                o << "tempo" << currentTempo;
-            }
+        if (entry.tempo != -1000.0 && entry.tempo != currentTempo) {
+            currentTempo = entry.tempo;
+            event["tempo"] = currentTempo;
         }
-
-        // measureOn
         if (includeMeasures && !entry.measureOn.empty()) {
-            o << "measureOn" << entry.measureOn;
+            event["measureOn"] = entry.measureOn;
         }
-
-        timemap << o;
     }
-    output = timemap.json();
+    output = timemap.dump(2);
 }
 
-jsonxx::Array Timemap::ToArray(const Fraction &fraction)
+nlohmann::json Timemap::ToArray(const Fraction &fraction)
 {
-    jsonxx::Array array;
-    array << fraction.GetNumerator();
-    array << fraction.GetDenominator();
-    return array;
+    return nlohmann::json::array({ fraction.GetNumerator(), fraction.GetDenominator() });
 }
 
 } // namespace vrv

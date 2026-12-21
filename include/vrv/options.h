@@ -26,7 +26,7 @@
 
 //----------------------------------------------------------------------------
 
-#include "jsonxx.h"
+#include "json.hpp"
 
 //----------------------------------------------------------------------------
 
@@ -70,8 +70,6 @@ enum option_ELISION {
     ELISION_unicode = UNICODE_UNDERTIE
 };
 
-enum option_FONT_FALLBACK { FONT_FALLBACK_Leipzig = 0, FONT_FALLBACK_Bravura };
-
 enum option_FOOTER { FOOTER_none = 0, FOOTER_auto, FOOTER_encoded, FOOTER_always };
 
 enum option_HEADER { HEADER_none = 0, HEADER_auto, HEADER_encoded };
@@ -95,7 +93,7 @@ enum option_SMUFLTEXTFONT { SMUFLTEXTFONT_embedded = 0, SMUFLTEXTFONT_linked, SM
 // Option
 //----------------------------------------------------------------------------
 
-enum class OptionsCategory { None, Base, General, Json, Layout, Mensural, Margins, Midi, Selectors, Full };
+enum class OptionsCategory { None, Base, General, Json, Layout, Mensural, Margins, Midi, Neume, Selectors, Full };
 
 /**
  * This class is a base class of each styling parameter
@@ -136,7 +134,7 @@ public:
     /**
      * Return a JSON object for the option
      */
-    jsonxx::Object ToJson() const;
+    nlohmann::json ToJson() const;
 
 public:
     //----------------//
@@ -150,7 +148,6 @@ public:
     static const std::map<int, std::string> s_condense;
     static const std::map<int, std::string> s_durationEq;
     static const std::map<int, std::string> s_elision;
-    static const std::map<int, std::string> s_fontFallback;
     static const std::map<int, std::string> s_footer;
     static const std::map<int, std::string> s_header;
     static const std::map<int, std::string> s_ligatureOblique;
@@ -466,14 +463,14 @@ enum class JsonSource { String, FilePath };
  */
 
 class OptionJson : public Option {
-    using JsonPath = std::vector<std::reference_wrapper<jsonxx::Value>>;
+    using JsonPath = std::vector<std::reference_wrapper<nlohmann::json>>;
 
 public:
     /**
      * @name Constructor, destructor and initialization
      */
     ///@{
-    OptionJson() = default;
+    OptionJson();
     virtual ~OptionJson() = default;
     void CopyTo(Option *option) override;
     void Init(JsonSource source, const std::string &defaultValue);
@@ -483,7 +480,7 @@ public:
      * Member access
      */
     JsonSource GetSource() const;
-    jsonxx::Object GetValue(bool getDefault = false) const;
+    nlohmann::json GetValue(bool getDefault = false) const;
 
     /**
      * Interface methods: accessing values as string
@@ -517,20 +514,20 @@ public:
     ///@}
 
 protected:
-    JsonPath StringPath2NodePath(const jsonxx::Object &obj, const std::vector<std::string> &jsonNodePath) const;
+    JsonPath StringPath2NodePath(const nlohmann::json &obj, const std::vector<std::string> &jsonNodePath) const;
 
     // Find node by recursively processing all elements within. Only nodes of OBJECT_ type are processed
-    const jsonxx::Object *FindNodeByName(
-        const jsonxx::Object &obj, const std::string &jsonNodeName, std::list<std::string> &jsonNodePath) const;
+    const nlohmann::json *FindNodeByName(
+        const nlohmann::json &obj, const std::string &jsonNodeName, std::list<std::string> &jsonNodePath) const;
 
     /// Read json from string or file
-    bool ReadJson(jsonxx::Object &output, const std::string &input) const;
+    bool ReadJson(nlohmann::json &output, const std::string &input) const;
 
 private:
     JsonSource m_source = JsonSource::String;
 
-    jsonxx::Object m_values;
-    jsonxx::Object m_defaultValues;
+    nlohmann::json m_values;
+    nlohmann::json m_defaultValues;
 };
 
 //----------------------------------------------------------------------------
@@ -595,7 +592,7 @@ public:
 
     const std::vector<OptionGrp *> *GetGrps() const { return &m_grps; }
 
-    jsonxx::Object GetBaseOptGrp();
+    nlohmann::json GetBaseOptGrp();
 
     const std::vector<Option *> *GetBaseOptions() const;
 
@@ -642,6 +639,7 @@ public:
     OptionBool m_condenseFirstPage;
     OptionBool m_condenseNotLastSystem;
     OptionBool m_condenseTempoPages;
+    OptionBool m_convertAttributes;
     OptionBool m_evenNoteSpacing;
     OptionIntMap m_footer;
     OptionIntMap m_header;
@@ -658,6 +656,7 @@ public:
     OptionBool m_outputFormatRaw;
     OptionInt m_outputIndent;
     OptionBool m_outputIndentTab;
+    OptionBool m_outputReleaseSchema;
     OptionBool m_outputSmuflXmlEntities;
     OptionInt m_pageHeight;
     OptionInt m_pageMarginBottom;
@@ -670,6 +669,7 @@ public:
     OptionBool m_removeIds;
     OptionBool m_scaleToPageSize;
     OptionBool m_setLocale;
+    OptionBool m_showHidden;
     OptionBool m_showRuntime;
     OptionBool m_shrinkToFit;
     OptionIntMap m_smuflTextFont;
@@ -681,6 +681,8 @@ public:
     OptionBool m_svgHtml5;
     OptionBool m_svgFormatRaw;
     OptionBool m_svgRemoveXlink;
+    OptionBool m_svgTextAsPaths;
+    OptionBool m_svgTextEmbedFont;
     OptionArray m_svgAdditionalAttribute;
     OptionDbl m_unit;
     OptionBool m_useFacsimile;
@@ -711,10 +713,12 @@ public:
     OptionDbl m_extenderLineMinSpace;
     OptionDbl m_fingeringScale;
     OptionString m_font;
-    OptionArray m_fontAddCustom;
-    OptionIntMap m_fontFallback;
-    OptionBool m_fontLoadAll;
-    OptionBool m_fontTextLiberation;
+    OptionArray m_fontAddMusic;
+    OptionArray m_fontAddMusicAs;
+    OptionArray m_fontAddText;
+    OptionArray m_fontAddTextAs;
+    OptionString m_fontFallback;
+    OptionString m_fontText;
     OptionDbl m_graceFactor;
     OptionBool m_graceRhythmAlign;
     OptionBool m_graceRightAlign;
@@ -872,6 +876,19 @@ public:
     OptionBool m_mensuralScoreUp;
     OptionIntMap m_mensuralResponsiveView;
     OptionBool m_mensuralToCmn;
+
+    /**
+     * Neume
+     */
+    OptionGrp m_neume;
+
+    // 18-may-2026 Neume options. Cover GABC import features that have no direct MEI Neume module
+    // counterpart (grammar rules: clef, virga_left, S-GABC sec. 6.3/6.5) plus rendering tweaks
+    // for chant notation.
+    OptionBool m_gabcAquitanianContext;
+    OptionBool m_gabcExtendedSymbols;
+    OptionInt m_gabcStaffLines;
+    OptionBool m_liquescentWithoutTails;
 
     /**
      * Additional options for passing method JSON options to the command-line

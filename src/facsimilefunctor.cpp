@@ -43,13 +43,14 @@ SyncFromFacsimileFunctor::SyncFromFacsimileFunctor(Doc *doc) : Functor()
 
 FunctorCode SyncFromFacsimileFunctor::VisitLayerElement(LayerElement *layerElement)
 {
-    if (!layerElement->Is({ ACCID, BARLINE, CHORD, CLEF, CUSTOS, DIVLINE, DOT, LIQUESCENT, NC, NOTE, REST, SYL }))
+    if (!layerElement->IsAnyOf(
+            std::array{ ACCID, BARLINE, CHORD, CLEF, CUSTOS, DIVLINE, DOT, LIQUESCENT, NC, NOTE, REST, SYL }))
         return FUNCTOR_CONTINUE;
 
     Zone *zone = layerElement->GetZone();
     assert(zone);
     layerElement->m_drawingFacsX = m_view.ToLogicalX(zone->GetUlx() * DEFINITION_FACTOR - m_pageMarginLeft);
-    if (m_currentNeumeLine && layerElement->Is({ ACCID, SYL })) {
+    if (m_currentNeumeLine && layerElement->IsAnyOf(std::array{ ACCID, SYL })) {
         layerElement->m_drawingFacsY = m_view.ToLogicalY(zone->GetUly() * DEFINITION_FACTOR - m_pageMarginTop);
     }
 
@@ -142,7 +143,6 @@ FunctorCode SyncFromFacsimileFunctor::VisitPb(Pb *pb)
             m_currentPage->m_pageMarginLeft = m_pageMarginLeft;
             // Calculate the right margin looking at the surface lrx and zone lrx
             m_currentPage->m_pageMarginRight = m_currentPage->m_pageWidth - zone->GetLrx() * DEFINITION_FACTOR;
-            ;
             m_doc->UpdatePageDrawingSizes();
         }
     }
@@ -221,12 +221,13 @@ SyncToFacsimileFunctor::SyncToFacsimileFunctor(Doc *doc, double ppuFactor) : Fun
 
 FunctorCode SyncToFacsimileFunctor::VisitLayerElement(LayerElement *layerElement)
 {
-    if (!layerElement->Is({ ACCID, BARLINE, CHORD, CLEF, CUSTOS, DOT, DIVLINE, LIQUESCENT, NC, NOTE, REST, SYL }))
+    if (!layerElement->IsAnyOf(
+            std::array{ ACCID, BARLINE, CHORD, CLEF, CUSTOS, DOT, DIVLINE, LIQUESCENT, NC, NOTE, REST, SYL }))
         return FUNCTOR_CONTINUE;
 
     Zone *zone = this->GetZone(layerElement, layerElement->GetClassName());
     zone->SetUlx(m_view.ToDeviceContextX(layerElement->GetDrawingX()) / DEFINITION_FACTOR + m_pageMarginLeft);
-    if (m_currentNeumeLine && layerElement->Is({ ACCID, SYL })) {
+    if (m_currentNeumeLine && layerElement->IsAnyOf(std::array{ ACCID, SYL })) {
         zone->SetUly(m_view.ToDeviceContextY(layerElement->GetDrawingY()) / DEFINITION_FACTOR + m_pageMarginTop);
     }
 
@@ -274,7 +275,7 @@ FunctorCode SyncToFacsimileFunctor::VisitPageEnd(Page *page)
         ApplyPPUFactorFunctor applyPPUFactor(m_currentPage);
         m_surface->Process(applyPPUFactor);
         m_surface->SetType(
-            StringFormat("ppu:%f", m_ppuFactor * m_doc->GetOptions()->m_unit.GetValue() / DEFINITION_FACTOR));
+            StringFormat("ppu:{}", m_ppuFactor * m_doc->GetOptions()->m_unit.GetValue() / DEFINITION_FACTOR));
     }
 
     return FUNCTOR_CONTINUE;
@@ -353,7 +354,7 @@ Zone *SyncToFacsimileFunctor::GetZone(FacsimileInterface *interface, std::string
         std::transform(type.begin(), type.end(), type.begin(), ::tolower);
         zone->SetType(type);
         m_surface->AddChild(zone);
-        interface->SetFacs(StringFormat("#%s", zone->GetID().c_str()));
+        interface->SetFacs(StringFormat("#{}", zone->GetID().c_str()));
         interface->AttachZone(zone);
         return interface->GetZone();
     }

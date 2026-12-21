@@ -151,7 +151,7 @@ void BBoxDeviceContext::DrawCubicBezierPath(Point bezier[4])
     int minYPos, maxYPos;
 
     BoundingBox::ApproximateBezierBoundingBox(bezier, pos, width, height, minYPos, maxYPos);
-    // LogDebug("x %d, y %d, width %d, height %d", pos.x, pos.y, width, height);
+    // LogDebug("x {}, y {}, width {}, height {}", pos.x, pos.y, width, height);
     this->UpdateBB(pos.x, pos.y, pos.x + width, pos.y + height);
 }
 
@@ -162,10 +162,10 @@ void BBoxDeviceContext::DrawCubicBezierPathFilled(Point bezier1[4], Point bezier
     int minYPos, maxYPos;
 
     BoundingBox::ApproximateBezierBoundingBox(bezier1, pos, width, height, minYPos, maxYPos);
-    // LogDebug("x %d, y %d, width %d, height %d", pos.x, pos.y, width, height);
+    // LogDebug("x {}, y {}, width {}, height {}", pos.x, pos.y, width, height);
     this->UpdateBB(pos.x, pos.y, pos.x + width, pos.y + height);
     BoundingBox::ApproximateBezierBoundingBox(bezier2, pos, width, height, minYPos, maxYPos);
-    // LogDebug("x %d, y %d, width %d, height %d", pos.x, pos.y, width, height);
+    // LogDebug("x {}, y {}, width {}, height {}", pos.x, pos.y, width, height);
     this->UpdateBB(pos.x, pos.y, pos.x + width, pos.y + height);
 }
 
@@ -355,9 +355,6 @@ void BBoxDeviceContext::DrawMusicText(const std::u32string &text, int x, int y, 
 {
     assert(m_fontStack.top());
 
-    const Resources *resources = this->GetResources();
-    assert(resources);
-
     int g_x, g_y, g_w, g_h;
     int lastCharWidth = 0;
 
@@ -365,7 +362,7 @@ void BBoxDeviceContext::DrawMusicText(const std::u32string &text, int x, int y, 
     if (setSmuflGlyph && (text.length() == 1)) smuflGlyph = text.at(0);
 
     for (char32_t c : text) {
-        const Glyph *glyph = resources->GetGlyph(c);
+        const Glyph *glyph = this->GetMusicGlyph(c);
         if (!glyph) {
             continue;
         }

@@ -88,7 +88,7 @@ Fraction DurationInterface::GetInterfaceAlignmentDuration(int num, int numBase) 
         Fraction durationReduction(duration.GetNumerator(), duration.GetDenominator() * pow(2, noteDots));
         duration = duration * 2 - durationReduction;
     }
-    // LogDebug("Duration %d; Dot %d; Alignment %f", noteDur, this->GetDots(), duration);
+    // LogDebug("Duration {}; Dot {}; Alignment {}", noteDur, this->GetDots(), duration);
     return duration;
 }
 
@@ -358,6 +358,22 @@ Fraction DurationInterface::GetScoreTimeTiedDuration() const
 Fraction DurationInterface::GetScoreTimeDuration() const
 {
     return this->GetScoreTimeOffset() - this->GetScoreTimeOnset();
+}
+
+void DurationInterface::IncreaseCMNDuration()
+{
+    data_DURATION dur = this->GetDur();
+    if (dur > DURATION_long && dur <= DURATION_1024) {
+        this->SetDur(static_cast<data_DURATION>(static_cast<int>(dur) - 1));
+    }
+}
+
+void DurationInterface::DecreaseCMNDuration()
+{
+    data_DURATION dur = this->GetDur();
+    if (dur >= DURATION_long && dur < DURATION_1024) {
+        this->SetDur(static_cast<data_DURATION>(static_cast<int>(dur) + 1));
+    }
 }
 
 //----------------------------------------------------------------------------

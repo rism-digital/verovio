@@ -38,9 +38,16 @@ def edit(self, editor_action: dict) -> bool:
     return $action(self, json.dumps(editor_action))
 %}
 
-// Toolkit::EditInfo
-%feature("shadow") vrv::Toolkit::EditInfo() %{
-def editInfo(self) -> dict:
+// Toolkit::EditResponse
+%feature("shadow") vrv::Toolkit::EditResponse() %{
+def editResponse(self) -> dict:
+    """Return the editor response."""
+    return json.loads($action(self))
+%}
+
+// Toolkit::EditStatus
+%feature("shadow") vrv::Toolkit::EditStatus() %{
+def editStatus(self) -> dict:
     """Return the editor status."""
     return json.loads($action(self))
 %}
@@ -149,6 +156,13 @@ def renderToExpansionMapFile(self, filename: str) -> bool:
     return $action(self, filename)
 %}
 
+// Toolkit::RenderToMIDIJson
+%feature("shadow") vrv::Toolkit::RenderToMIDIJson() %{
+def renderToMIDIJson(self) -> dict:
+    """Render the document to MIDI as JSON (structure of @tonejs/midi with note IDs)."""
+    return json.loads($action(self))
+%}
+
 // Toolkit::RenderToTimemap
 %feature("shadow") vrv::Toolkit::RenderToTimemap(const std::string & = "") %{
 def renderToTimemap(self, options: Optional[dict] = None) -> list:
@@ -210,6 +224,22 @@ def validatePAEFile(self, filename: str) -> dict:
 
 %module(package="verovio") verovio
 %include "std_string.i"
+%typemap(in, numinputs=1) (const unsigned char *fontData, int fontLength) {
+    char *buffer = NULL;
+    Py_ssize_t size = 0;
+    if (!PyBytes_Check($input)) {
+        SWIG_exception_fail(SWIG_TypeError, "font data must be bytes");
+    }
+    if (PyBytes_AsStringAndSize($input, &buffer, &size) == -1) SWIG_fail;
+    if (size > 2147483647) {
+        SWIG_exception_fail(SWIG_OverflowError, "font data is too large");
+    }
+    $1 = reinterpret_cast<unsigned char *>(buffer);
+    $2 = static_cast<int>(size);
+}
+%typemap(typecheck, precedence=SWIG_TYPECHECK_POINTER) (const unsigned char *fontData, int fontLength) {
+    $1 = PyBytes_Check($input);
+}
 %include "../../include/vrv/toolkit.h"
 %include "../../include/vrv/toolkitdef.h"
 

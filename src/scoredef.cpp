@@ -15,6 +15,7 @@
 
 #include "clef.h"
 #include "comparison.h"
+#include "doc.h"
 #include "editorial.h"
 #include "functor.h"
 #include "grpsym.h"
@@ -227,10 +228,16 @@ ScoreDef::ScoreDef()
     this->RegisterAttClass(ATT_TIMEBASE);
     this->RegisterAttClass(ATT_TUNING);
 
+    // owned pointers need to be set to NULL;
+    m_customTuning = NULL;
+
     this->Reset();
 }
 
-ScoreDef::~ScoreDef() {}
+ScoreDef::~ScoreDef()
+{
+    this->ResetCustomTuning();
+}
 
 void ScoreDef::Reset()
 {
@@ -242,9 +249,27 @@ void ScoreDef::Reset()
     this->ResetTuning();
 
     m_drawLabels = false;
-    m_drawingWidth = 0;
     m_drawingLabelsWidth = 0;
     m_setAsDrawing = false;
+
+    this->ResetCachedLayout();
+
+    this->ResetCustomTuning();
+}
+
+void ScoreDef::CloneReset()
+{
+    ScoreDefElement::CloneReset();
+
+    m_customTuning = NULL;
+}
+
+void ScoreDef::ResetCustomTuning()
+{
+    if (m_customTuning) {
+        delete m_customTuning;
+        m_customTuning = NULL;
+    }
 }
 
 bool ScoreDef::IsSupportedChild(ClassId classId)
@@ -291,6 +316,8 @@ void ScoreDef::ReplaceDrawingValues(const ScoreDef *newScoreDef)
     m_insertScoreDef = false;
     m_setAsDrawing = true;
 
+    this->MergeTextStyles(newScoreDef);
+
     int redrawFlags = 0;
     const Clef *clef = NULL;
     const KeySig *keySig = NULL;
@@ -303,12 +330,8 @@ void ScoreDef::ReplaceDrawingValues(const ScoreDef *newScoreDef)
         clef = newScoreDef->GetClef();
     }
     if (newScoreDef->HasKeySigInfo()) {
-        const KeySig *newKeySig = newScoreDef->GetKeySig();
-        assert(newKeySig);
-        if (!newKeySig->HasCancelaccid() || (newKeySig->GetCancelaccid() != CANCELACCID_none)) {
-            keySig = newKeySig;
-            redrawFlags |= StaffDefRedrawFlags::REDRAW_KEYSIG;
-        }
+        redrawFlags |= StaffDefRedrawFlags::REDRAW_KEYSIG;
+        keySig = newScoreDef->GetKeySig();
     }
     if (newScoreDef->HasMensurInfo()) {
         redrawFlags |= StaffDefRedrawFlags::REDRAW_MENSUR;
@@ -326,7 +349,7 @@ void ScoreDef::ReplaceDrawingValues(const ScoreDef *newScoreDef)
     }
 
     ReplaceDrawingValuesInStaffDefFunctor replaceDrawingValuesInStaffDef(
-        clef, keySig, mensur, meterSig, meterSigGrp, newScoreDef, redrawFlags);
+        clef, keySig, mensur, meterSig, meterSigGrp, newScoreDef);
     this->Process(replaceDrawingValuesInStaffDef);
 
     if (mensur) delete mensur;
@@ -344,6 +367,7 @@ void ScoreDef::ReplaceDrawingValues(const StaffDef *newStaffDef)
 
     // if found, replace attributes
     if (staffDef) {
+        staffDef->MergeTextStyles(newStaffDef);
         if (newStaffDef->HasClefInfo()) {
             staffDef->SetDrawClef(true);
             const Clef *clef = newStaffDef->GetClef();
@@ -405,7 +429,7 @@ void ScoreDef::ReplaceDrawingValues(const StaffDef *newStaffDef)
         if (newStaffDef->HasLabel()) staffDef->SetLabel(newStaffDef->GetLabel());
     }
     else {
-        LogWarning("StaffDef with xml:id '%s' could not be found", newStaffDef->GetID().c_str());
+        LogWarning("StaffDef with xml:id '{}' could not be found", newStaffDef->GetID());
     }
 }
 
@@ -561,9 +585,57 @@ void ScoreDef::SetRedrawFlags(int redrawFlags)
     this->Process(setStaffDefRedrawFlags);
 }
 
-void ScoreDef::SetDrawingWidth(int drawingWidth)
+int ScoreDef::CalcDrawingWidth(const Doc *doc) const
 {
-    m_drawingWidth = drawingWidth;
+    assert(doc);
+
+    char numAlteration = 0;
+
+    // key signature of the scoreDef itself
+    if (this->HasKeySigInfo()) {
+        const KeySig *keySig = this->GetKeySig();
+        assert(keySig);
+        numAlteration = (keySig->GetAccidCount() > numAlteration) ? keySig->GetAccidCount() : numAlteration;
+    }
+
+    // longest key signature of the staffDefs
+    const ListOfConstObjects &childList = this->GetList(); // make sure it's initialized
+    for (const Object *child : childList) {
+        const StaffDef *staffDef = vrv_cast<const StaffDef *>(child);
+        assert(staffDef);
+        if (!staffDef->HasKeySigInfo()) continue;
+        const KeySig *keySig = staffDef->GetKeySig();
+        assert(keySig);
+        numAlteration = (keySig->GetAccidCount() > numAlteration) ? keySig->GetAccidCount() : numAlteration;
+    }
+
+    const int unit = doc->GetDrawingUnit(100);
+    int width = 0;
+    // G-clef as default width
+    width += doc->GetGlyphWidth(SMUFL_E050_gClef, 100, false)
+        + (doc->GetLeftMargin(CLEF) + doc->GetRightMargin(CLEF)) * unit;
+    if (numAlteration > 0) {
+        width += doc->GetGlyphWidth(SMUFL_E262_accidentalSharp, 100, false) * TEMP_KEYSIG_STEP
+            + (doc->GetLeftMargin(KEYSIG) + doc->GetRightMargin(KEYSIG)) * unit;
+    }
+
+    return width;
+}
+
+void ScoreDef::CacheLayout(bool restore)
+{
+    if (restore) {
+        m_drawingLabelsWidth = m_cachedLabelsWidth;
+    }
+    else {
+        m_cachedLabelsWidth = m_drawingLabelsWidth;
+    }
+}
+
+void ScoreDef::ResetCachedLayout()
+{
+    ScoreDefElement::ResetCachedLayout();
+    m_cachedLabelsWidth = 0;
 }
 
 void ScoreDef::SetDrawingLabelsWidth(int width)
@@ -601,6 +673,12 @@ int ScoreDef::GetMaxStaffSize() const
 {
     const StaffGrp *staffGrp = vrv_cast<const StaffGrp *>(this->FindDescendantByType(STAFFGRP));
     return (staffGrp) ? staffGrp->GetMaxStaffSize() : 100;
+}
+
+void ScoreDef::SetCustomTuning(CustomTuning *customTuning)
+{
+    this->ResetCustomTuning();
+    m_customTuning = customTuning;
 }
 
 bool ScoreDef::IsSectionRestart() const
@@ -645,6 +723,72 @@ void ScoreDef::AddOssias(int staffN, const std::list<int> ossias, bool above)
         }
         else {
             staffDef->AddOssiaBelow(ossiaStaffDef);
+        }
+    }
+}
+
+void ScoreDef::UpdateMeterSig(LayerElement *meterSigOrGrp)
+{
+    if (meterSigOrGrp && meterSigOrGrp->Is(METERSIG)) {
+        MeterSig *meterSig = vrv_cast<MeterSig *>(meterSigOrGrp);
+        assert(meterSig);
+        if (!meterSig->HasSym() && !meterSig->HasCount()) meterSigOrGrp = NULL;
+    }
+    else if (meterSigOrGrp && meterSigOrGrp->Is(METERSIGGRP)) {
+        MeterSigGrp *meterSigGrp = vrv_cast<MeterSigGrp *>(meterSigOrGrp);
+        assert(meterSigGrp);
+        // We should also check the meterSig are valid
+        if (!meterSigGrp->HasFunc() || (meterSigGrp->GetChildCount(METERSIG) < 1)) meterSigOrGrp = NULL;
+    }
+
+    ListOfObjects staffDefs = this->FindAllDescendantsByType(STAFFDEF);
+    for (auto object : staffDefs) {
+        StaffDef *staffDef = vrv_cast<StaffDef *>(object);
+        assert(staffDef);
+        ClassIdsComparison meterSigOrGrpComparison({ METERSIG, METERSIGGRP });
+        Object *previous = staffDef->FindDescendantByComparison(&meterSigOrGrpComparison, 1);
+        if (meterSigOrGrp) {
+            Object *newMeterSigOrGrp = meterSigOrGrp->Clone();
+            newMeterSigOrGrp->CloneReset();
+            if (previous) {
+                staffDef->ReplaceChild(previous, newMeterSigOrGrp);
+                delete previous;
+            }
+            else {
+                staffDef->AddChild(newMeterSigOrGrp);
+            }
+        }
+        else if (previous) {
+            staffDef->DeleteChild(previous);
+        }
+    }
+}
+
+void ScoreDef::UpdateKeySig(KeySig *keySig)
+{
+    if (keySig && !keySig->HasSig()) keySig = NULL;
+
+    ListOfObjects staffDefs = this->FindAllDescendantsByType(STAFFDEF);
+    for (auto object : staffDefs) {
+        StaffDef *staffDef = vrv_cast<StaffDef *>(object);
+        assert(staffDef);
+        Object *previous = staffDef->FindDescendantByType(KEYSIG, 1);
+        if (keySig) {
+            KeySig *newKeySig = vrv_cast<KeySig *>(keySig->Clone());
+            newKeySig->CloneReset();
+            if (staffDef->HasTransDiat() && staffDef->HasTransSemi()) {
+                newKeySig->SetSig(newKeySig->ConvertToWritten(staffDef->GetTransDiat(), staffDef->GetTransSemi()));
+            }
+            if (previous) {
+                staffDef->ReplaceChild(previous, newKeySig);
+                delete previous;
+            }
+            else {
+                staffDef->AddChild(newKeySig);
+            }
+        }
+        else if (previous) {
+            staffDef->DeleteChild(previous);
         }
     }
 }

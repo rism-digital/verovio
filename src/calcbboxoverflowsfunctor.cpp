@@ -9,6 +9,7 @@
 
 //----------------------------------------------------------------------------
 
+#include "cursor.h"
 #include "doc.h"
 #include "layer.h"
 #include "staff.h"
@@ -38,6 +39,9 @@ FunctorCode CalcBBoxOverflowsFunctor::VisitLayerEnd(Layer *layer)
     }
     if (layer->GetCautionStaffDefMeterSig()) {
         this->VisitMeterSig(layer->GetCautionStaffDefMeterSig());
+    }
+    if (layer->HasCursor()) {
+        layer->GetCursor()->Process(*this);
     }
     return FUNCTOR_CONTINUE;
 }

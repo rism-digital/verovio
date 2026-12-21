@@ -113,6 +113,11 @@ public:
     ///@}
 
     /**
+     * Return the glyph in the music font of the current font (or in the current music font if none)
+     */
+    const Glyph *GetMusicGlyph(char32_t code) const;
+
+    /**
      * @name Getters and setters for common attributes.
      * Non-virtual methods cannot be overridden and manage the width, height and user-scale
      */
@@ -264,7 +269,18 @@ public:
     virtual void StartGraphic(Object *object, const std::string &gClass, const std::string &gId,
         GraphicID graphicID = PRIMARY, bool preprend = false) = 0;
     virtual void EndGraphic(Object *object, View *view) = 0;
+    virtual void AddGraphicClass(const std::string &className) {};
     ///@}
+
+    /** Create an empty graphic that will be resumed when the object is drawn. */
+    virtual void CreateGraphicPlaceholder(Object *object, const std::string &gClass, const std::string &gId, View *view)
+    {
+        this->StartGraphic(object, gClass, gId);
+        this->EndGraphic(object, view);
+    }
+
+    /** Emit the current bounds when several positioners draw into the same graphic. */
+    virtual void DrawGraphicBoundingBox(Object *object, View *view) {}
 
     /**
      * @name Method for starting and ending a graphic custom graphic that do not correspond to an Object
@@ -336,6 +352,12 @@ public:
      */
     virtual bool UseGlobalStyling() { return false; }
 
+    /**
+     * Method indicating if text styles (e.g., bold tempo) are left to the global styling.
+     * This requires the text to be output as text so that the styling applies to it.
+     */
+    virtual bool UseGlobalTextStyling() { return this->UseGlobalStyling(); }
+
     //----------------//
     // Static methods //
     //----------------//
@@ -345,6 +367,7 @@ public:
 
 private:
     void AddGlyphToTextExtend(const Glyph *glyph, TextExtend *extend);
+    void AddShapedRunToTextExtend(const FontStore::ShapedRun &run, TextExtend *extend);
 
 public:
     //

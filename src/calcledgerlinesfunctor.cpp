@@ -9,8 +9,11 @@
 
 //----------------------------------------------------------------------------
 
+#include "cursor.h"
 #include "doc.h"
 #include "dot.h"
+#include "layer.h"
+#include "measure.h"
 #include "note.h"
 #include "staff.h"
 
@@ -37,12 +40,37 @@ FunctorCode CalcLedgerLinesFunctor::VisitAccid(Accid *accid)
     return FUNCTOR_SIBLINGS;
 }
 
-FunctorCode CalcLedgerLinesFunctor::VisitNote(Note *note)
+FunctorCode CalcLedgerLinesFunctor::VisitCursor(Cursor *cursor)
 {
-    if (note->GetVisible() == BOOLEAN_false) {
-        return FUNCTOR_SIBLINGS;
+    if (cursor->IsRestMode() || (cursor->GetInputMode() == Cursor::InputMode::DURATION_FIRST)) return FUNCTOR_CONTINUE;
+
+    return this->VisitNote(cursor);
+}
+
+FunctorCode CalcLedgerLinesFunctor::VisitLayer(Layer *layer)
+{
+    if (layer->HasCursor()) {
+        layer->GetCursor()->Process(*this);
     }
 
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode CalcLedgerLinesFunctor::VisitMeasure(Measure *measure)
+{
+    // Clear all staves before visiting notes because cross-staff notes can add ledger lines to another staff.
+    ListOfObjects staves = measure->FindAllDescendantsByType(STAFF, 1);
+    for (Object *object : staves) {
+        Staff *staff = vrv_cast<Staff *>(object);
+        assert(staff);
+        staff->ClearLedgerLines();
+    }
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode CalcLedgerLinesFunctor::VisitNote(Note *note)
+{
     if (!note->IsVisible()) {
         return FUNCTOR_SIBLINGS;
     }

@@ -27,6 +27,7 @@ ScoreDefInterface::ScoreDefInterface()
     : Interface()
     , AttBarring()
     , AttDurationDefault()
+    , AttDurationRatio()
     , AttLyricStyle()
     , AttMeasureNumbers()
     , AttMidiTempo()
@@ -36,9 +37,11 @@ ScoreDefInterface::ScoreDefInterface()
     , AttPianoPedals()
     , AttSpacing()
     , AttSystems()
+    , AttTextStyle()
 {
     this->RegisterInterfaceAttClass(ATT_BARRING);
     this->RegisterInterfaceAttClass(ATT_DURATIONDEFAULT);
+    this->RegisterInterfaceAttClass(ATT_DURATIONRATIO);
     this->RegisterInterfaceAttClass(ATT_LYRICSTYLE);
     this->RegisterInterfaceAttClass(ATT_MEASURENUMBERS);
     this->RegisterInterfaceAttClass(ATT_MIDITEMPO);
@@ -48,6 +51,7 @@ ScoreDefInterface::ScoreDefInterface()
     this->RegisterInterfaceAttClass(ATT_PIANOPEDALS);
     this->RegisterInterfaceAttClass(ATT_SPACING);
     this->RegisterInterfaceAttClass(ATT_SYSTEMS);
+    this->RegisterInterfaceAttClass(ATT_TEXTSTYLE);
 
     this->Reset();
 }
@@ -58,6 +62,7 @@ void ScoreDefInterface::Reset()
 {
     this->ResetBarring();
     this->ResetDurationDefault();
+    this->ResetDurationRatio();
     this->ResetLyricStyle();
     this->ResetMeasureNumbers();
     this->ResetMidiTempo();
@@ -67,6 +72,27 @@ void ScoreDefInterface::Reset()
     this->ResetPianoPedals();
     this->ResetSpacing();
     this->ResetSystems();
+    this->ResetTextStyle();
+}
+
+bool ScoreDefInterface::HasTextStyles() const
+{
+    return (this->HasLyricFam() || this->HasLyricName() || this->HasLyricStyle() || this->HasLyricWeight()
+        || this->HasTextFam() || this->HasTextName() || this->HasTextStyle() || this->HasTextWeight());
+}
+
+void ScoreDefInterface::MergeTextStyles(const ScoreDefInterface *other)
+{
+    assert(other);
+
+    if (other->HasLyricFam()) this->SetLyricFam(other->GetLyricFam());
+    if (other->HasLyricName()) this->SetLyricName(other->GetLyricName());
+    if (other->HasLyricStyle()) this->SetLyricStyle(other->GetLyricStyle());
+    if (other->HasLyricWeight()) this->SetLyricWeight(other->GetLyricWeight());
+    if (other->HasTextFam()) this->SetTextFam(other->GetTextFam());
+    if (other->HasTextName()) this->SetTextName(other->GetTextName());
+    if (other->HasTextStyle()) this->SetTextStyle(other->GetTextStyle());
+    if (other->HasTextWeight()) this->SetTextWeight(other->GetTextWeight());
 }
 
 } // namespace vrv

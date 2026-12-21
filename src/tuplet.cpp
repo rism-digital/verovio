@@ -65,10 +65,37 @@ void Tuplet::Reset()
     m_numAlignedBeam = NULL;
 }
 
+void Tuplet::CacheLayout(bool restore)
+{
+    LayerElement::CacheLayout(restore);
+
+    if (restore) {
+        m_drawingBracketPos = m_cachedBracketPos;
+        m_drawingNumPos = m_cachedNumPos;
+        m_bracketAlignedBeam = m_cachedBracketAlignedBeam;
+        m_numAlignedBeam = m_cachedNumAlignedBeam;
+    }
+    else {
+        m_cachedBracketPos = m_drawingBracketPos;
+        m_cachedNumPos = m_drawingNumPos;
+        m_cachedBracketAlignedBeam = m_bracketAlignedBeam;
+        m_cachedNumAlignedBeam = m_numAlignedBeam;
+    }
+}
+
+void Tuplet::ResetCachedLayout()
+{
+    LayerElement::ResetCachedLayout();
+    m_cachedBracketPos = STAFFREL_basic_NONE;
+    m_cachedNumPos = STAFFREL_basic_NONE;
+    m_cachedBracketAlignedBeam = NULL;
+    m_cachedNumAlignedBeam = NULL;
+}
+
 bool Tuplet::IsSupportedChild(ClassId classId)
 {
-    static const std::vector<ClassId> supported{ BEAM, TUPLET_BRACKET, BTREM, CHORD, CLEF, FTREM, NOTE, TUPLET_NUM,
-        REST, SPACE, TABGRP, TUPLET };
+    static const std::vector<ClassId> supported{ BEAM, TUPLET_BRACKET, BTREM, CHORD, CLEF, FTREM, GRACEGRP, NOTE,
+        TUPLET_NUM, REST, SPACE, TABGRP, TUPLET };
 
     if (std::find(supported.begin(), supported.end(), classId) != supported.end()) {
         return true;
@@ -84,7 +111,7 @@ bool Tuplet::IsSupportedChild(ClassId classId)
 bool Tuplet::AddChild(Object *child)
 {
     if (!this->IsSupportedChild(child->GetClassId()) || !this->AddChildAdditionalCheck(child)) {
-        LogError("Adding '%s' to a '%s'", child->GetClassName().c_str(), this->GetClassName().c_str());
+        LogError("Adding '{}' to a '{}'", child->GetClassName(), this->GetClassName());
         return false;
     }
 
@@ -94,7 +121,7 @@ bool Tuplet::AddChild(Object *child)
 
     // Num and bracket are always added by PrepareLayerElementParts (for now) and we want them to be in the front
     // for the drawing order in the SVG output
-    if (child->Is({ TUPLET_BRACKET, TUPLET_NUM })) {
+    if (child->IsAnyOf(std::array{ TUPLET_BRACKET, TUPLET_NUM })) {
         children.insert(children.begin(), child);
     }
     else {

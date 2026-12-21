@@ -11,6 +11,7 @@
 
 #include "arpeg.h"
 #include "beamspan.h"
+#include "cursor.h"
 #include "custos.h"
 #include "div.h"
 #include "dot.h"
@@ -22,17 +23,22 @@
 #include "hairpin.h"
 #include "layer.h"
 #include "ligature.h"
+#include "lyricelement.h"
 #include "mrest.h"
+#include "mspace.h"
 #include "nc.h"
 #include "octave.h"
 #include "offsetinterface.h"
 #include "ossia.h"
 #include "page.h"
+#include "pedal.h"
+#include "refrain.h"
 #include "repeatmark.h"
 #include "rest.h"
 #include "runningelement.h"
 #include "section.h"
 #include "slur.h"
+#include "space.h"
 #include "staff.h"
 #include "stem.h"
 #include "syl.h"
@@ -43,6 +49,7 @@
 #include "tuplet.h"
 #include "turn.h"
 #include "verse.h"
+#include "volta.h"
 
 //----------------------------------------------------------------------------
 
@@ -60,6 +67,8 @@ FunctorCode ResetDataFunctor::VisitAccid(Accid *accid)
     this->VisitLayerElement(accid);
     accid->PositionInterface::InterfaceResetData(*this, accid);
     accid->ClearFloatingObject();
+    // Reset show accid.ges
+    accid->ClearChildren();
 
     return FUNCTOR_CONTINUE;
 }
@@ -120,6 +129,12 @@ FunctorCode ResetDataFunctor::VisitChord(Chord *chord)
     // Drawing interface functor to be called explicitly
     chord->DrawingListInterface::InterfaceResetData(*this);
     chord->StemmedDrawingInterface::InterfaceResetData(*this);
+
+    Stem *currentStem = vrv_cast<Stem *>(chord->FindDescendantByType(STEM, 1));
+    if (currentStem) chord->DeleteChild(currentStem);
+
+    Dots *currentDots = vrv_cast<Dots *>(chord->FindDescendantByType(DOTS, 1));
+    if (currentDots) chord->DeleteChild(currentDots);
 
     // We want the list of the ObjectListInterface to be regenerated
     chord->Modify();
@@ -268,6 +283,10 @@ FunctorCode ResetDataFunctor::VisitLayer(Layer *layer)
 
     layer->SetCrossStaffFromAbove(false);
     layer->SetCrossStaffFromBelow(false);
+    // A shallow layer clone can still refer to the original layer's cursor.
+    if (Cursor *cursor = layer->GetCursor(); cursor && cursor->GetParent() == layer) {
+        cursor->ResetCachedLayout();
+    }
 
     return FUNCTOR_CONTINUE;
 }
@@ -281,6 +300,14 @@ FunctorCode ResetDataFunctor::VisitLayerElement(LayerElement *layerElement)
     layerElement->SetDrawingCueSize(false);
     layerElement->m_crossStaff = NULL;
     layerElement->m_crossLayer = NULL;
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode ResetDataFunctor::VisitLyricElement(LyricElement *lyricElement)
+{
+    this->VisitLayerElement(lyricElement);
+    lyricElement->ResetDrawingDirectSylTrack();
 
     return FUNCTOR_CONTINUE;
 }
@@ -315,6 +342,16 @@ FunctorCode ResetDataFunctor::VisitMRest(MRest *mRest)
     return FUNCTOR_CONTINUE;
 }
 
+FunctorCode ResetDataFunctor::VisitMSpace(MSpace *mSpace)
+{
+    // Call parent one too
+    this->VisitLayerElement(mSpace);
+    // Reset show mSpace
+    mSpace->ClearChildren();
+
+    return FUNCTOR_CONTINUE;
+}
+
 FunctorCode ResetDataFunctor::VisitNote(Note *note)
 {
     // Call parent one too
@@ -326,6 +363,12 @@ FunctorCode ResetDataFunctor::VisitNote(Note *note)
     note->SetFlippedNotehead(false);
     note->SetStemSameasNote(NULL);
     note->SetStemSameasRole(SAMEAS_NONE);
+
+    Stem *currentStem = vrv_cast<Stem *>(note->FindDescendantByType(STEM, 1));
+    if (currentStem) note->DeleteChild(currentStem);
+
+    Dots *currentDots = vrv_cast<Dots *>(note->FindDescendantByType(DOTS, 1));
+    if (currentDots) note->DeleteChild(currentDots);
 
     return FUNCTOR_CONTINUE;
 }
@@ -344,6 +387,8 @@ FunctorCode ResetDataFunctor::VisitNc(Nc *nc)
 
 FunctorCode ResetDataFunctor::VisitObject(Object *object)
 {
+    object->ResetCachedLayout();
+
     if (object->HasInterface(INTERFACE_ALT_SYM)) {
         AltSymInterface *interface = object->GetAltSymInterface();
         assert(interface);
@@ -403,6 +448,18 @@ FunctorCode ResetDataFunctor::VisitPage(Page *page)
     return FUNCTOR_CONTINUE;
 }
 
+FunctorCode ResetDataFunctor::VisitPedal(Pedal *pedal)
+{
+    // Call parent one too
+    this->VisitControlElement(pedal);
+
+    pedal->SetDrawingStyle(PEDALSTYLE_NONE);
+    pedal->SetEndJoint(PedalLineJoint::None);
+    pedal->SetStartJoint(PedalLineJoint::None);
+
+    return FUNCTOR_CONTINUE;
+}
+
 FunctorCode ResetDataFunctor::VisitRepeatMark(RepeatMark *repeatMark)
 {
     // Call parent one too
@@ -417,6 +474,9 @@ FunctorCode ResetDataFunctor::VisitRest(Rest *rest)
 {
     // Call parent one too
     this->VisitLayerElement(rest);
+
+    Dots *currentDots = vrv_cast<Dots *>(rest->FindDescendantByType(DOTS, 1));
+    if (currentDots) rest->DeleteChild(currentDots);
 
     return FUNCTOR_CONTINUE;
 }
@@ -443,6 +503,16 @@ FunctorCode ResetDataFunctor::VisitSlur(Slur *slur)
     return FUNCTOR_CONTINUE;
 }
 
+FunctorCode ResetDataFunctor::VisitSpace(Space *space)
+{
+    // Call parent one too
+    this->VisitLayerElement(space);
+    // Reset show space
+    space->ClearChildren();
+
+    return FUNCTOR_CONTINUE;
+}
+
 FunctorCode ResetDataFunctor::VisitStaff(Staff *staff)
 {
     // Call parent one too
@@ -450,6 +520,17 @@ FunctorCode ResetDataFunctor::VisitStaff(Staff *staff)
 
     staff->m_timeSpanningElements.clear();
     staff->ClearLedgerLines();
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode ResetDataFunctor::VisitStaffAlignment(StaffAlignment *staffAlignment)
+{
+    this->VisitObject(staffAlignment);
+
+    for (FloatingPositioner *positioner : staffAlignment->GetFloatingPositioners()) {
+        positioner->ResetCachedLayout();
+    }
+
     return FUNCTOR_CONTINUE;
 }
 
@@ -490,6 +571,9 @@ FunctorCode ResetDataFunctor::VisitSystem(System *system)
     this->VisitObject(system);
     // Drawing interface functor to be called explicitly
     system->DrawingListInterface::InterfaceResetData(*this);
+
+    // The aligner owns the positioners and is outside the object tree.
+    system->m_systemAligner.Process(*this);
 
     return FUNCTOR_CONTINUE;
 }
@@ -547,12 +631,27 @@ FunctorCode ResetDataFunctor::VisitTurn(Turn *turn)
     return FUNCTOR_CONTINUE;
 }
 
+FunctorCode ResetDataFunctor::VisitVolta(Volta *volta)
+{
+    this->VisitLayerElement(volta);
+    volta->ResetDrawingVoltaN();
+
+    return FUNCTOR_CONTINUE;
+}
+
 FunctorCode ResetDataFunctor::VisitVerse(Verse *verse)
 {
     // Call parent one too
-    this->VisitLayerElement(verse);
+    this->VisitLyricElement(verse);
 
     verse->SetDrawingLabelAbbr(NULL);
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode ResetDataFunctor::VisitRefrain(Refrain *refrain)
+{
+    this->VisitLyricElement(refrain);
 
     return FUNCTOR_CONTINUE;
 }
@@ -596,6 +695,16 @@ FunctorCode ResetHorizontalAlignmentFunctor::VisitBeamSpan(BeamSpan *beamSpan)
     beamSpan->InitBeamSegments();
 
     return this->VisitControlElement(beamSpan);
+}
+
+FunctorCode ResetHorizontalAlignmentFunctor::VisitCursor(Cursor *cursor)
+{
+    this->VisitNote(cursor);
+
+    cursor->ResetCursorAlignment();
+    cursor->SetYRelPitchC(0);
+
+    return FUNCTOR_CONTINUE;
 }
 
 FunctorCode ResetHorizontalAlignmentFunctor::VisitCustos(Custos *custos)
@@ -670,6 +779,10 @@ FunctorCode ResetHorizontalAlignmentFunctor::VisitLayer(Layer *layer)
     }
     if (layer->GetCautionStaffDefMeterSig()) {
         this->VisitMeterSig(layer->GetCautionStaffDefMeterSig());
+    }
+
+    if (layer->HasCursor()) {
+        layer->GetCursor()->Process(*this);
     }
 
     return FUNCTOR_CONTINUE;
@@ -761,6 +874,17 @@ FunctorCode ResetHorizontalAlignmentFunctor::VisitSystem(System *system)
 {
     system->SetDrawingXRel(0);
     system->ResetDrawingAbbrLabelsWidth();
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode ResetHorizontalAlignmentFunctor::VisitTempo(Tempo *tempo)
+{
+    // Call parent one too
+    this->VisitFloatingObject(tempo);
+
+    // The shift is set again by AdjustTempoFunctor once the measure is aligned
+    tempo->ResetDrawingXRelative();
 
     return FUNCTOR_CONTINUE;
 }

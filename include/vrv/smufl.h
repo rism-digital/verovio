@@ -193,6 +193,14 @@ enum {
     SMUFL_E445_accidentalBakiyeSharp = 0xE445,
     SMUFL_E446_accidentalKucukMucennebSharp = 0xE446,
     SMUFL_E447_accidentalBuyukMucennebSharp = 0xE447,
+    SMUFL_E450_accidental1CommaSharp = 0xE450,
+    SMUFL_E451_accidental2CommaSharp = 0xE451,
+    SMUFL_E452_accidental3CommaSharp = 0xE452,
+    SMUFL_E453_accidental5CommaSharp = 0xE453,
+    SMUFL_E454_accidental1CommaFlat = 0xE454,
+    SMUFL_E455_accidental2CommaFlat = 0xE455,
+    SMUFL_E456_accidental3CommaFlat = 0xE456,
+    SMUFL_E457_accidental4CommaFlat = 0xE457,
     SMUFL_E460_accidentalKoron = 0xE460,
     SMUFL_E461_accidentalSori = 0xE461,
     SMUFL_E4A0_articAccentAbove = 0xE4A0,
@@ -373,6 +381,7 @@ enum {
     SMUFL_E650_keyboardPedalPed = 0xE650,
     SMUFL_E651_keyboardPedalP = 0xE651,
     SMUFL_E655_keyboardPedalUp = 0xE655,
+    SMUFL_E656_keyboardPedalHalf = 0xE656,
     SMUFL_E659_keyboardPedalSost = 0xE659,
     SMUFL_E65A_keyboardPedalS = 0xE65A,
     SMUFL_E770_pictBeaterSoftXylophoneUp = 0xE770,
@@ -500,6 +509,9 @@ enum {
     SMUFL_E9BF_chantConnectingLineAsc4th = 0xE9BF,
     SMUFL_E9C0_chantConnectingLineAsc5th = 0xE9C0,
     SMUFL_E9C1_chantConnectingLineAsc6th = 0xE9C1,
+    SMUFL_E9D0_chantIctusAbove = 0xE9D0,
+    SMUFL_E9D1_chantIctusBelow = 0xE9D1,
+    SMUFL_E9D8_chantEpisema = 0xE9D8,
     SMUFL_E9E0_medRenFlatSoftB = 0xE9E0,
     SMUFL_E9E1_medRenFlatHardB = 0xE9E1,
     SMUFL_E9E2_medRenNatural = 0xE9E2,
@@ -672,7 +684,7 @@ enum {
 };
 
 /** The number of glyphs for verification **/
-#define SMUFL_COUNT 647
+#define SMUFL_COUNT 659
 
 } // namespace vrv
 

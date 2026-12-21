@@ -10,7 +10,9 @@
 //----------------------------------------------------------------------------
 
 #include "doc.h"
+#include "pedal.h"
 #include "staff.h"
+#include "staffdef.h"
 #include "system.h"
 
 //----------------------------------------------------------------------------
@@ -37,9 +39,10 @@ FunctorCode AdjustFloatingPositionersFunctor::VisitStaffAlignment(StaffAlignment
     if (m_classId == SYL) {
         const bool verseCollapse = m_doc->GetOptions()->m_lyricVerseCollapse.GetValue();
         if (staffAlignment->GetVerseCount(verseCollapse) > 0) {
-            FontInfo *lyricFont = m_doc->GetDrawingLyricFont(staffAlignment->GetStaff()->m_drawingStaffSize);
-            int verseHeight = m_doc->GetTextGlyphHeight(L'I', lyricFont, false)
-                - m_doc->GetTextGlyphDescender(L'q', lyricFont, false);
+            Staff *staff = staffAlignment->GetStaff();
+            FontInfo lyricFont = m_doc->GetDrawingTextFont(staff->m_drawingStaffSize, staff->m_drawingStaffDef, true);
+            int verseHeight = m_doc->GetTextGlyphHeight(L'I', &lyricFont, false)
+                - m_doc->GetTextGlyphDescender(L'q', &lyricFont, false);
             verseHeight *= m_doc->GetOptions()->m_lyricHeightFactor.GetValue();
             if (staffAlignment->GetVerseCountAbove(verseCollapse)) {
                 int margin = m_doc->GetTopMargin(SYL) * drawingUnit;
@@ -90,7 +93,7 @@ FunctorCode AdjustFloatingPositionersFunctor::VisitStaffAlignment(StaffAlignment
             bool skipAbove = false;
             bool skipBelow = false;
 
-            if (positioner->GetObject()->Is({ LV, PHRASE, SLUR, TIE })) {
+            if (positioner->GetObject()->IsAnyOf(std::array{ LV, PHRASE, SLUR, TIE })) {
                 TimeSpanningInterface *interface = positioner->GetObject()->GetTimeSpanningInterface();
                 assert(interface);
                 interface->GetCrossStaffOverflows(staffAlignment, curve->GetDir(), skipAbove, skipBelow);
@@ -136,6 +139,22 @@ FunctorCode AdjustFloatingPositionersFunctor::VisitStaffAlignment(StaffAlignment
 
         // Find all the overflowing elements from the staff that overlap horizontally
         for (BoundingBox *bbox : overflowBoxes) {
+            if (m_classId == PEDAL) {
+                // Chained pedal line segments (e.g., joined at a bounce notch) share the same transition point,
+                // so their stroke caps overlap horizontally by one line width. Skip collision adjustment between
+                // them so successive segments stay on the same baseline instead of stair-stepping downward.
+                const FloatingPositioner *otherPos = dynamic_cast<const FloatingPositioner *>(bbox);
+                if (otherPos && otherPos->GetObject()->Is(PEDAL)) {
+                    const Pedal *currPedal = vrv_cast<const Pedal *>(positioner->GetObject());
+                    const Pedal *otherPedal = vrv_cast<const Pedal *>(otherPos->GetObject());
+                    if (((otherPedal->GetEndJoint() != PedalLineJoint::None)
+                            && (otherPedal->GetEnd() == currPedal->GetStart()))
+                        || ((currPedal->GetEndJoint() != PedalLineJoint::None)
+                            && (currPedal->GetEnd() == otherPedal->GetStart()))) {
+                        continue;
+                    }
+                }
+            }
             if (positioner->HasHorizontalOverlapWith(bbox, drawingUnit)) {
                 // update the yRel accordingly
                 positioner->CalcDrawingYRel(m_doc, staffAlignment, bbox);
@@ -454,7 +473,7 @@ FunctorCode AdjustFloatingPositionersBetweenFunctor::VisitStaffAlignment(StaffAl
 
     for (FloatingPositioner *positioner : m_previousStaffAlignment->GetFloatingPositioners()) {
         assert(positioner->GetObject());
-        if (!positioner->GetObject()->Is({ CPMARK, DIR, DYNAM, HAIRPIN, TEMPO })) continue;
+        if (!positioner->GetObject()->IsAnyOf(std::array{ CPMARK, DIR, DYNAM, HAIRPIN, TEMPO })) continue;
 
         if (positioner->GetDrawingPlace() != STAFFREL_between) continue;
 

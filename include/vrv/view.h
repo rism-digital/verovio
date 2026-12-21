@@ -69,6 +69,7 @@ class PgFoot;
 class PgHead;
 class PitchInflection;
 class Reh;
+class Refrain;
 class Rend;
 class RepeatMark;
 class RunningElement;
@@ -92,6 +93,7 @@ class Turn;
 class Tuplet;
 class TupletBracket;
 class TupletNum;
+class Volta;
 class Verse;
 
 // Helper enums
@@ -199,7 +201,7 @@ protected:
         int staffSize, int space);
     void DrawBracket(DeviceContext *dc, int x, int y1, int y2, int staffSize);
     void DrawBracketSq(DeviceContext *dc, int x, int y1, int y2, int staffSize);
-    void DrawBrace(DeviceContext *dc, int x, int y1, int y2, int staffSize);
+    void DrawBrace(DeviceContext *dc, int x, int y1, int y2, int staffSize, bool forceGlyph = false);
     void DrawBarLines(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp, BarLine *barLine, bool isLastMeasure,
         bool isLastSystem, int &yBottomPrevious);
     void DrawBarLine(DeviceContext *dc, int yTop, int yBottom, BarLine *barLine, data_BARRENDITION form,
@@ -213,10 +215,12 @@ protected:
     void DrawStaff(DeviceContext *dc, Staff *staff, Measure *measure, System *system);
     void DrawStaffLines(DeviceContext *dc, Staff *staff, StaffDef *staffDef, Measure *measure, System *system);
     void DrawLayer(DeviceContext *dc, Layer *layer, Staff *staff, Measure *measure);
+    void DrawCursor(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
     void DrawLayerList(DeviceContext *dc, Layer *layer, Staff *staff, Measure *measure, const ClassId classId);
     void DrawLayerDefLabels(
         DeviceContext *dc, ScoreDef *scoreDef, Staff *staff, StaffDef *staffDef, int x, bool abbreviations = false);
     void DrawSystemDivider(DeviceContext *dc, System *system, Measure *firstMeasure);
+    void DrawPlaceholder(DeviceContext *dc, Object *object, System *system);
     ///@}
 
     /**
@@ -226,7 +230,8 @@ protected:
     ///@{
     void DrawDiv(DeviceContext *dc, Div *div, System *system);
     void DrawRunningElements(DeviceContext *dc, Page *page);
-    void DrawTextLayoutElement(DeviceContext *dc, TextLayoutElement *textLayoutElement);
+    void DrawTextLayoutElement(
+        DeviceContext *dc, TextLayoutElement *textLayoutElement, const ScoreDefInterface *textStyle = NULL);
     ///@}
 
     /**
@@ -320,7 +325,8 @@ protected:
     void DrawStemMod(DeviceContext *dc, LayerElement *element, Staff *staff);
     void DrawSyl(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
     void DrawTuplet(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
-    void DrawVerse(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
+    void DrawVolta(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
+    void DrawLyricElement(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
     ///@}
 
     /**
@@ -332,14 +338,16 @@ protected:
     ///@{
     void DrawAcciaccaturaSlash(DeviceContext *dc, Stem *stem, Staff *staff);
     void DrawChordCluster(DeviceContext *dc, Chord *chord, Layer *layer, Staff *staff, Measure *measure);
-    void DrawClefEnclosing(DeviceContext *dc, Clef *clef, Staff *staff, char32_t glyph, int x, int y);
+    void DrawClefEnclosing(
+        DeviceContext *dc, Clef *clef, Staff *staff, char32_t glyph, int x, int y, const std::string &fontName = "");
     void DrawDotsPart(DeviceContext *dc, int x, int y, unsigned char dots, const Staff *staff, bool dimin = false);
     void DrawKeySigCancellation(
         DeviceContext *dc, KeySig *keySig, Staff *staff, Clef *clef, int clefLocOffset, int beginCancel, int &x);
     void DrawKeyAccid(DeviceContext *dc, KeyAccid *keyAccid, Staff *staff, Clef *clef, int clefLocOffset, int &x);
     void DrawMeterSig(DeviceContext *dc, MeterSig *meterSig, Staff *staff, int horizOffset);
     /** Returns the width of the drawn figures */
-    int DrawMeterSigFigures(DeviceContext *dc, int x, int y, MeterSig *meterSig, int den, Staff *staff);
+    int DrawMeterSigFigures(
+        DeviceContext *dc, int x, int y, MeterSig *meterSig, int den, Staff *staff, const std::string &fontName = "");
     void DrawMRptPart(DeviceContext *dc, int xCentered, int y, char32_t smulfCode, int num, bool line, Staff *staff);
     ///@}
 
@@ -396,12 +404,14 @@ protected:
      */
     ///@{
     void DrawDivLine(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
+    void DrawEpisema(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
     void DrawSyllable(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
     void DrawLiquescent(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
     void DrawNc(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
     void DrawNeume(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
     void DrawOriscus(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
     void DrawQuilisma(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
+    void DrawStrophicus(DeviceContext *dc, LayerElement *element, Layer *layer, Staff *staff, Measure *measure);
     ///@}
 
     /**
@@ -554,11 +564,8 @@ protected:
         DeviceContext *dc, int x1, SegmentedLine &line, int width, int dashLength = 0, int gapLength = 0);
     void DrawHorizontalSegmentedLine(
         DeviceContext *dc, int y1, SegmentedLine &line, int width, int dashLength = 0, int gapLength = 0);
-    void DrawSmuflCode(
-        DeviceContext *dc, int x, int y, char32_t code, int staffSize, bool dimin, bool setBBGlyph = false);
-    // void DrawSmuflCodeWithCustomFont(DeviceContext *dc, const std::string &customFont, int x, int y, char32_t code,
-    //     int staffSize, bool dimin, bool setBBGlyph = false);
-
+    void DrawSmuflCode(DeviceContext *dc, int x, int y, char32_t code, int staffSize, bool dimin,
+        bool setBBGlyph = false, const std::string &fontName = "");
     void DrawThickBezierCurve(
         DeviceContext *dc, Point bezier[4], int thickness, int staffSize, int penWidth, PenStyle penStyle = PEN_SOLID);
     void DrawTextString(DeviceContext *dc, const std::u32string &str, TextDrawingParams &params);
@@ -568,7 +575,7 @@ protected:
     void DrawSmuflLine(DeviceContext *dc, Point orig, int length, int staffSize, bool dimin, char32_t fill,
         char32_t start = 0, char32_t end = 0);
     void DrawSmuflString(DeviceContext *dc, int x, int y, std::u32string s, data_HORIZONTALALIGNMENT alignment,
-        int staffSize = 100, bool dimin = false, bool setBBGlyph = false);
+        int staffSize = 100, bool dimin = false, bool setBBGlyph = false, const std::string &fontName = "");
     void DrawLyricString(DeviceContext *dc, const std::u32string &str, int staffSize = 100,
         std::optional<TextDrawingParams> params = std::nullopt);
     void DrawNotFilledEllipse(DeviceContext *dc, int x1, int y1, int x2, int y2, int lineThinkness);
@@ -587,13 +594,6 @@ protected:
         data_HORIZONTALALIGNMENT alignement = HORIZONTALALIGNMENT_left);
     ///@}
 
-    /**
-     * Calculate the ScoreDef width by taking into account its widest key signature.
-     * This is used in justifiation for anticipating the width of initial scoreDefs that are not drawn in the un-casted
-     * system.
-     */
-    void SetScoreDefDrawingWidth(DeviceContext *dc, ScoreDef *scoreDef);
-
 private:
     /**
      * @name Internal methods
@@ -604,7 +604,7 @@ private:
     std::u32string IntToTimeSigFigures(unsigned short number);
     std::u32string IntToSmuflFigures(unsigned short number, int offset);
     int NestedTuplets(Object *object);
-    int GetSylYRel(int verseN, Staff *staff, data_STAFFREL place);
+    int GetSylYRel(int verseN, Staff *staff, data_STAFFREL place, int voltaN = 1);
     int GetFYRel(F *f, Staff *staff);
     ///@}
 
@@ -719,9 +719,15 @@ protected:
     ScoreDef m_drawingScoreDef;
 
 private:
+    /** Convert a numeric MEI font size to Verovio drawing units. */
+    int ConvertFontSizeNumeric(const data_FONTSIZE &fontSize, int staffSize) const;
+
     //----------------//
     // Static members //
     //----------------//
+
+    /** Convert a font size in printer points to Verovio drawing units. */
+    static int ConvertFontPointSize(double pointSize);
 
     /** @name Internal values for storing temporary values for ligatures */
     ///@{

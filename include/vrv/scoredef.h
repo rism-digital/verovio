@@ -148,6 +148,11 @@ public:
     ///@}
 
     /**
+     * Overriding CloneReset() method to be called after copy / assignment calls.
+     */
+    void CloneReset() override;
+
+    /**
      * Check if a object is allowed as child.
      */
     bool IsSupportedChild(ClassId classId) override;
@@ -222,12 +227,10 @@ public:
     ///@}
 
     /**
-     * @name Set and get the scoreDef drawing width.
+     * Calculate the drawing width (clef and key sig) of the scoreDef: the widest key signature, with a G clef as
+     * the default clef width. The cast-off and the justification reserve it at the start of each system.
      */
-    ///@{
-    int GetDrawingWidth() const { return m_drawingWidth; }
-    void SetDrawingWidth(int drawingWidth);
-    ///@}
+    int CalcDrawingWidth(const Doc *doc) const;
 
     /**
      * @name Set and get the drawing label width.
@@ -236,6 +239,14 @@ public:
     int GetDrawingLabelsWidth() const { return m_drawingLabelsWidth; }
     void SetDrawingLabelsWidth(int width);
     void ResetDrawingLabelsWidth() { m_drawingLabelsWidth = 0; }
+    ///@}
+
+    /**
+     * @name Save, restore, or clear the cached layout
+     */
+    ///@{
+    void CacheLayout(bool restore = false);
+    void ResetCachedLayout() override;
     ///@}
 
     /**
@@ -252,9 +263,11 @@ public:
      * @name Set and get the custom tuning
      */
     ///@{
-    CustomTuning &GetCustomTuning() { return m_customTuning; }
-    const CustomTuning &GetCustomTuning() const { return m_customTuning; }
-    void SetCustomTuning(const CustomTuning &customTuning) { m_customTuning = customTuning; }
+    // CustomTuning &GetCustomTuning() { return m_customTuning; }
+    void ResetCustomTuning();
+    CustomTuning *GetCustomTuning() const { return m_customTuning; }
+    bool HasCustomTuning() const { return (m_customTuning != NULL); }
+    void SetCustomTuning(CustomTuning *customTuning);
     ///@}
 
     /**
@@ -273,6 +286,20 @@ public:
      * Add ossia staffDefs to the staffN staffDef (above or below)
      */
     void AddOssias(int staffN, const std::list<int>, bool above);
+
+    /**
+     * Update the meterSig or meterSigGrp of all staffDefs.
+     * If NULL, removes the current meterSig.
+     * Additional checks are performed to prevent empty meter signature.
+     */
+    void UpdateMeterSig(LayerElement *meterSigOrGrp);
+
+    /**
+     * Update the keySig of all staffDefs.
+     * If NULL, removes the current keySig.
+     * Additional checks are performed to prevent empty key signature.
+     */
+    void UpdateKeySig(KeySig *keySig);
 
     //----------//
     // Functors //
@@ -303,12 +330,12 @@ public:
 private:
     /** Flags for indicating whether labels need to be drawn or not */
     bool m_drawLabels;
-    /** Store the drawing width (clef and key sig) of the scoreDef */
-    int m_drawingWidth;
     /** Store the label drawing width of the scoreDef */
     int m_drawingLabelsWidth;
+    /** The cached labels width for caching the horizontal layout */
+    int m_cachedLabelsWidth;
     /** Custom tuning */
-    CustomTuning m_customTuning;
+    CustomTuning *m_customTuning;
 };
 
 } // namespace vrv

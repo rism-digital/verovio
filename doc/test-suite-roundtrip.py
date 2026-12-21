@@ -1,21 +1,25 @@
-# This script it expected to be run from ./bindings/python
+# This script can be run with an installed verovio package or from a CMake
+# build directory such as ./bindings/python.
 import argparse
 import json
 import os
 import sys
+from importlib import resources
+from pathlib import Path
 
-import lxml.etree as etree
+from lxml import etree
 from xmldiff.main import diff_trees as xmldiff
 
 # Add path for toolkit built in-place
-sys.path.append('.')
+sys.path.append('./verovio')
 import verovio
+from musicxml_export_tests import run_musicxml_export_tests
 
 ns = {'mei': 'http://www.music-encoding.org/ns/mei'}
 
 # Optional list for processing only listed test files
 # Files must be listed in a file passed with --shortlist, one by line
-# Ex. 'accid/accid-001.mei'
+# Ex. 'accid/accid-001-editorial.mei'
 shortlist: set | None = None
 
 test_options = {
@@ -29,13 +33,37 @@ if __name__ == '__main__':
     parser.add_argument('test_suite_dir')
     parser.add_argument('output_dir')
     parser.add_argument('--shortlist', nargs='?', default='')
+    parser.add_argument('--musicxml-schema', type=Path, default=os.environ.get('VEROVIO_MUSICXML_SCHEMA'),
+                        help='Local MusicXML 4.0 schema for validating the export tests')
     args = parser.parse_args()
 
     # version of the toolkit
     tk = verovio.toolkit(False)
-    print(f'Verovio {tk.getVersion()}')
+    print(f"Verovio {tk.getVersion()}")
 
-    tk.setResourcePath('../../data')
+    resource_path = None
+    source_tree_data = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "data"
+    )
+    package_data = resources.files(verovio) / "data"
+
+    # 1. Allow setting the resource path directly
+    if p := os.environ.get("VEROVIO_RESOURCE_PATH"):
+        resource_path = p
+    # 2. Try to auto-discover it from the package
+    elif package_data.is_dir():
+        resource_path = str(package_data)
+    # 3. Try to discover it from the external source tree.
+    elif os.path.isdir(source_tree_data):
+        resource_path = source_tree_data
+
+    # If no resource path is found, exit with an error.
+    if resource_path is None:
+        print("Could not discover resources path. Exiting.")
+        sys.exit(-1)
+
+    print(f"Setting resource path to {resource_path}")
+    tk.setResourcePath(resource_path)
 
     # look if we have a shortlist file and read it
     if len(args.shortlist) > 0:
@@ -46,29 +74,30 @@ if __name__ == '__main__':
     total_changes = 0
     log = []
 
-    test_suite_fpath = args.test_suite_dir.replace(r"\ ", " ")
+    suite_dir = Path(args.test_suite_dir.replace(r"\ ", " "))
     output_dir_fpath = args.output_dir.replace(r"\ ", " ")
-    path_out = args.output_dir
-    test_suite_directories = sorted(os.listdir(test_suite_fpath))
 
-    for test_file_directory in test_suite_directories:
-        testing_files_path = os.path.join(test_suite_fpath, test_file_directory)
-        if not (os.path.isdir(testing_files_path)):
+    for category in sorted(suite_dir.iterdir()):
+        test_file_directory = category.name
+        if test_file_directory.startswith('.') or not category.is_dir():
             continue
-
         # create the output directory if necessary
         output_files_path = os.path.join(output_dir_fpath, test_file_directory)
         if not (os.path.isdir(output_files_path)):
             os.mkdir(output_files_path)
 
-        testing_files = sorted(os.listdir(testing_files_path))
+        if test_file_directory == '_musicxml-export':
+            run_musicxml_export_tests(tk, category, Path(output_files_path),
+                                      shortlist, args.musicxml_schema)
+            continue
 
-        for test_file in testing_files:
+        for source in sorted(category.iterdir()):
+            test_file = source.name
             if shortlist and os.path.join(test_file_directory, test_file) not in shortlist:
                 continue
 
             # skip directories
-            if not (os.path.isfile(os.path.join(test_suite_fpath, test_file_directory, test_file))):
+            if not source.is_file():
                 continue
 
             # skip hidden files
@@ -80,7 +109,7 @@ if __name__ == '__main__':
                 continue
 
             # filenames (input MEI/XML and output SVG)
-            input_file = os.path.join(test_suite_fpath, test_file_directory, test_file)
+            input_file = str(source)
             verovio_output_file = os.path.join(output_dir_fpath, test_file_directory, f"{name}.mei")
 
             # parse the MEI file
@@ -123,6 +152,6 @@ if __name__ == '__main__':
             options = None
 
     if total_changes > 0:
-        with open(os.path.join(path_out, 'log.md'), 'a') as f:
-            f.write(f"\n\n{f"{total_changes} round-trip change(s) detected"}\n")
-            f.writelines((f"{ll}\n" for ll in log))
+        with open(os.path.join(output_dir_fpath, 'log.md'), 'a') as f:
+            f.write(f"\n\n{total_changes} round-trip change(s) detected\n")
+            f.writelines(f"{ll}\n" for ll in log)

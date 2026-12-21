@@ -52,11 +52,20 @@ public:
     std::string GetClassName() const override { return "accid"; }
     ///@}
 
+    /**
+     * Add an element (accid) to a accid.
+     * Only supported elements will be actually added to the child list.
+     */
+    bool IsSupportedChild(ClassId classId) override;
+
     /**  Delete the floating object (editorial accidental) on reset or deletion */
     void ClearFloatingObject();
 
     /** Init the accid floating object for editorial accidentals */
     void InitFloatingObject();
+
+    /** Init the display of accid.ges when the option is set */
+    void InitShowAccidGes();
 
     /** Return the floating object (NULL if not set) */
     AccidFloatingObject *GetFloatingObject() { return m_floatingObject; }
@@ -196,7 +205,7 @@ public:
     bool operator()(const Accid *first, const Accid *second) const
     {
         if (first->GetDrawingY() == second->GetDrawingY()) {
-            // with unissons, natural should always be the last accidental
+            // with unisons, natural should always be the last accidental
             return ((first->GetAccid() == ACCIDENTAL_WRITTEN_n) && (second->GetAccid() != ACCIDENTAL_WRITTEN_n));
         }
         else {

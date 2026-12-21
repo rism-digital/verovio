@@ -58,6 +58,7 @@ class DivLine;
 class DurationInterface;
 class Dynam;
 class Ending;
+class Episema;
 class Expan;
 class Expansion;
 class F;
@@ -117,6 +118,8 @@ class Page;
 class PageElement;
 class PageMilestoneEnd;
 class Pages;
+class Part;
+class Parts;
 class Pb;
 class Pedal;
 class PgFoot;
@@ -137,8 +140,10 @@ class Rend;
 class RepeatMark;
 class Rest;
 class Restore;
+class Refrain;
 class RunningElement;
 class Score;
+class ScoreOrPartElement;
 class ScoreDef;
 class ScoreDefElement;
 class ScoreDefInterface;
@@ -149,6 +154,7 @@ class Slur;
 class Space;
 class Staff;
 class Stem;
+class Strophicus;
 class Subst;
 class Supplied;
 class Surface;
@@ -176,7 +182,9 @@ class Tuning;
 class Turn;
 class Tuplet;
 class Unclear;
+class Volta;
 class Verse;
+class LyricElement;
 class Zone;
 
 // Helper enums
@@ -345,6 +353,9 @@ private:
     ///@{
     void WriteMdiv(pugi::xml_node currentNode, Mdiv *mdiv);
     void WritePages(pugi::xml_node currentNode, Pages *pages);
+    void WriteParts(pugi::xml_node currentNode, Parts *parts);
+    void WriteScoreOrPartElement(pugi::xml_node currentNode, ScoreOrPartElement *scoreOrPartElement);
+    void WritePart(pugi::xml_node currentNode, Part *part);
     void WriteScore(pugi::xml_node currentNode, Score *score);
     ///@}
 
@@ -407,6 +418,7 @@ private:
     void WriteCustos(pugi::xml_node currentNode, Custos *custos);
     void WriteDivLine(pugi::xml_node currentNode, DivLine *divLine);
     void WriteDot(pugi::xml_node currentNode, Dot *dot);
+    void WriteEpisema(pugi::xml_node currentNode, Episema *episema);
     void WriteFTrem(pugi::xml_node currentNode, FTrem *fTrem);
     void WriteGenericLayerElement(pugi::xml_node currentNode, GenericLayerElement *element);
     void WriteGraceGrp(pugi::xml_node currentNode, GraceGrp *graceGrp);
@@ -430,6 +442,7 @@ private:
     void WritePlica(pugi::xml_node currentNode, Plica *plica);
     void WriteProport(pugi::xml_node currentNode, Proport *proport);
     void WriteQuilisma(pugi::xml_node currentNode, Quilisma *quilisma);
+    void WriteStrophicus(pugi::xml_node currentNode, Strophicus *strophicus);
     void WriteRest(pugi::xml_node currentNode, Rest *rest);
     void WriteSpace(pugi::xml_node currentNode, Space *space);
     void WriteStem(pugi::xml_node currentNode, Stem *stem);
@@ -519,7 +532,10 @@ private:
      * @name Methods for writing other mei elements
      */
     ///@{
+    void WriteRefrain(pugi::xml_node currentNode, Refrain *refrain);
+    void WriteVolta(pugi::xml_node currentNode, Volta *volta);
     void WriteVerse(pugi::xml_node currentNode, Verse *verse);
+    void WriteLyricElement(pugi::xml_node currentNode, LyricElement *lyricElement);
     void WriteSyl(pugi::xml_node currentNode, Syl *syl);
     void WriteZone(pugi::xml_node currentNode, Zone *zone);
     void WriteSurface(pugi::xml_node currentNode, Surface *surface);
@@ -577,6 +593,12 @@ private:
 
 public:
     //
+protected:
+    /** Current xml element */
+    pugi::xml_node m_currentNode;
+    /** Xml node stack */
+    std::list<pugi::xml_node> m_nodeStack;
+
 private:
     /** The number of spaces for the indentation */
     int m_indent;
@@ -589,11 +611,6 @@ private:
 
     /** The document node */
     pugi::xml_node m_mei;
-
-    /** Current xml element */
-    pugi::xml_node m_currentNode;
-    /** Xml node stack */
-    std::list<pugi::xml_node> m_nodeStack;
     /** Boundary objects which are merged into one xml element */
     std::stack<Object *> m_boundaries;
     /** The object stack */
@@ -620,6 +637,30 @@ private:
 };
 
 //----------------------------------------------------------------------------
+// MEIOutputExtended
+//----------------------------------------------------------------------------
+
+/**
+ * Extended MEIOutput for partial exports.
+ */
+class MEIOutputExtended : public MEIOutput {
+public:
+    /** @name Constructors and destructor */
+    ///@{
+    MEIOutputExtended(Doc *doc);
+    ///@}
+
+    nlohmann::json ExportScoreDef();
+    nlohmann::json ExportStaffGrp(ScoreDef *scoreDef);
+    nlohmann::json ExportStaffDef(ScoreDef *scoreDef, int staffN);
+    nlohmann::json ExportMeterSig(ScoreDef *scoreDef);
+    nlohmann::json ExportKeySig(ScoreDef *scoreDef);
+
+private:
+    nlohmann::json ToJson(const pugi::xml_document &doc);
+};
+
+//----------------------------------------------------------------------------
 // MEIInput
 //----------------------------------------------------------------------------
 
@@ -641,6 +682,22 @@ public:
      */
     void SetDeserializing(bool deserializing) { m_deserializing = deserializing; }
 
+protected:
+    /**
+     * @name Methods available in inheriting classes
+     */
+    ///@{
+    bool ReadScoreDefExt(Object *parent, pugi::xml_node scoreDef) { return this->ReadScoreDef(parent, scoreDef); }
+    bool ReadStaffGrpExt(Object *parent, pugi::xml_node staffGrp) { return this->ReadStaffGrp(parent, staffGrp); }
+    bool ReadStaffDefExt(Object *parent, pugi::xml_node staffDef) { return this->ReadStaffDef(parent, staffDef); }
+    bool ReadMeterSigExt(Object *parent, pugi::xml_node meterSig) { return this->ReadMeterSig(parent, meterSig); }
+    bool ReadMeterSigGrpExt(Object *parent, pugi::xml_node meterSigGrp)
+    {
+        return this->ReadMeterSigGrp(parent, meterSigGrp);
+    }
+    bool ReadKeySigExt(Object *parent, pugi::xml_node keySig) { return this->ReadKeySig(parent, keySig); }
+    ///@}
+
 private:
     bool ReadDoc(pugi::xml_node root);
     bool ReadIncipits(pugi::xml_node root);
@@ -648,6 +705,9 @@ private:
     ///@{
     bool ReadMdiv(Object *parent, pugi::xml_node parentNode, bool isVisible);
     bool ReadMdivChildren(Object *parent, pugi::xml_node parentNode, bool isVisible);
+    bool ReadParts(Object *parent, pugi::xml_node parentNode);
+    bool ReadPartsChildren(Object *parent, pugi::xml_node parentNode);
+    bool ReadPart(Object *parent, pugi::xml_node parentNode);
     bool ReadScore(Object *parent, pugi::xml_node parentNode);
     bool ReadScoreScoreDef(Object *parent, pugi::xml_node parentNode);
     ///@}
@@ -660,6 +720,7 @@ private:
     bool ReadPage(Object *parent, pugi::xml_node parentNode);
     bool ReadPageChildren(Object *parent, pugi::xml_node parentNode);
     bool ReadPageMilestoneEnd(Object *parent, pugi::xml_node milestoneEnd);
+    bool ReadScoreOrPartChildren(Object *parent, pugi::xml_node parentNode);
     bool ReadSystem(Object *parent, pugi::xml_node system);
     bool ReadSystemChildren(Object *parent, pugi::xml_node parentNode);
     bool ReadSystemMilestoneEnd(Object *parent, pugi::xml_node milestoneEnd);
@@ -738,6 +799,7 @@ private:
     bool ReadCustos(Object *parent, pugi::xml_node custos);
     bool ReadDivLine(Object *parent, pugi::xml_node divLine);
     bool ReadDot(Object *parent, pugi::xml_node dot);
+    bool ReadEpisema(Object *parent, pugi::xml_node episema);
     bool ReadFTrem(Object *parent, pugi::xml_node fTrem);
     bool ReadGenericLayerElement(Object *parent, pugi::xml_node element);
     bool ReadGraceGrp(Object *parent, pugi::xml_node graceGrp);
@@ -761,15 +823,19 @@ private:
     bool ReadPlica(Object *parent, pugi::xml_node plica);
     bool ReadProport(Object *parent, pugi::xml_node proport);
     bool ReadQuilisma(Object *parent, pugi::xml_node quilisma);
+    bool ReadRefrain(Object *parent, pugi::xml_node refrain);
     bool ReadRest(Object *parent, pugi::xml_node rest);
     bool ReadSpace(Object *parent, pugi::xml_node space);
     bool ReadStem(Object *parent, pugi::xml_node stem);
+    bool ReadStrophicus(Object *parent, pugi::xml_node strophicus);
     bool ReadSyl(Object *parent, pugi::xml_node syl);
     bool ReadSyllable(Object *parent, pugi::xml_node syllable);
     bool ReadTabDurSym(Object *parent, pugi::xml_node tabDurSym);
     bool ReadTabGrp(Object *parent, pugi::xml_node tabGrp);
     bool ReadTuplet(Object *parent, pugi::xml_node tuplet);
+    bool ReadVolta(Object *parent, pugi::xml_node volta);
     bool ReadVerse(Object *parent, pugi::xml_node verse);
+    void ReadLyricElement(pugi::xml_node element, LyricElement *lyricElement);
     ///@}
 
     /**
@@ -863,6 +929,7 @@ private:
     bool ReadTextLayoutElement(pugi::xml_node element, TextLayoutElement *object);
     bool ReadRunningElement(pugi::xml_node element, RunningElement *object);
     bool ReadScoreDefElement(pugi::xml_node element, ScoreDefElement *object);
+    bool ReadScoreOrPartElement(pugi::xml_node element, ScoreOrPartElement *object);
     bool ReadSystemElement(pugi::xml_node element, SystemElement *object);
     bool ReadTextElement(pugi::xml_node element, TextElement *object);
 
@@ -918,7 +985,7 @@ private:
      * The data is read into an object, which is then converted to page-based MEI.
      * See MEIInput::ReadDoc, Doc::CreateScoreBuffer and Doc::ConvertToPageBasedDoc
      */
-    bool ReadScoreBasedMei(pugi::xml_node element, Score *parent);
+    bool ReadScoreBasedMei(pugi::xml_node element, ScoreOrPartElement *parent);
 
     /**
      * @name Various methods for reading / converting values.
@@ -969,16 +1036,17 @@ private:
 
 public:
     //
+protected:
+    /**
+     * The version of the file being read
+     */
+    meiVersion_MEIVERSION m_meiversion;
+
 private:
     /**
      * The full filename of the file being read
      */
     std::string m_filename;
-
-    /**
-     * The version of the file being read
-     */
-    meiVersion_MEIVERSION m_meiversion;
 
     /**
      * A flag indicating wheather we are reading page-based or score-based MEI
@@ -1017,6 +1085,34 @@ private:
      * A static array for storing the implemented editorial elements
      */
     static const std::vector<std::string> s_editorialElementNames;
+};
+
+//----------------------------------------------------------------------------
+// MEIInputExtended
+//----------------------------------------------------------------------------
+
+/**
+ * Extended MEIInput for partial import.
+ */
+class MEIInputExtended : public MEIInput {
+public:
+    /** @name Constructors and destructor */
+    ///@{
+    MEIInputExtended(Doc *doc);
+    ///@}
+
+    void ImportScoreDef(const nlohmann::json &scoreDef);
+
+    void ImportStaffGrp(const nlohmann::json &staffGrp, ScoreDef *scoreDef);
+
+    void ImportStaffDef(const nlohmann::json &staffDef, ScoreDef *scoreDef, int staffN);
+
+    void ImportMeterSigOrGrpIntoLayer(Layer *layer, const nlohmann::json &meterSig);
+
+    void ImportKeySigIntoLayer(Layer *layer, const nlohmann::json &keySig);
+
+private:
+    pugi::xml_document FromJson(const nlohmann::json &json);
 };
 
 } // namespace vrv

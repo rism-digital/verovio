@@ -158,6 +158,7 @@ public:
     virtual ~TupletBracket();
     void Reset() override;
     std::string GetClassName() const override { return "tupletBracket"; }
+    Object *Clone() const override { return new TupletBracket(*this); }
     ///@}
 
     /**
@@ -173,6 +174,14 @@ public:
     void SetDrawingYRelLeft(int drawingYRelLeft) { m_drawingYRelLeft = drawingYRelLeft; }
     int GetDrawingYRelRight() const { return m_drawingYRelRight; }
     void SetDrawingYRelRight(int drawingYRelRight) { m_drawingYRelRight = drawingYRelRight; }
+    ///@}
+
+    /**
+     * @name Save, restore, or clear the cached layout
+     */
+    ///@{
+    void CacheLayout(bool restore = false) override;
+    void ResetCachedLayout() override;
     ///@}
 
     /**
@@ -236,6 +245,13 @@ private:
     int m_drawingYRelRight = 0;
     /** A pointer to the num with which the TupletBracket is aligned (if any) */
     TupletNum *m_alignedNum;
+    /**
+     * @name The cached XRel shifts for caching the horizontal layout
+     */
+    ///@{
+    int m_cachedXRelLeft;
+    int m_cachedXRelRight;
+    ///@}
 };
 
 //----------------------------------------------------------------------------
@@ -257,6 +273,7 @@ public:
     virtual ~TupletNum();
     void Reset() override;
     std::string GetClassName() const override { return "tupletNum"; }
+    Object *Clone() const override { return new TupletNum(*this); }
     ///@}
 
     /**
@@ -280,6 +297,14 @@ public:
     void SetAlignedBracket(TupletBracket *alignedBracket);
     ///@}
 
+    /**
+     * @name Save, restore, or clear the cached layout
+     */
+    ///@{
+    void CacheLayout(bool restore = false) override;
+    void ResetCachedLayout() override;
+    ///@}
+
     //----------//
     // Functors //
     //----------//
@@ -301,6 +326,8 @@ public:
 private:
     /** A pointer to the bracket with which the TupletNum is aligned (if any) */
     TupletBracket *m_alignedBracket;
+    /** The cached aligned bracket for caching the horizontal layout */
+    TupletBracket *m_cachedAlignedBracket;
 };
 
 } // namespace vrv

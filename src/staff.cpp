@@ -10,6 +10,7 @@
 //----------------------------------------------------------------------------
 
 #include <cassert>
+#include <cmath>
 #include <iterator>
 #include <vector>
 
@@ -178,13 +179,6 @@ bool Staff::AddChildAdditionalCheck(Object *child)
 
 int Staff::GetDrawingX() const
 {
-    if (this->HasFacs()) {
-        const Doc *doc = vrv_cast<const Doc *>(this->GetFirstAncestor(DOC));
-        assert(doc);
-        if (doc->IsFacs()) {
-            return FacsimileInterface::GetDrawingX();
-        }
-    }
     return Object::GetDrawingX();
 }
 
@@ -209,7 +203,7 @@ double Staff::GetDrawingRotate() const
     if (this->HasFacs()) {
         const Doc *doc = vrv_cast<const Doc *>(this->GetFirstAncestor(DOC));
         assert(doc);
-        if (doc->IsFacs() || doc->IsTranscription()) {
+        if (doc->IsFacTranscription()) {
             return FacsimileInterface::GetDrawingRotate();
         }
     }
@@ -221,7 +215,7 @@ void Staff::AdjustDrawingStaffSize()
     if (this->HasFacs()) {
         Doc *doc = vrv_cast<Doc *>(this->GetFirstAncestor(DOC));
         assert(doc);
-        if (doc->IsFacs() || doc->IsNeumeLines()) {
+        if (doc->IsNeumeLines()) {
             double rotate = this->GetDrawingRotate();
             Zone *zone = this->GetZone();
             assert(zone);
@@ -234,9 +228,9 @@ void Staff::AdjustDrawingStaffSize()
 
 int Staff::GetDrawingStaffNotationSize() const
 {
-    if (this->IsTabLuteGerman()) return m_drawingStaffSize / GERMAN_TAB_STAFF_RATIO;
+    if (this->IsTabLuteGerman()) return std::round(m_drawingStaffSize / GERMAN_TAB_STAFF_RATIO);
 
-    return (this->IsTablature()) ? m_drawingStaffSize / TABLATURE_STAFF_RATIO : m_drawingStaffSize;
+    return (this->IsTablature()) ? std::round(m_drawingStaffSize / TABLATURE_STAFF_RATIO) : m_drawingStaffSize;
 }
 
 bool Staff::DrawingIsVisible() const
@@ -262,8 +256,7 @@ bool Staff::IsMensural() const
 
 bool Staff::IsNeume() const
 {
-    bool isNeume = (m_drawingNotationType == NOTATIONTYPE_neume);
-    return isNeume;
+    return IsNeumeType(m_drawingNotationType);
 }
 
 bool Staff::IsTablature() const

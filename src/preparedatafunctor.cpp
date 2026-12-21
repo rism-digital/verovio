@@ -24,16 +24,20 @@
 #include "hairpin.h"
 #include "harm.h"
 #include "layer.h"
+#include "lyricelement.h"
 #include "mrpt.h"
+#include "mspace.h"
 #include "pedal.h"
 #include "plistinterface.h"
 #include "reh.h"
 #include "repeatmark.h"
 #include "rest.h"
 #include "runningelement.h"
-#include "score.h"
+#include "scoreorpartelement.h"
 #include "section.h"
+#include "space.h"
 #include "staff.h"
+#include "staffdef.h"
 #include "stem.h"
 #include "syl.h"
 #include "symboltable.h"
@@ -45,6 +49,7 @@
 #include "tuplet.h"
 #include "turn.h"
 #include "verse.h"
+#include "volta.h"
 #include "vrv.h"
 
 //----------------------------------------------------------------------------
@@ -60,10 +65,13 @@ PrepareDataInitializationFunctor::PrepareDataInitializationFunctor(Doc *doc) : D
 FunctorCode PrepareDataInitializationFunctor::VisitAccid(Accid *accid)
 {
     // Call parent one too
-    this->VisitObject(accid);
+    this->VisitLayerElement(accid);
 
     if (accid->GetFunc() == accidLog_FUNC_edit) {
         accid->InitFloatingObject();
+    }
+    if (accid->HasAccidGes() && m_doc->GetOptions()->m_showHidden.GetValue()) {
+        accid->InitShowAccidGes();
     }
     accid->Modify();
 
@@ -85,10 +93,10 @@ FunctorCode PrepareDataInitializationFunctor::VisitDiv(Div *div)
 FunctorCode PrepareDataInitializationFunctor::VisitChord(Chord *chord)
 {
     // Call parent one too
-    this->VisitObject(chord);
+    this->VisitLayerElement(chord);
 
     if (chord->HasEmptyList()) {
-        LogWarning("Chord '%s' has no child note - a default note is added", chord->GetID().c_str());
+        LogWarning("Chord '{}' has no child note - a default note is added", chord->GetID());
         Note *rescueNote = new Note();
         chord->AddChild(rescueNote);
     }
@@ -110,10 +118,23 @@ FunctorCode PrepareDataInitializationFunctor::VisitFloatingObject(FloatingObject
 FunctorCode PrepareDataInitializationFunctor::VisitKeySig(KeySig *keySig)
 {
     // Call parent one too
-    this->VisitObject(keySig);
+    this->VisitLayerElement(keySig);
 
     // Clear and regenerate attribute children
     keySig->GenerateKeyAccidAttribChildren();
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode PrepareDataInitializationFunctor::VisitMSpace(MSpace *mSpace)
+{
+    // Call parent one too
+    this->VisitLayerElement(mSpace);
+
+    if (m_doc->GetOptions()->m_showHidden.GetValue()) {
+        mSpace->InitShowMSpace();
+    }
+    mSpace->Modify();
 
     return FUNCTOR_CONTINUE;
 }
@@ -133,15 +154,28 @@ FunctorCode PrepareDataInitializationFunctor::VisitRepeatMark(RepeatMark *repeat
     return FUNCTOR_CONTINUE;
 }
 
-FunctorCode PrepareDataInitializationFunctor::VisitScore(Score *score)
+FunctorCode PrepareDataInitializationFunctor::VisitScoreOrPartElement(ScoreOrPartElement *scoreOrPart)
 {
     // Call parent one too
-    this->VisitPageElement(score);
+    this->VisitPageElement(scoreOrPart);
 
-    assert(score->GetScoreDef());
+    assert(scoreOrPart->GetScoreDef());
 
     // Evaluate functor on scoreDef
-    score->GetScoreDef()->Process(*this);
+    scoreOrPart->GetScoreDef()->Process(*this);
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode PrepareDataInitializationFunctor::VisitSpace(Space *space)
+{
+    // Call parent one too
+    this->VisitLayerElement(space);
+
+    if (m_doc->GetOptions()->m_showHidden.GetValue()) {
+        space->InitShowSpace();
+    }
+    space->Modify();
 
     return FUNCTOR_CONTINUE;
 }
@@ -219,7 +253,7 @@ FunctorCode PrepareCueSizeFunctor::VisitLayerElement(LayerElement *layerElement)
             if (note) accid->SetDrawingCueSize(note->GetDrawingCueSize());
         }
     }
-    else if (layerElement->Is({ ARTIC, DOTS, FLAG, STEM })) {
+    else if (layerElement->IsAnyOf(std::array{ ARTIC, DOTS, FLAG, STEM })) {
         Note *note = vrv_cast<Note *>(layerElement->GetFirstAncestor(NOTE, MAX_NOTE_DEPTH));
         if (note)
             layerElement->SetDrawingCueSize(note->GetDrawingCueSize());
@@ -269,16 +303,16 @@ FunctorCode PrepareCrossStaffFunctor::VisitLayerElement(LayerElement *layerEleme
     AttNIntegerComparison comparisonFirst(STAFF, crossElement->GetStaff().at(0));
     layerElement->m_crossStaff = vrv_cast<Staff *>(m_currentMeasure->FindDescendantByComparison(&comparisonFirst, 1));
     if (!layerElement->m_crossStaff) {
-        LogWarning("Could not get the cross staff reference '%d' for element '%s'", crossElement->GetStaff().at(0),
-            layerElement->GetID().c_str());
+        LogWarning("Could not get the cross staff reference '{}' for element '{}'", crossElement->GetStaff().at(0),
+            layerElement->GetID());
         return FUNCTOR_CONTINUE;
     }
 
     Staff *parentStaff = layerElement->GetAncestorStaff();
     // Check if we have a cross-staff to itself...
     if (layerElement->m_crossStaff == parentStaff) {
-        LogWarning("The cross staff reference '%d' for element '%s' seems to be identical to the parent staff",
-            crossElement->GetStaff().at(0), layerElement->GetID().c_str());
+        LogWarning("The cross staff reference '{}' for element '{}' seems to be identical to the parent staff",
+            crossElement->GetStaff().at(0), layerElement->GetID());
         layerElement->m_crossStaff = NULL;
         return FUNCTOR_CONTINUE;
     }
@@ -300,8 +334,8 @@ FunctorCode PrepareCrossStaffFunctor::VisitLayerElement(LayerElement *layerEleme
     }
     if (!layerElement->m_crossLayer) {
         // Nothing we can do
-        LogWarning("Could not get the layer with cross-staff reference '%d' for element '%s'",
-            crossElement->GetStaff().at(0), layerElement->GetID().c_str());
+        LogWarning("Could not get the layer with cross-staff reference '{}' for element '{}'",
+            crossElement->GetStaff().at(0), layerElement->GetID());
         layerElement->m_crossStaff = NULL;
     }
     else {
@@ -333,7 +367,7 @@ FunctorCode PrepareCrossStaffFunctor::VisitLayerElementEnd(LayerElement *layerEl
             m_currentCrossLayer = NULL;
         }
     }
-    else if (layerElement->Is({ BEAM, BTREM, FTREM, TUPLET })) {
+    else if (layerElement->IsAnyOf(std::array{ BEAM, BTREM, FTREM, TUPLET })) {
         // For other elements (e.g., beams, tuplets) check if all their child duration elements are cross-staff
         // If yes, make them cross-staff themselves.
         ListOfObjects durations;
@@ -382,11 +416,11 @@ PrepareAltSymFunctor::PrepareAltSymFunctor() : Functor()
 
 FunctorCode PrepareAltSymFunctor::VisitObject(Object *object)
 {
-    if (object->Is(SCORE)) {
-        Score *score = vrv_cast<Score *>(object);
-        assert(score);
-        assert(score->GetScoreDef());
-        m_symbolTable = vrv_cast<SymbolTable *>(score->GetScoreDef()->FindDescendantByType(SYMBOLTABLE));
+    if (object->IsScoreOrPartElement()) {
+        ScoreOrPartElement *scoreOrPart = vrv_cast<ScoreOrPartElement *>(object);
+        assert(scoreOrPart);
+        assert(scoreOrPart->GetScoreDef());
+        m_symbolTable = vrv_cast<SymbolTable *>(scoreOrPart->GetScoreDef()->FindDescendantByType(SYMBOLTABLE));
     }
 
     if (object->HasInterface(INTERFACE_ALT_SYM)) {
@@ -472,8 +506,8 @@ FunctorCode PrepareLinkingFunctor::VisitObject(Object *object)
             // Issue a warning if classes of object and sameas do not match
             Object *owner = dynamic_cast<Object *>(j->second);
             if (owner && (owner->GetClassId() != object->GetClassId())) {
-                LogWarning("%s with @xml:id %s has @sameas to an element of class %s.", owner->GetClassName().c_str(),
-                    owner->GetID().c_str(), object->GetClassName().c_str());
+                LogWarning("{} with @xml:id {} has @sameas to an element of class {}.", owner->GetClassName(),
+                    owner->GetID(), object->GetClassName());
             }
         }
         m_sameasIDPairs.erase(r2.first, r2.second);
@@ -541,7 +575,8 @@ FunctorCode PreparePlistFunctor::VisitObject(Object *object)
         }
     }
     else {
-        if (!object->IsLayerElement() && !object->Is({ ENDING, EXPANSION, SECTION })) return FUNCTOR_CONTINUE;
+        if (!object->IsLayerElement() && !object->IsAnyOf(std::array{ ENDING, EXPANSION, SECTION }))
+            return FUNCTOR_CONTINUE;
 
         const std::string &id = object->GetID();
         for (auto it = m_plistObjectIDPairs.begin(); it != m_plistObjectIDPairs.end();) {
@@ -590,9 +625,9 @@ FunctorCode PrepareDurationFunctor::VisitLayerElement(LayerElement *layerElement
     return FUNCTOR_CONTINUE;
 }
 
-FunctorCode PrepareDurationFunctor::VisitScore(Score *score)
+FunctorCode PrepareDurationFunctor::VisitScoreOrPartElement(ScoreOrPartElement *scoreOrPart)
 {
-    ScoreDef *scoreDef = score->GetScoreDef();
+    ScoreDef *scoreDef = scoreOrPart->GetScoreDef();
     if (scoreDef) {
         scoreDef->Process(*this);
     }
@@ -656,7 +691,9 @@ FunctorCode PrepareTimePointingFunctor::VisitLayerElement(LayerElement *layerEle
     if (layerElement->IsScoreDefElement()) return FUNCTOR_SIBLINGS;
 
     // Do not look for tstamp pointing to these
-    if (layerElement->Is({ ARTIC, BEAM, FLAG, TUPLET, STEM, VERSE })) return FUNCTOR_CONTINUE;
+    if (layerElement->IsAnyOf(std::array{ ARTIC, BEAM, FLAG, REFRAIN, TUPLET, STEM, VERSE })) {
+        return FUNCTOR_CONTINUE;
+    }
 
     ListOfPointingInterClassIdPairs::iterator iter = m_timePointingInterfaces.begin();
     while (iter != m_timePointingInterfaces.end()) {
@@ -675,8 +712,8 @@ FunctorCode PrepareTimePointingFunctor::VisitLayerElement(LayerElement *layerEle
 FunctorCode PrepareTimePointingFunctor::VisitMeasureEnd(Measure *measure)
 {
     if (!m_timePointingInterfaces.empty()) {
-        LogWarning("%d time pointing element(s) could not be matched in measure %s", m_timePointingInterfaces.size(),
-            measure->GetID().c_str());
+        LogWarning("{} time pointing element(s) could not be matched in measure {}", m_timePointingInterfaces.size(),
+            measure->GetID());
     }
 
     ListOfPointingInterClassIdPairs::iterator iter = m_timePointingInterfaces.begin();
@@ -722,7 +759,9 @@ FunctorCode PrepareTimeSpanningFunctor::VisitLayerElement(LayerElement *layerEle
     if (layerElement->IsScoreDefElement()) return FUNCTOR_SIBLINGS;
 
     // Do not look for tstamp pointing to these
-    if (layerElement->Is({ ARTIC, BEAM, FLAG, TUPLET, STEM, VERSE })) return FUNCTOR_CONTINUE;
+    if (layerElement->IsAnyOf(std::array{ ARTIC, BEAM, FLAG, REFRAIN, TUPLET, STEM, VERSE })) {
+        return FUNCTOR_CONTINUE;
+    }
 
     ListOfSpanningInterOwnerPairs::iterator iter = m_timeSpanningInterfaces.begin();
     while (iter != m_timeSpanningInterfaces.end()) {
@@ -934,46 +973,146 @@ FunctorCode PrepareTimestampsFunctor::VisitMeasureEnd(Measure *measure)
 // PreparePedalsFunctor
 //----------------------------------------------------------------------------
 
-PreparePedalsFunctor::PreparePedalsFunctor(Doc *doc) : DocFunctor(doc) {}
-
-FunctorCode PreparePedalsFunctor::VisitMeasureEnd(Measure *measure)
+PreparePedalsFunctor::PreparePedalsFunctor(Doc *doc) : DocFunctor(doc)
 {
-    // Match down and up pedal lines
-    using PedalIter = std::list<Pedal *>::iterator;
-    PedalIter iter = m_pedalLines.begin();
-    while (iter != m_pedalLines.end()) {
-        if ((*iter)->GetDir() != pedalLog_DIR_down) {
-            ++iter;
-            continue;
-        }
-        PedalIter up = std::find_if(m_pedalLines.begin(), m_pedalLines.end(), [&iter](Pedal *pedal) {
-            return (((*iter)->GetStaff() == pedal->GetStaff()) && (pedal->GetDir() != pedalLog_DIR_down));
-        });
-        if (up != m_pedalLines.end()) {
-            (*iter)->SetEnd((*up)->GetStart());
-            if ((*up)->GetDir() == pedalLog_DIR_bounce) {
-                (*iter)->EndsWithBounce(true);
-            }
-            m_pedalLines.erase(up);
-            iter = m_pedalLines.erase(iter);
-        }
-        else {
-            ++iter;
-        }
-    }
-
-    return FUNCTOR_CONTINUE;
+    m_nextGrpId = 0;
+    m_drawingPedalStyle = PEDALSTYLE_NONE;
 }
 
 FunctorCode PreparePedalsFunctor::VisitPedal(Pedal *pedal)
 {
     if (!pedal->HasDir()) return FUNCTOR_CONTINUE;
 
-    System *system = vrv_cast<System *>(pedal->GetFirstAncestor(SYSTEM));
-    assert(system);
-    data_PEDALSTYLE form = pedal->GetPedalForm(m_doc, system);
-    if ((form == PEDALSTYLE_line) || (form == PEDALSTYLE_pedline)) {
-        m_pedalLines.push_back(pedal);
+    data_PEDALSTYLE style = static_cast<data_PEDALSTYLE>(m_doc->GetOptions()->m_pedalStyle.GetValue());
+    if (style == PEDALSTYLE_NONE) {
+        if (pedal->HasForm()) {
+            style = pedal->GetForm();
+        }
+        else {
+            style = m_drawingPedalStyle;
+            if (!m_drawingPedalStyleForStaffN.empty()) {
+                int staffN = 0;
+                if (pedal->HasStaff()) {
+                    staffN = pedal->GetStaff().at(0);
+                }
+                else if (pedal->GetStart()) {
+                    const Staff *staff = pedal->GetStart()->GetAncestorStaff(RESOLVE_CROSS_STAFF, false);
+                    if (staff) staffN = staff->GetN();
+                }
+                if (m_drawingPedalStyleForStaffN.contains(staffN)) {
+                    style = m_drawingPedalStyleForStaffN.at(staffN);
+                }
+            }
+        }
+    }
+    pedal->SetDrawingStyle(style);
+
+    if (!pedal->GetStart() || pedal->GetEnd() || pedal->HasEndid() || pedal->HasTstamp2()) {
+        return FUNCTOR_CONTINUE;
+    }
+    if ((style != PEDALSTYLE_line) && (style != PEDALSTYLE_pedline)) return FUNCTOR_CONTINUE;
+
+    std::vector<int> staffNs = pedal->GetStaff();
+    if (staffNs.empty()) {
+        const Staff *staff = pedal->GetStart()->GetAncestorStaff(RESOLVE_CROSS_STAFF, false);
+        if (staff) staffNs.push_back(staff->GetN());
+    }
+
+    const PedalKey key(staffNs, pedal->GetFunc());
+    ActivePedalSegment &active = m_activePedals[key];
+
+    switch (pedal->GetDir()) {
+        case pedalLog_DIR_down:
+            if (active.pedal && (active.pedal->GetDir() == pedalLog_DIR_half)) {
+                if (active.pedal->GetStart() != pedal->GetStart()) {
+                    active.pedal->SetEnd(pedal->GetStart());
+                    active.pedal->SetEndJoint(PedalLineJoint::Step);
+                    pedal->SetStartJoint(PedalLineJoint::Step);
+                }
+            }
+            else {
+                if (active.pedal && (active.pedal->GetStart() != pedal->GetStart())) {
+                    active.pedal->SetEnd(pedal->GetStart());
+                }
+                active.grpId = ++m_nextGrpId;
+            }
+            if (!pedal->HasVgrp()) pedal->SetDrawingGrpId(active.grpId);
+            active.pedal = pedal;
+            break;
+        case pedalLog_DIR_half:
+            if (active.pedal) {
+                if (active.pedal->GetStart() != pedal->GetStart()) {
+                    active.pedal->SetEnd(pedal->GetStart());
+                    const PedalLineJoint joint = (active.pedal->GetDir() == pedalLog_DIR_half)
+                        ? PedalLineJoint::Connected
+                        : PedalLineJoint::Step;
+                    active.pedal->SetEndJoint(joint);
+                    pedal->SetStartJoint(joint);
+                }
+            }
+            else {
+                active.grpId = ++m_nextGrpId;
+            }
+            if (!pedal->HasVgrp()) pedal->SetDrawingGrpId(active.grpId);
+            active.pedal = pedal;
+            break;
+        case pedalLog_DIR_bounce:
+            if (active.pedal) {
+                if (active.pedal->GetStart() != pedal->GetStart()) {
+                    active.pedal->SetEnd(pedal->GetStart());
+                    active.pedal->SetEndJoint(PedalLineJoint::Bounce);
+                    pedal->SetStartJoint(PedalLineJoint::Bounce);
+                }
+            }
+            else {
+                pedal->SetStartJoint(PedalLineJoint::Bounce);
+                active.grpId = ++m_nextGrpId;
+            }
+            if (!pedal->HasVgrp()) pedal->SetDrawingGrpId(active.grpId);
+            active.pedal = pedal;
+            break;
+        case pedalLog_DIR_up:
+            if (active.pedal) {
+                if (active.pedal->GetStart() != pedal->GetStart()) {
+                    active.pedal->SetEnd(pedal->GetStart());
+                }
+                if (!pedal->HasVgrp()) pedal->SetDrawingGrpId(active.grpId);
+                active.pedal = NULL;
+                active.grpId = 0;
+            }
+            break;
+        default: break;
+    }
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode PreparePedalsFunctor::VisitScoreDef(ScoreDef *scoreDef)
+{
+    if (scoreDef->HasPedalStyle()) {
+        m_drawingPedalStyle = scoreDef->GetPedalStyle();
+        m_drawingPedalStyleForStaffN.clear();
+    }
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode PreparePedalsFunctor::VisitScoreOrPartElement(ScoreOrPartElement *scoreOrPart)
+{
+    m_drawingPedalStyle = PEDALSTYLE_NONE;
+    m_drawingPedalStyleForStaffN.clear();
+    ScoreDef *scoreDef = scoreOrPart->GetScoreDef();
+    if (scoreDef) {
+        scoreDef->Process(*this);
+    }
+
+    return FUNCTOR_CONTINUE;
+}
+
+FunctorCode PreparePedalsFunctor::VisitStaffDef(StaffDef *staffDef)
+{
+    if (staffDef->HasPedalStyle() && staffDef->HasN()) {
+        m_drawingPedalStyleForStaffN[staffDef->GetN()] = staffDef->GetPedalStyle();
     }
 
     return FUNCTOR_CONTINUE;
@@ -1010,7 +1149,7 @@ FunctorCode PreparePointersByLayerFunctor::VisitLayerElement(LayerElement *layer
         // Do not attach a note when a barline is passed
         m_currentElement = NULL;
     }
-    else if (layerElement->Is({ NOTE, REST })) {
+    else if (layerElement->IsAnyOf(std::array{ NOTE, REST })) {
         m_currentElement = layerElement;
     }
 
@@ -1031,11 +1170,12 @@ FunctorCode PreparePointersByLayerFunctor::VisitMeasureEnd(Measure *measure)
 // PrepareLyricsFunctor
 //----------------------------------------------------------------------------
 
-PrepareLyricsFunctor::PrepareLyricsFunctor() : Functor()
+PrepareLyricsFunctor::PrepareLyricsFunctor(int voltaTrack) : Functor()
 {
     m_currentSyl = NULL;
     m_lastNoteOrChord = NULL;
     m_penultimateNoteOrChord = NULL;
+    m_voltaTrack = voltaTrack;
 }
 
 FunctorCode PrepareLyricsFunctor::VisitChord(Chord *chord)
@@ -1078,10 +1218,17 @@ FunctorCode PrepareLyricsFunctor::VisitNote(Note *note)
 
 FunctorCode PrepareLyricsFunctor::VisitSyl(Syl *syl)
 {
-    Verse *verse = vrv_cast<Verse *>(syl->GetFirstAncestor(VERSE, MAX_NOTE_DEPTH));
-    if (verse) {
-        syl->m_drawingVerseN = std::max(verse->GetN(), 1);
-        syl->m_drawingVersePlace = verse->GetPlace();
+    const Volta *volta = vrv_cast<const Volta *>(syl->GetFirstAncestor(VOLTA));
+    const int voltaTrack = volta ? volta->GetDrawingVoltaN() : 0;
+    if (voltaTrack != m_voltaTrack) return FUNCTOR_CONTINUE;
+
+    LyricElement *lyricElement
+        = vrv_cast<LyricElement *>(syl->GetFirstAncestorInRange(LYRIC_ELEMENT, LYRIC_ELEMENT_max, MAX_NOTE_DEPTH));
+    if (lyricElement) {
+        const int lineN = volta ? lyricElement->GetVoltaLineN(volta) : 1;
+        syl->m_drawingVerseN = lyricElement->GetDrawingVerseN() + (lyricElement->Is(REFRAIN) ? lineN - 1 : 0);
+        syl->m_drawingVersePlace = lyricElement->GetPlace();
+        syl->m_drawingVoltaN = lyricElement->Is(REFRAIN) ? 1 : lineN;
     }
 
     syl->SetStart(vrv_cast<LayerElement *>(syl->GetFirstAncestor(NOTE, MAX_NOTE_DEPTH)));
@@ -1089,24 +1236,30 @@ FunctorCode PrepareLyricsFunctor::VisitSyl(Syl *syl)
     if (!syl->GetStart()) {
         syl->SetStart(vrv_cast<LayerElement *>(syl->GetFirstAncestor(CHORD, MAX_CHORD_DEPTH)));
     }
+    const bool isEmptySyl = syl->IsEmpty();
 
     // At this stage currentSyl is actually the previous one that is ending here
     if (m_currentSyl) {
         // The previous syl was an initial or median -> The note we just parsed is the end
         if ((m_currentSyl->GetWordpos() == sylLog_WORDPOS_i) || (m_currentSyl->GetWordpos() == sylLog_WORDPOS_m)) {
             m_currentSyl->SetEnd(m_lastNoteOrChord);
-            m_currentSyl->m_nextWordSyl = syl;
+            if (!isEmptySyl) m_currentSyl->m_nextWordSyl = syl;
         }
-        // The previous syl was a underscore -> the previous but one was the end
+        // The previous syl was an underscore -> the previous but one was the end
         else if (m_currentSyl->GetCon() == sylLog_CON_u) {
             if (m_currentSyl->GetStart() == m_penultimateNoteOrChord) {
-                LogWarning("Syllable with underline extender under one single note '%s'",
-                    m_currentSyl->GetStart()->GetID().c_str());
+                LogWarning(
+                    "Syllable with underline extender under one single note '{}'", m_currentSyl->GetStart()->GetID());
             }
-            else {
+            else if (m_penultimateNoteOrChord) {
                 m_currentSyl->SetEnd(m_penultimateNoteOrChord);
             }
         }
+    }
+
+    if (isEmptySyl) {
+        m_currentSyl = NULL;
+        return FUNCTOR_CONTINUE;
     }
 
     // Now decide what to do with the starting syl and check if it has a forward connector
@@ -1129,7 +1282,7 @@ FunctorCode PrepareLyricsFunctor::VisitSyl(Syl *syl)
 // PrepareLayerElementPartsFunctor
 //----------------------------------------------------------------------------
 
-PrepareLayerElementPartsFunctor::PrepareLayerElementPartsFunctor() : Functor() {}
+PrepareLayerElementPartsFunctor::PrepareLayerElementPartsFunctor(Doc *doc) : DocFunctor(doc) {}
 
 FunctorCode PrepareLayerElementPartsFunctor::VisitChord(Chord *chord)
 {
@@ -1209,7 +1362,7 @@ FunctorCode PrepareLayerElementPartsFunctor::VisitNote(Note *note)
 
     const bool shouldHaveDots = (note->GetDots() > 0);
     if (shouldHaveDots && chord && (chord->GetDots() == note->GetDots())) {
-        LogWarning("Note '%s' with a @dots attribute with the same value as its chord parent", note->GetID().c_str());
+        LogWarning("Note '{}' with a @dots attribute with the same value as its chord parent", note->GetID());
     }
     currentDots = this->ProcessDots(currentDots, note, shouldHaveDots);
 
@@ -1273,6 +1426,8 @@ FunctorCode PrepareLayerElementPartsFunctor::VisitTuplet(Tuplet *tuplet)
     TupletBracket *currentBracket = vrv_cast<TupletBracket *>(tuplet->GetFirst(TUPLET_BRACKET));
     TupletNum *currentNum = vrv_cast<TupletNum *>(tuplet->GetFirst(TUPLET_NUM));
 
+    const bool showHidden = (m_doc->GetOptions()->m_showHidden.GetValue());
+
     bool beamed = false;
     // Are we contained in a beam?
     if (tuplet->GetFirstAncestor(BEAM, MAX_BEAM_DEPTH)) {
@@ -1287,7 +1442,7 @@ FunctorCode PrepareLayerElementPartsFunctor::VisitTuplet(Tuplet *tuplet)
         if ((tuplet->GetChildCount(BEAM) == 1) || (tuplet->GetChildCount(BTREM) == 1)) beamed = true;
     }
 
-    if ((!tuplet->HasBracketVisible() && !beamed) || (tuplet->GetBracketVisible() == BOOLEAN_true)) {
+    if ((!tuplet->HasBracketVisible() && !beamed) || showHidden || (tuplet->GetBracketVisible() == BOOLEAN_true)) {
         if (!currentBracket) {
             currentBracket = new TupletBracket();
             tuplet->AddChild(currentBracket);
@@ -1301,7 +1456,7 @@ FunctorCode PrepareLayerElementPartsFunctor::VisitTuplet(Tuplet *tuplet)
         }
     }
 
-    if (tuplet->HasNum() && (!tuplet->HasNumVisible() || (tuplet->GetNumVisible() == BOOLEAN_true))) {
+    if (tuplet->HasNum() && (showHidden || (tuplet->GetNumVisible() != BOOLEAN_false))) {
         if (!currentNum) {
             currentNum = new TupletNum();
             tuplet->AddChild(currentNum);
@@ -1428,7 +1583,7 @@ FunctorCode PrepareRptFunctor::VisitStaff(Staff *staff)
     }
 
     // This is happening only for the first staff element of the staff @n
-    ScoreDef *scoreDef = m_doc->GetCorrespondingScore(staff)->GetScoreDef();
+    ScoreDef *scoreDef = m_doc->GetCorrespondingScoreOrPart(staff)->GetScoreDef();
     assert(scoreDef);
     if (StaffDef *staffDef = scoreDef->GetStaffDef(staff->GetN())) {
         const bool hideNumber = (staffDef->GetMultiNumber() == BOOLEAN_false)
@@ -1658,7 +1813,7 @@ FunctorCode PrepareFloatingGrpsFunctor::VisitHarm(Harm *harm)
     // If there is no @n on harm we use the first @staff value as negative
     // This will not work if @staff has more than one staff id, but this is probably not going to be used
     if (n == "" && harm->HasStaff()) {
-        n = StringFormat("%d", harm->GetStaff().at(0) * -1);
+        n = StringFormat("{}", harm->GetStaff().at(0) * -1);
     }
 
     for (auto &kv : m_harms) {

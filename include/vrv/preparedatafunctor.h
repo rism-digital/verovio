@@ -47,8 +47,10 @@ public:
     FunctorCode VisitChord(Chord *chord) override;
     FunctorCode VisitFloatingObject(FloatingObject *floatingObject) override;
     FunctorCode VisitKeySig(KeySig *keySig) override;
+    FunctorCode VisitMSpace(MSpace *mSpace) override;
     FunctorCode VisitRepeatMark(RepeatMark *repeatMark) override;
-    FunctorCode VisitScore(Score *score) override;
+    FunctorCode VisitScoreOrPartElement(ScoreOrPartElement *scoreOrPart) override;
+    FunctorCode VisitSpace(Space *space) override;
     FunctorCode VisitTextLayoutElement(TextLayoutElement *textLayoutElement) override;
     ///@}
 
@@ -387,7 +389,7 @@ public:
      */
     ///@{
     FunctorCode VisitLayerElement(LayerElement *layerElement) override;
-    FunctorCode VisitScore(Score *score) override;
+    FunctorCode VisitScoreOrPartElement(ScoreOrPartElement *scoreOrPart) override;
     FunctorCode VisitScoreDef(ScoreDef *scoreDef) override;
     FunctorCode VisitStaffDef(StaffDef *staffDef) override;
     ///@}
@@ -589,25 +591,38 @@ public:
     /*
      * Abstract base implementation
      */
-    bool ImplementsEndInterface() const override { return true; }
+    bool ImplementsEndInterface() const override { return false; }
 
     /*
      * Functor interface
      */
     ///@{
-    FunctorCode VisitMeasureEnd(Measure *measure) override;
     FunctorCode VisitPedal(Pedal *pedal) override;
+    FunctorCode VisitScoreDef(ScoreDef *scoreDef) override;
+    FunctorCode VisitScoreOrPartElement(ScoreOrPartElement *scoreOrPart) override;
+    FunctorCode VisitStaffDef(StaffDef *staffDef) override;
     ///@}
 
 protected:
     //
 private:
-    //
+    struct ActivePedalSegment {
+        Pedal *pedal = NULL;
+        int grpId = 0;
+    };
+    using PedalKey = std::pair<std::vector<int>, std::string>;
+
 public:
     //
 private:
-    // The current pedals to be linked / grouped
-    std::list<Pedal *> m_pedalLines;
+    // The currently active pedal segment per (staff list, @func)
+    std::map<PedalKey, ActivePedalSegment> m_activePedals;
+    // Next auto-generated positive drawingGrpId for continuous pedal chains
+    int m_nextGrpId;
+    // The current scoreDef pedal style
+    data_PEDALSTYLE m_drawingPedalStyle;
+    // The current staffDef pedal styles
+    std::map<int, data_PEDALSTYLE> m_drawingPedalStyleForStaffN;
 };
 
 //----------------------------------------------------------------------------
@@ -670,7 +685,7 @@ public:
      * @name Constructors, destructors
      */
     ///@{
-    PrepareLyricsFunctor();
+    PrepareLyricsFunctor(int voltaTrack = 0);
     virtual ~PrepareLyricsFunctor() = default;
     ///@}
 
@@ -702,6 +717,8 @@ private:
     LayerElement *m_lastNoteOrChord;
     // The penultimate Note or Chord
     LayerElement *m_penultimateNoteOrChord;
+    // 0 for direct <verse>/<syl>, otherwise the normalized volta alternative.
+    int m_voltaTrack;
 };
 
 //----------------------------------------------------------------------------
@@ -711,13 +728,13 @@ private:
 /**
  * This class adds LayerElement parts (stem, flag, dots, etc).
  */
-class PrepareLayerElementPartsFunctor : public Functor {
+class PrepareLayerElementPartsFunctor : public DocFunctor {
 public:
     /**
      * @name Constructors, destructors
      */
     ///@{
-    PrepareLayerElementPartsFunctor();
+    PrepareLayerElementPartsFunctor(Doc *doc);
     virtual ~PrepareLayerElementPartsFunctor() = default;
     ///@}
 

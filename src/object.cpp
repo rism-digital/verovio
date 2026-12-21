@@ -43,7 +43,7 @@
 #include "plistinterface.h"
 #include "resetfunctor.h"
 #include "savefunctor.h"
-#include "score.h"
+#include "scoreorpartelement.h"
 #include "staff.h"
 #include "staffdef.h"
 #include "surface.h"
@@ -151,6 +151,8 @@ Object &Object::operator=(const Object &object)
         // Also copy attribute classes
         m_attClasses = object.m_attClasses;
         m_interfaces = object.m_interfaces;
+        // Copy attribute values (necessary because assignment operator is not virtual)
+        object.CopyAttributesTo(this);
         // New id
         this->GenerateID();
         // For now do now copy them
@@ -243,7 +245,7 @@ bool Object::IsMilestoneElement() const
         assert(interface);
         return (interface->IsSystemMilestone());
     }
-    else if (this->Is(MDIV) || this->Is(SCORE)) {
+    else if (this->Is(MDIV) || this->Is(PARTS) || this->IsScoreOrPartElement()) {
         const PageMilestoneInterface *interface = dynamic_cast<const PageMilestoneInterface *>(this);
         assert(interface);
         return (interface->IsPageMilestone());
@@ -258,7 +260,7 @@ Object *Object::GetMilestoneEnd()
         assert(interface);
         return (interface->GetEnd());
     }
-    else if (this->Is(MDIV) || this->Is(SCORE)) {
+    else if (this->Is(MDIV) || this->Is(PARTS) || this->IsScoreOrPartElement()) {
         PageMilestoneInterface *interface = dynamic_cast<PageMilestoneInterface *>(this);
         assert(interface);
         return (interface->GetEnd());
@@ -388,23 +390,23 @@ void Object::CopyAttributesTo(Object *target) const
     AttModule::CopyCmn(this, target);
     AttModule::CopyCmnornaments(this, target);
     AttModule::CopyCritapp(this, target);
-    // AttModule::CopyEdittrans(this, target);
+    AttModule::CopyEdittrans(this, target);
     AttModule::CopyExternalsymbols(this, target);
     AttModule::CopyFacsimile(this, target);
-    // AttModule::CopyFigtable(this, target);
-    // AttModule::CopyFingering(this, target);
+    AttModule::CopyFigtable(this, target);
+    AttModule::CopyFingering(this, target);
     AttModule::CopyGestural(this, target);
-    // AttModule::CopyHarmony(this, target);
+    AttModule::CopyHarmony(this, target);
     // AttModule::CopyHeader(this, target);
     AttModule::CopyMei(this, target);
     AttModule::CopyMensural(this, target);
     AttModule::CopyMidi(this, target);
     AttModule::CopyNeumes(this, target);
     AttModule::CopyPagebased(this, target);
-    // AttModule::CopyPerformance(this, target);
+    AttModule::CopyPerformance(this, target);
     AttModule::CopyShared(this, target);
     AttModule::CopyStringtab(this, target);
-    // AttModule::CopyUsersymbols(this, target);
+    AttModule::CopyUsersymbols(this, target);
     AttModule::CopyVisual(this, target);
 
     target->m_unsupported = this->m_unsupported;
@@ -428,23 +430,23 @@ int Object::GetAttributes(ArrayOfStrAttr *attributes, bool convertToExternal) co
     AttModule::GetCmn(this, attributes);
     AttModule::GetCmnornaments(this, attributes);
     AttModule::GetCritapp(this, attributes);
-    // AttModule::GetEdittrans(this, attributes);
+    AttModule::GetEdittrans(this, attributes);
     AttModule::GetExternalsymbols(this, attributes);
     AttModule::GetFacsimile(this, attributes);
-    // AttModule::GetFigtable(this, attributes);
-    // AttModule::GetFingering(this, attributes);
+    AttModule::GetFigtable(this, attributes);
+    AttModule::GetFingering(this, attributes);
     AttModule::GetGestural(this, attributes);
-    // AttModule::GetHarmony(this, attributes);
+    AttModule::GetHarmony(this, attributes);
     // AttModule::GetHeader(this, attributes);
     AttModule::GetMei(this, attributes);
     AttModule::GetMensural(this, attributes);
     AttModule::GetMidi(this, attributes);
     AttModule::GetNeumes(this, attributes);
     AttModule::GetPagebased(this, attributes);
-    // AttModule::GetPerformance(this, attributes);
+    AttModule::GetPerformance(this, attributes);
     AttModule::GetShared(this, attributes);
     AttModule::GetStringtab(this, attributes);
-    // AttModule::GetUsersymbols(this, attributes);
+    AttModule::GetUsersymbols(this, attributes);
     AttModule::GetVisual(this, attributes);
 
     for (auto &pair : m_unsupported) {
@@ -579,6 +581,33 @@ void Object::ReplaceWithCopyOf(Object *object)
     *this = *object;
     this->CloneReset();
     this->SetParent(parent);
+}
+
+void Object::SwapWith(Object *object)
+{
+    assert(object);
+    assert(this != object);
+    assert(this->GetParent());
+    assert(object->GetParent());
+    assert(this->GetClassId() == object->GetClassId());
+
+    Object *parent = this->GetParent();
+    Object *otherParent = object->GetParent();
+
+    const int idx = this->GetIdx();
+    const int otherIdx = object->GetIdx();
+
+    ArrayOfObjects &children = parent->GetChildrenForModification();
+    ArrayOfObjects &otherChildren = otherParent->GetChildrenForModification();
+
+    children.at(idx) = object;
+    otherChildren.at(otherIdx) = this;
+
+    this->SetParent(otherParent);
+    object->SetParent(parent);
+
+    this->Modify();
+    object->Modify();
 }
 
 bool Object::HasDescendant(const Object *child, int deepness) const
@@ -840,7 +869,7 @@ void Object::SetParent(Object *parent)
 bool Object::IsSupportedChild(ClassId classId)
 {
     // This should never happen because the method should be overridden
-    LogDebug("Method for adding %d to %s should be overridden", classId, this->GetClassName().c_str());
+    LogDebug("Method for adding {} to {} should be overridden", classId, this->GetClassName());
     // assert(false);
     return false;
 }
@@ -848,7 +877,7 @@ bool Object::IsSupportedChild(ClassId classId)
 bool Object::AddChild(Object *child)
 {
     if (!this->IsSupportedChild(child->GetClassId()) || !this->AddChildAdditionalCheck(child)) {
-        LogError("Adding '%s' to a '%s'", child->GetClassName().c_str(), this->GetClassName().c_str());
+        LogError("Adding '{}' to a '{}'", child->GetClassName(), this->GetClassName());
         return false;
     }
 
@@ -972,6 +1001,16 @@ ListOfConstObjects Object::GetAncestors() const
         object = object->m_parent;
     }
     return ancestors;
+}
+
+bool Object::IsAncestorOf(const Object *object) const
+{
+    const Object *parent = object->GetParent();
+    while (parent) {
+        if (this == parent) return true;
+        parent = parent->GetParent();
+    }
+    return false;
 }
 
 Object *Object::GetFirstAncestor(const ClassId classId, int maxDepth)
@@ -1195,7 +1234,7 @@ FunctorCode Object::AcceptEnd(ConstFunctor &functor) const
 bool Object::SkipChildren(bool visibleOnly) const
 {
     if (visibleOnly) {
-        if (this->IsEditorialElement() || this->Is({ MDIV, STAFF }) || this->IsSystemElement()) {
+        if (this->IsEditorialElement() || this->IsAnyOf(std::array{ MDIV, STAFF }) || this->IsSystemElement()) {
             const VisibilityDrawingInterface *interface = this->GetVisibilityDrawingInterface();
             assert(interface);
             if (interface->IsHidden()) {
@@ -1250,7 +1289,7 @@ void Object::AddPlistReference(const Object *object)
 void Object::LogDebugTree(int maxDepth, int level)
 {
     std::string indent(level, '\t');
-    LogDebug("%s%s", indent.c_str(), this->LogDebugTreeMsg().c_str());
+    LogDebug("{}{}", indent, this->LogDebugTreeMsg());
 
     if (maxDepth == level) return;
 
@@ -1347,10 +1386,10 @@ bool Object::sortByUlx(Object *a, Object *b)
 
     if (fa == NULL || fb == NULL) {
         if (fa == NULL) {
-            LogInfo("No available facsimile interface for %s", a->GetID().c_str());
+            LogInfo("No available facsimile interface for {}", a->GetID());
         }
         if (fb == NULL) {
-            LogInfo("No available facsimile interface for %s", b->GetID().c_str());
+            LogInfo("No available facsimile interface for {}", b->GetID());
         }
         return false;
     }
@@ -1602,7 +1641,7 @@ void TextListInterface::FilterList(ListOfConstObjects &childList) const
 {
     ListOfConstObjects::iterator iter = childList.begin();
     while (iter != childList.end()) {
-        if (!(*iter)->Is({ LB, TEXT })) {
+        if (!(*iter)->IsAnyOf(std::array{ LB, TEXT })) {
             // remove anything that is not an LayerElement (e.g. Verse, Syl, etc. but keep Lb)
             iter = childList.erase(iter);
             continue;
@@ -1615,70 +1654,104 @@ void TextListInterface::FilterList(ListOfConstObjects &childList) const
 // ObjectFactory methods
 //----------------------------------------------------------------------------
 
-thread_local MapOfClassIdConstructors ObjectFactory::s_ctorsRegistry;
-thread_local MapOfStrClassIds ObjectFactory::s_classIdsRegistry;
-
-ObjectFactory *ObjectFactory::GetInstance()
+ObjectFactory &ObjectFactory::GetInstance()
 {
-    static thread_local ObjectFactory factory;
-    return &factory;
+    static ObjectFactory factory;
+    return factory;
 }
 
-Object *ObjectFactory::Create(std::string name)
+Object *ObjectFactory::Create(const std::string &name)
 {
-    ClassId classId = this->GetClassId(name);
-    if (classId == OBJECT) return NULL;
+    std::function<Object *()> factory;
 
-    return this->Create(classId);
+    {
+        std::shared_lock lock(m_mutex);
+
+        const auto idIt = m_classIdsRegistry.find(name);
+        if (idIt == m_classIdsRegistry.end()) {
+            LogError("ClassId for '{}' not found", name);
+            return NULL;
+        }
+
+        const auto ctorIt = m_ctorsRegistry.find(idIt->second);
+        if (ctorIt == m_ctorsRegistry.end()) {
+            LogError("Factory for '{}' not found", idIt->second);
+            return NULL;
+        }
+
+        factory = ctorIt->second;
+        // unlock at the end of the block
+    }
+
+    return factory();
 }
 
 Object *ObjectFactory::Create(ClassId classId)
 {
-    Object *object = NULL;
+    std::function<Object *()> factory;
 
-    MapOfClassIdConstructors::iterator it = s_ctorsRegistry.find(classId);
-    if (it != s_ctorsRegistry.end()) object = it->second();
-
-    if (object) {
-        return object;
+    {
+        std::shared_lock lock(m_mutex);
+        const auto it = m_ctorsRegistry.find(classId);
+        if (it != m_ctorsRegistry.end()) {
+            factory = it->second;
+        }
+        // unlock at the end of the block
     }
-    else {
-        LogError("Factory for '%d' not found", classId);
+
+    if (!factory) {
+        LogError("Factory for '{}' not found", classId);
         return NULL;
     }
+
+    return factory();
 }
 
-ClassId ObjectFactory::GetClassId(std::string name)
+ClassId ObjectFactory::GetClassId(const std::string &name)
 {
-    ClassId classId = OBJECT;
+    std::shared_lock lock(m_mutex);
 
-    MapOfStrClassIds::iterator it = s_classIdsRegistry.find(name);
-    if (it != s_classIdsRegistry.end()) {
-        classId = it->second;
-    }
-    else {
-        LogError("ClassId for '%s' not found", name.c_str());
+    const auto it = m_classIdsRegistry.find(name);
+    if (it == m_classIdsRegistry.end()) {
+        LogError("ClassId for '{}' not found", name);
+        return OBJECT;
     }
 
-    return classId;
+    return it->second;
+}
+
+std::string ObjectFactory::GetClassName(ClassId classId)
+{
+    std::shared_lock lock(m_mutex);
+
+    for (const auto &[name, id] : m_classIdsRegistry) {
+        if (id == classId) return name;
+    }
+
+    LogError("Class name for '{}' not found", classId);
+    return "[unspecified]";
 }
 
 void ObjectFactory::GetClassIds(const std::vector<std::string> &classStrings, std::vector<ClassId> &classIds)
 {
+    std::shared_lock lock(m_mutex);
+
     for (const std::string &str : classStrings) {
-        if (s_classIdsRegistry.contains(str)) {
-            classIds.push_back(s_classIdsRegistry.at(str));
+        if (m_classIdsRegistry.contains(str)) {
+            classIds.push_back(m_classIdsRegistry.at(str));
         }
         else {
-            LogDebug("Class name '%s' could not be matched", str.c_str());
+            LogDebug("Class name '{}' could not be matched", str);
         }
     }
 }
 
-void ObjectFactory::Register(std::string name, ClassId classId, std::function<Object *(void)> function)
+void ObjectFactory::Register(const std::string &name, ClassId classId, std::function<Object *(void)> function)
 {
-    s_ctorsRegistry[classId] = function;
-    s_classIdsRegistry[name] = classId;
+    std::unique_lock lock(m_mutex);
+
+    m_ctorsRegistry[classId] = function;
+    m_classIdsRegistry[name] = classId;
 }
 
 } // namespace vrv

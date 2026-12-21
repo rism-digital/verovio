@@ -22,7 +22,7 @@
 #include "measure.h"
 #include "plistinterface.h"
 #include "rdg.h"
-#include "score.h"
+#include "scoreorpartelement.h"
 #include "section.h"
 #include "timeinterface.h"
 #include "vrv.h"
@@ -55,8 +55,8 @@ Object *ExpansionMap::Expand(Expansion *expansion, xsdAnyURI_List &existingList,
 
     xsdAnyURI_List expansionPlist = expansion->GetPlist();
     if (expansionPlist.empty()) {
-        LogWarning("ExpansionMap::Expand: Expansion element %s has empty @plist. Nothing expanded.",
-            expansion->GetID().c_str());
+        LogWarning(
+            "ExpansionMap::Expand: Expansion element {} has empty @plist. Nothing expanded.", expansion->GetID());
         return prevSect;
     }
 
@@ -82,8 +82,7 @@ Object *ExpansionMap::Expand(Expansion *expansion, xsdAnyURI_List &existingList,
             newContainer = static_cast<Object *>(new Rdg());
         }
         else {
-            LogWarning(
-                "ExpansionMap::Expand: Expansion element %s has unsupported parent type.", expansion->GetID().c_str());
+            LogWarning("ExpansionMap::Expand: Expansion element {} has unsupported parent type.", expansion->GetID());
             return prevSect;
         }
 
@@ -92,8 +91,8 @@ Object *ExpansionMap::Expand(Expansion *expansion, xsdAnyURI_List &existingList,
         assert(referenceChild);
         parent->GetParent()->InsertAfter(referenceChild, newContainer);
         GeneratePredictableIDs(parent, newContainer);
-        LogDebug("Creating new container <%s> for expansion element %s", newContainer->GetClassName().c_str(),
-            newContainer->GetID().c_str());
+        LogDebug("Creating new container <{}> for expansion element {}", newContainer->GetClassName(),
+            newContainer->GetID());
 
         insertHere = newContainer;
     }
@@ -103,7 +102,7 @@ Object *ExpansionMap::Expand(Expansion *expansion, xsdAnyURI_List &existingList,
 
     // find and add all relevant (and new) expansion sibling ids to deletionList
     for (Object *siblings : parent->GetChildren()) {
-        if (siblings->Is({ SECTION, ENDING, LEM, RDG })
+        if (siblings->IsAnyOf(std::array{ SECTION, ENDING, LEM, RDG })
             && std::count(deletionList.begin(), deletionList.end(), siblings->GetID()) == 0) {
             deletionList.push_back(siblings->GetID());
         }
@@ -111,12 +110,12 @@ Object *ExpansionMap::Expand(Expansion *expansion, xsdAnyURI_List &existingList,
 
     // iterate over expansion plist
     for (std::string id : expansionPlist) {
-        LogDebug("Looking for element in @plist: %s", id.c_str());
+        LogDebug("Looking for element in @plist: {}", id);
         if (id.rfind("#", 0) == 0) id = id.substr(1, id.size() - 1); // remove leading hash from id
         Object *currSect = parent->FindDescendantByID(id); // find section pointer for id string
         if (currSect == NULL) {
             // Warn about referenced element not found and continue
-            LogWarning("ExpansionMap::Expand: Element referenced in @plist not found: %s", id.c_str());
+            LogWarning("ExpansionMap::Expand: Element referenced in @plist not found: {}", id);
             continue;
         }
         if (currSect->Is(EXPANSION)) { // if id is itself an expansion, resolve it recursively
@@ -148,7 +147,7 @@ Object *ExpansionMap::Expand(Expansion *expansion, xsdAnyURI_List &existingList,
                 // go through cloned objects, find TimePointing/SpanningInterface, PListInterface, LinkingInterface
                 this->UpdateIDs(clonedObject);
 
-                LogDebug("Cloning element in @plist: %s", clonedObject->GetID().c_str());
+                LogDebug("Cloning element in @plist: {}", clonedObject->GetID());
 
                 if (insertHere != NULL) {
                     insertHere->AddChild(clonedObject); // add to new container, if it exists
@@ -174,7 +173,7 @@ Object *ExpansionMap::Expand(Expansion *expansion, xsdAnyURI_List &existingList,
                     if (prevIdx < childCount - 1) {
                         Object *nextElement = prevSect->GetParent()->GetChild(prevIdx + 1);
                         assert(nextElement);
-                        if (nextElement->Is({ SECTION, ENDING, LEM, RDG }) && nextElement != currSect) {
+                        if (nextElement->IsAnyOf(std::array{ SECTION, ENDING, LEM, RDG }) && nextElement != currSect) {
                             moveCurrentElement = true;
                         }
                     }
@@ -185,12 +184,11 @@ Object *ExpansionMap::Expand(Expansion *expansion, xsdAnyURI_List &existingList,
 
                 // move prevSect to after currSect
                 if (moveCurrentElement && currIdx < prevIdx && prevIdx < childCount) {
-                    LogDebug(
-                        "Re-ordering element %s to after %s", currSect->GetID().c_str(), prevSect->GetID().c_str());
+                    LogDebug("Re-ordering element {} to after {}", currSect->GetID(), prevSect->GetID());
                     currSect->GetParent()->RotateChildren(currIdx, currIdx + 1, prevIdx + 1);
                 }
                 else {
-                    LogDebug("Leaving existing element %s", currSect->GetID().c_str());
+                    LogDebug("Leaving existing element {}", currSect->GetID());
                 }
 
                 prevSect = currSect;
@@ -208,7 +206,7 @@ Object *ExpansionMap::Expand(Expansion *expansion, xsdAnyURI_List &existingList,
                 assert(currSect);
 
                 int idx = currSect->GetIdx();
-                LogDebug("ExpansionMap::Expand: Removing unused section/ending/rdg/lem with id %s", del.c_str());
+                LogDebug("ExpansionMap::Expand: Removing unused section/ending/rdg/lem with id {}", del);
                 currSect->GetParent()->DetachChild(idx);
             }
         }
@@ -354,31 +352,28 @@ void ExpansionMap::GeneratePredictableIDs(Object *source, Object *target)
 
 void ExpansionMap::ToJson(std::string &output)
 {
-    jsonxx::Object expansionmap;
+    nlohmann::json expansionmap = nlohmann::json::object();
     for (auto &[id, ids] : m_map) {
-        jsonxx::Array expandedIds;
-        for (auto i : ids) expandedIds << i;
-        expansionmap << id << expandedIds;
-        ;
+        expansionmap[id] = ids;
     }
-    output = expansionmap.json();
+    output = expansionmap.dump(2);
 }
 
-void ExpansionMap::GenerateExpansionFor(Score *score)
+void ExpansionMap::GenerateExpansionFor(ScoreOrPartElement *scoreOrPart)
 {
     m_isProcessed = true;
 
-    if (score->HasEditorialContent()) {
+    if (scoreOrPart->HasEditorialContent()) {
         LogWarning("An expansion cannot be generated with editorial content");
         return;
     }
 
-    if (score->FindAllDescendantsByType(SECTION).size() > 1) {
+    if (scoreOrPart->FindAllDescendantsByType(SECTION).size() > 1) {
         LogWarning("An expansion cannot be generated with more than one section");
         return;
     }
 
-    Section *section = vrv_cast<Section *>(score->FindDescendantByType(SECTION, 1));
+    Section *section = vrv_cast<Section *>(scoreOrPart->FindDescendantByType(SECTION, 1));
     assert(section);
 
     ArrayOfObjects childrenArray = section->GetChildrenForModification();
@@ -390,15 +385,17 @@ void ExpansionMap::GenerateExpansionFor(Score *score)
     ListOfObjects::iterator last = children.begin();
 
     bool isStartFromPrevious = false;
+    bool hasPendingMeasures = false;
 
     for (auto current = children.begin(); current != children.end(); current++) {
         if ((*current)->Is(MEASURE)) {
             Measure *measure = vrv_cast<Measure *>(*current);
-            // The current measure has a repeat end on its left
-            if (ExpansionMap::IsPreviousRepeatEnd(measure)) {
+            // A left repeat end closes only measures preceding the current one.
+            if (ExpansionMap::IsPreviousRepeatEnd(measure) && hasPendingMeasures) {
                 std::string ref = "#" + this->CreateSection(section, first, last);
                 expansion->GetPlistInterface()->AddRefAllowDuplicate(ref);
                 expansion->GetPlistInterface()->AddRefAllowDuplicate(ref);
+                first = current;
             }
             if (isStartFromPrevious || ExpansionMap::IsRepeatStart(measure)) {
                 first = current;
@@ -406,10 +403,14 @@ void ExpansionMap::GenerateExpansionFor(Score *score)
             // The current measure has a repeat start on its right
             isStartFromPrevious = ExpansionMap::IsNextRepeatStart(measure);
             last = current;
+            hasPendingMeasures = true;
             if (ExpansionMap::IsRepeatEnd(measure)) {
                 std::string ref = "#" + this->CreateSection(section, first, last);
                 expansion->GetPlistInterface()->AddRefAllowDuplicate(ref);
                 expansion->GetPlistInterface()->AddRefAllowDuplicate(ref);
+                // A new strain follows a completed repeat even without an explicit repeat start.
+                isStartFromPrevious = true;
+                hasPendingMeasures = false;
             }
         }
     }

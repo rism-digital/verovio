@@ -26,17 +26,15 @@
 #include "expansion.h"
 #include "facsimilefunctor.h"
 #include "featureextractor.h"
+#include "findfunctor.h"
 #include "functor.h"
 #include "glyph.h"
-#include "instrdef.h"
 #include "iomei.h"
-#include "keysig.h"
-#include "label.h"
 #include "layer.h"
 #include "mdiv.h"
 #include "measure.h"
 #include "mensur.h"
-#include "metersig.h"
+#include "midibuilder.h"
 #include "midifunctor.h"
 #include "miscfunctor.h"
 #include "mnum.h"
@@ -74,11 +72,6 @@
 #include "verse.h"
 #include "vrv.h"
 #include "zone.h"
-
-//----------------------------------------------------------------------------
-
-#include "MidiEvent.h"
-#include "MidiFile.h"
 
 namespace vrv {
 
@@ -118,6 +111,7 @@ void Doc::Reset()
     this->ResetToSerialization();
 
     m_isCastOff = false;
+    m_castOffIDCounter.reset();
 }
 
 void Doc::ResetToSerialization()
@@ -151,7 +145,12 @@ void Doc::ResetToSerialization()
     m_markup = MARKUP_DEFAULT;
     m_isMensuralMusicOnly = BOOLEAN_NONE;
     m_isNeumeLines = false;
-    m_visibleScores.clear();
+    m_visibleScoresOrParts.clear();
+
+    if (m_focusRange) {
+        delete m_focusRange;
+        m_focusRange = NULL;
+    }
     m_focusStatus = FOCUS_UNSET;
 
     m_facsimile = NULL;
@@ -239,8 +238,8 @@ bool Doc::GenerateDocumentScoreDef()
 
 void Doc::GenerateFooter()
 {
-    for (Score *score : this->GetVisibleScores()) {
-        ScoreDef *scoreDef = score->GetScoreDef();
+    for (ScoreOrPartElement *scoreOrPart : this->GetVisibleScoresOrParts()) {
+        ScoreDef *scoreDef = scoreOrPart->GetScoreDef();
         assert(scoreDef);
         if (scoreDef->FindDescendantByType(PGFOOT)) continue;
 
@@ -263,8 +262,8 @@ void Doc::GenerateFooter()
 
 void Doc::GenerateHeader()
 {
-    for (Score *score : this->GetVisibleScores()) {
-        ScoreDef *scoreDef = score->GetScoreDef();
+    for (ScoreOrPartElement *scoreOrPart : this->GetVisibleScoresOrParts()) {
+        ScoreDef *scoreDef = scoreOrPart->GetScoreDef();
         assert(scoreDef);
         if (scoreDef->FindDescendantByType(PGHEAD)) continue;
 
@@ -339,7 +338,7 @@ void Doc::GenerateMEIHeader()
     // date
     time_t t = time(0); // get time now
     struct tm *now = localtime(&t);
-    std::string dateStr = StringFormat("%d-%02d-%02d-%02d:%02d:%02d", now->tm_year + 1900, now->tm_mon + 1,
+    std::string dateStr = StringFormat("{}-{:02}-{:02}-{:02}:{:02}:{:02}", now->tm_year + 1900, now->tm_mon + 1,
         now->tm_mday, now->tm_hour, now->tm_min, now->tm_sec);
     date.append_attribute("isodate") = dateStr.c_str();
 
@@ -351,11 +350,11 @@ void Doc::GenerateMEIHeader()
     application.append_attribute("xml:id") = "verovio";
     application.append_attribute("version") = GetVersion().c_str();
     pugi::xml_node name = application.append_child("name");
-    name.text().set(StringFormat("Verovio (%s)", GetVersion().c_str()).c_str());
+    name.text().set(StringFormat("Verovio ({})", GetVersion()).c_str());
     // projectDesc
     pugi::xml_node projectDesc = encodingDesc.append_child("projectDesc");
     pugi::xml_node p1 = projectDesc.append_child("p");
-    p1.text().set(StringFormat("MEI encoded with Verovio").c_str());
+    p1.text().set("MEI encoded with Verovio");
 }
 
 void Doc::ConvertHeaderToMEIBasic()
@@ -405,7 +404,7 @@ void Doc::CalculateTimemap()
     double tempo = MIDI_TEMPO;
 
     // Set tempo
-    ScoreDef *scoreDef = this->GetFirstVisibleScore()->GetScoreDef();
+    ScoreDef *scoreDef = this->GetFirstVisibleScoreOrPart()->GetScoreDef();
     assert(scoreDef);
     if (scoreDef->HasMidiBpm()) {
         tempo = scoreDef->GetMidiBpm();
@@ -437,194 +436,12 @@ void Doc::CalculateTimemap()
     m_timemapTempo = m_options->m_midiTempoAdjustment.GetValue();
 }
 
-void Doc::ExportMIDI(smf::MidiFile *midiFile)
+void Doc::ExportMIDI(smf::MidiFile *midiFile, std::string *midiJson)
 {
-    midiFile->absoluteTicks();
-
-    if (!this->HasTimemap()) {
-        // generate MIDI timemap before progressing
-        this->CalculateTimemap();
-    }
-    if (!this->HasTimemap()) {
-        LogWarning("Calculation of the timemap failed, MIDI cannot be exported.");
-    }
-
-    double tempo = MIDI_TEMPO;
-    std::set<int> tempoEventTicks; // track the ticks of added tempo events
-
-    // set MIDI tempo
-    ScoreDef *scoreDef = this->GetFirstVisibleScore()->GetScoreDef();
-    assert(scoreDef);
-    if (scoreDef->HasMidiBpm()) {
-        tempo = scoreDef->GetMidiBpm();
-        tempoEventTicks.insert(0);
-        midiFile->addTempo(0, 0, tempo);
-    }
-    else if (scoreDef->HasMm()) {
-        tempo = Tempo::CalcTempo(scoreDef);
-        tempoEventTicks.insert(0);
-        midiFile->addTempo(0, 0, tempo);
-    }
-
-    // set MIDI tuning
-    const auto midiTuningFile = m_options->m_midiTuningFile.GetStrValue();
-    if (!midiTuningFile.empty()) {
-        std::string tuningDef;
-        std::ifstream f(midiTuningFile.c_str());
-        if (f.good()) {
-            const std::string ext(".ascl");
-            if (midiTuningFile.size() >= ext.size()
-                && midiTuningFile.substr(midiTuningFile.size() - ext.size()) == ext) {
-                std::stringstream buffer;
-                buffer << f.rdbuf();
-                tuningDef = buffer.str();
-            }
-            else {
-                LogError("Tuning file '%s' is not recognized", midiTuningFile.c_str());
-            }
-        }
-        else {
-            tuningDef = midiTuningFile;
-        }
-        if (!tuningDef.empty()) {
-            CustomTuning tuning(tuningDef, this, false);
-            if (tuning.IsValid()) {
-                scoreDef->SetCustomTuning(tuning);
-            }
-            else {
-                LogWarning("Error parsing tuning %s", f.good() ? "file" : "definition");
-            }
-        }
-    }
-
-    // Capture information for MIDI generation, i.e. from control elements
-    InitMIDIFunctor initMIDI;
-    initMIDI.SetCurrentTempo(tempo);
-    this->Process(initMIDI);
-
-    // We need to populate processing lists for processing the document by Layer (by Verse will not be used)
-    InitProcessingListsFunctor initProcessingLists;
-
-    // We first fill a tree of int with [staff/layer] and [staff/layer/verse] numbers (@n) to be processed
-    this->Process(initProcessingLists);
-    const IntTree &layerTree = initProcessingLists.GetLayerTree();
-
-    // The tree is used to process each staff/layer/verse separately
-    // For this, we use a array of AttNIntegerComparison that looks for each object if it is of the type
-    // and with @n specified
-
-    // Process notes and chords, rests, spaces layer by layer
-    // track 0 (included by default) is reserved for meta messages common to all tracks
-    int midiChannel = 0;
-    int midiTrack = 1;
-    Filters filters;
-    for (auto &staves : layerTree.child) {
-        int transSemi = 0;
-        InstrDef *instrDef = NULL;
-        if (StaffDef *staffDef = scoreDef->GetStaffDef(staves.first)) {
-            // get the transposition (semi-tone) value for the staff
-            if (staffDef->HasTransSemi()) transSemi = staffDef->GetTransSemi();
-            midiTrack = staffDef->GetN();
-            if (midiFile->getTrackCount() < (midiTrack + 1)) {
-                midiFile->addTracks(midiTrack + 1 - midiFile->getTrackCount());
-            }
-            // set MIDI channel and instrument
-            instrDef = vrv_cast<InstrDef *>(staffDef->FindDescendantByType(INSTRDEF, 1));
-            if (!instrDef) {
-                StaffGrp *staffGrp = vrv_cast<StaffGrp *>(staffDef->GetFirstAncestor(STAFFGRP));
-                assert(staffGrp);
-                instrDef = vrv_cast<InstrDef *>(staffGrp->FindDescendantByType(INSTRDEF, 1));
-            }
-            if (instrDef) {
-                if (instrDef->HasMidiChannel()) midiChannel = instrDef->GetMidiChannel();
-                if (instrDef->HasMidiTrack()) {
-                    midiTrack = instrDef->GetMidiTrack();
-                    if (midiFile->getTrackCount() < (midiTrack + 1)) {
-                        midiFile->addTracks(midiTrack + 1 - midiFile->getTrackCount());
-                    }
-                    if (midiTrack > 255) {
-                        LogWarning("A high MIDI track number was assigned to staff %d", staffDef->GetN());
-                    }
-                }
-                if (instrDef->HasMidiInstrnum()) {
-                    midiFile->addPatchChange(midiTrack, 0, midiChannel, instrDef->GetMidiInstrnum());
-                }
-            }
-            // set MIDI track name
-            Label *label = vrv_cast<Label *>(staffDef->FindDescendantByType(LABEL, 1));
-            if (!label) {
-                StaffGrp *staffGrp = vrv_cast<StaffGrp *>(staffDef->GetFirstAncestor(STAFFGRP));
-                assert(staffGrp);
-                label = vrv_cast<Label *>(staffGrp->FindDescendantByType(LABEL, 1));
-            }
-            if (label) {
-                std::string trackName = UTF32to8(label->GetText()).c_str();
-                if (!trackName.empty()) midiFile->addTrackName(midiTrack, 0, trackName);
-            }
-            // set MIDI key signature
-            KeySig *keySig = vrv_cast<KeySig *>(staffDef->FindDescendantByType(KEYSIG));
-            if (!keySig && (scoreDef->HasKeySigInfo())) {
-                keySig = vrv_cast<KeySig *>(scoreDef->GetKeySig());
-            }
-            if (keySig && keySig->HasSig()) {
-                midiFile->addKeySignature(midiTrack, 0, keySig->GetFifthsInt(), (keySig->GetMode() == MODE_minor));
-            }
-            // set MIDI time signature
-            MeterSig *meterSig = vrv_cast<MeterSig *>(staffDef->FindDescendantByType(METERSIG));
-            if (!meterSig && (scoreDef->HasMeterSigInfo())) {
-                meterSig = vrv_cast<MeterSig *>(scoreDef->GetMeterSig());
-            }
-            if (meterSig && meterSig->HasCount() && meterSig->HasUnit()) {
-                midiFile->addTimeSignature(midiTrack, 0, meterSig->GetTotalCount(), meterSig->GetUnit());
-            }
-            else if (meterSig && meterSig->HasSym()) {
-                midiFile->addTimeSignature(midiTrack, 0, meterSig->GetTotalCount(), meterSig->GetSymImplicitUnit());
-            }
-        }
-
-        // Set initial scoreDef values for tuning
-        GenerateMIDIFunctor generateScoreDefMIDI(midiFile);
-        generateScoreDefMIDI.SetChannel(midiChannel);
-        generateScoreDefMIDI.SetTrack(midiTrack);
-        generateScoreDefMIDI.SetInstrDef(instrDef);
-
-        scoreDef->Process(generateScoreDefMIDI);
-
-        bool controlEvents = true;
-
-        for (auto &layers : staves.second.child) {
-            filters.Clear();
-            // Create ad comparison object for each type / @n
-            AttNIntegerComparison matchStaff(STAFF, staves.first);
-            AttNIntegerComparison matchLayer(LAYER, layers.first);
-            filters.Add(&matchStaff);
-            filters.Add(&matchLayer);
-
-            GenerateMIDIFunctor generateMIDI(midiFile);
-            generateMIDI.SetFilters(&filters);
-
-            generateMIDI.SetChannel(midiChannel);
-            generateMIDI.SetTrack(midiTrack);
-            generateMIDI.SetStaffN(staves.first);
-            generateMIDI.SetLayerN(layers.first);
-            generateMIDI.SetTempoEventTicks(tempoEventTicks);
-            generateMIDI.SetTransSemi(transSemi);
-            generateMIDI.SetCurrentTempo(tempo);
-            generateMIDI.SetOctaves(initMIDI.GetOctaves());
-            generateMIDI.SetNoCue(this->GetOptions()->m_midiNoCue.GetValue());
-            generateMIDI.SetControlEvents(controlEvents);
-            generateMIDI.SetInstrDef(instrDef);
-            generateMIDI.SetCustomTuning(&scoreDef->GetCustomTuning());
-
-            // LogDebug("Exporting track %d ----------------", midiTrack);
-            this->Process(generateMIDI);
-
-            tempoEventTicks = generateMIDI.GetTempoEventTicks();
-            // Process them only once per staff
-            controlEvents = false;
-        }
-    }
-    midiFile->sortTracksNoteOffsBeforeOns();
+    assert(midiFile);
+    MIDIBuilder builder(midiJson ? MIDIBuilder::Format::Json : MIDIBuilder::Format::Midi, *midiFile);
+    builder.Build(*this);
+    if (midiJson) *midiJson = builder.ToJson();
 }
 
 bool Doc::ExportTimemap(std::string &output, bool includeRests, bool includeMeasures, bool useFractions)
@@ -702,7 +519,7 @@ void Doc::PrepareData()
 
     /************ Collect all visible scores ************/
 
-    this->CollectVisibleScores();
+    this->CollectVisibleScoresOrParts();
 
     /************ Store default durations ************/
 
@@ -730,9 +547,8 @@ void Doc::PrepareData()
     for (const auto &pair : interfaceOwnerPairs) {
         if (pair.first->HasStartid() && pair.first->HasEndid()) {
             LogWarning(
-                "Time spanning element '%s' with @xml:id '%s', @startid '%s', and @endid '%s' could not be matched.",
-                pair.second->GetClassName().c_str(), pair.second->GetID().c_str(), pair.first->GetStartid().c_str(),
-                pair.first->GetEndid().c_str());
+                "Time spanning element '{}' with @xml:id '{}', @startid '{}', and @endid '{}' could not be matched.",
+                pair.second->GetClassName(), pair.second->GetID(), pair.first->GetStartid(), pair.first->GetEndid());
         }
     }
 
@@ -756,7 +572,7 @@ void Doc::PrepareData()
 
     // If some are still there, then it is probably an issue in the encoding
     if (!prepareTimestamps.GetInterfaceIDPairs().empty()) {
-        LogWarning("%d time spanning element(s) with timestamps could not be matched.",
+        LogWarning("{} time spanning element(s) with timestamps could not be matched.",
             prepareTimestamps.GetInterfaceIDPairs().size());
     }
 
@@ -775,13 +591,13 @@ void Doc::PrepareData()
 
     // If some are still there, then it is probably an issue in the encoding
     if (!prepareLinking.GetNextIDPairs().empty()) {
-        LogWarning("%d element(s) with a @next could not match the target", prepareLinking.GetNextIDPairs().size());
+        LogWarning("{} element(s) with a @next could not match the target", prepareLinking.GetNextIDPairs().size());
     }
     if (!prepareLinking.GetSameasIDPairs().empty()) {
-        LogWarning("%d element(s) with a @sameas could not match the target", prepareLinking.GetSameasIDPairs().size());
+        LogWarning("{} element(s) with a @sameas could not match the target", prepareLinking.GetSameasIDPairs().size());
     }
     if (!prepareLinking.GetStemSameasIDPairs().empty()) {
-        LogWarning("%d element(s) with a @stem.sameas could not match the target",
+        LogWarning("{} element(s) with a @stem.sameas could not match the target",
             prepareLinking.GetStemSameasIDPairs().size());
     }
 
@@ -799,8 +615,8 @@ void Doc::PrepareData()
 
     // If some are still there, then it is probably an issue in the encoding
     for (const auto &pair : preparePlist.GetInterfaceIDPairs()) {
-        LogWarning("Element '%s' with @xml:id '%s' and a @plist could not match the target '%s'.",
-            pair.first->GetClassName().c_str(), pair.first->GetID().c_str(), pair.second.c_str());
+        LogWarning("Element '{}' with @xml:id '{}' and a @plist could not match the target '{}'.",
+            pair.first->GetClassName(), pair.first->GetID(), pair.second);
     }
 
     /************ Resolve cross staff ************/
@@ -882,21 +698,24 @@ void Doc::PrepareData()
     for (auto &staves : verseTree.child) {
         for (auto &layers : staves.second.child) {
             for (auto &verses : layers.second.child) {
-                // std::cout << staves->first << " => " << layers->first << " => " << verses->first << '\n';
-                filters.Clear();
-                // Create ad comparison object for each type / @n
-                AttNIntegerComparison matchStaff(STAFF, staves.first);
-                AttNIntegerComparison matchLayer(LAYER, layers.first);
-                AttNIntegerComparison matchVerse(VERSE, verses.first);
-                filters.Add(&matchStaff);
-                filters.Add(&matchLayer);
-                filters.Add(&matchVerse);
+                for (auto &voltaTracks : verses.second.child) {
+                    filters.Clear();
+                    // Create comparisons for staff/layer and the internal lyric-element group.
+                    AttNIntegerComparison matchStaff(STAFF, staves.first);
+                    AttNIntegerComparison matchLayer(LAYER, layers.first);
+                    LyricElementComparison matchVerse(VERSE, verses.first);
+                    LyricElementComparison matchRefrain(REFRAIN, verses.first);
+                    filters.Add(&matchStaff);
+                    filters.Add(&matchLayer);
+                    filters.Add(&matchVerse);
+                    filters.Add(&matchRefrain);
 
-                // The first pass sets m_drawingFirstNote and m_drawingLastNote for each syl
-                // m_drawingLastNote is set only if the syl has a forward connector
-                PrepareLyricsFunctor prepareLyrics;
-                prepareLyrics.SetFilters(&filters);
-                root->Process(prepareLyrics);
+                    // The first pass sets m_drawingFirstNote and m_drawingLastNote for each syl
+                    // m_drawingLastNote is set only if the syl has a forward connector
+                    PrepareLyricsFunctor prepareLyrics(voltaTracks.first);
+                    prepareLyrics.SetFilters(&filters);
+                    root->Process(prepareLyrics);
+                }
             }
         }
     }
@@ -911,8 +730,8 @@ void Doc::PrepareData()
 
     // Something must be wrong in the encoding because a TimeSpanningInterface was left open
     for (const auto &obj : prepareStaffCurrentTimeSpanning.GetTimeSpanningElements()) {
-        LogWarning("Time spanning element '%s' with @xml:id '%s' could not be set as running.",
-            obj->GetClassName().c_str(), obj->GetID().c_str());
+        LogWarning("Time spanning element '{}' with @xml:id '{}' could not be set as running.", obj->GetClassName(),
+            obj->GetID());
     }
 
     /************ Resolve mRpt ************/
@@ -960,27 +779,13 @@ void Doc::PrepareData()
 
     /************ Instantiate LayerElement parts (stem, flag, dots, etc) ************/
 
-    PrepareLayerElementPartsFunctor prepareLayerElementParts;
+    PrepareLayerElementPartsFunctor prepareLayerElementParts(this);
     root->Process(prepareLayerElementParts);
 
-    /************ Resolve @facs ************/
-    if (this->IsFacs()) {
-        // Associate zones with elements
-        PrepareFacsimileFunctor prepareFacsimile(this->GetFacsimile());
-        root->Process(prepareFacsimile);
-
-        // Add default syl zone if one is not present.
-        for (Object *object : prepareFacsimile.GetZonelessSyls()) {
-            Syl *syl = vrv_cast<Syl *>(object);
-            assert(syl);
-            syl->CreateDefaultZone(this);
-        }
-    }
-
-    for (Score *score : this->GetVisibleScores()) {
+    for (ScoreOrPartElement *scoreOrPart : this->GetVisibleScoresOrParts()) {
         ScoreDefSetGrpSymFunctor scoreDefSetGrpSym;
-        assert(score->GetScoreDef());
-        score->GetScoreDef()->Process(scoreDefSetGrpSym);
+        assert(scoreOrPart->GetScoreDef());
+        scoreOrPart->GetScoreDef()->Process(scoreDefSetGrpSym);
     }
 
     // LogElapsedTimeEnd ("Preparing drawing");
@@ -1057,7 +862,7 @@ void Doc::CastOffDocBase(bool useSb, bool usePb, bool smart)
         return;
     }
 
-    std::list<Score *> scores = this->GetVisibleScores();
+    std::list<ScoreOrPartElement *> scores = this->GetVisibleScoresOrParts();
     assert(!scores.empty());
 
     if (m_focusStatus == FOCUS_USED) {
@@ -1071,14 +876,23 @@ void Doc::CastOffDocBase(bool useSb, bool usePb, bool smart)
 
     // Check if the the horizontal layout is cached by looking at the first measure
     // The cache is not set the first time, or can be reset by Doc::UnCastOffDoc
+    // If the cache cannot be restored, the horizontal layout is done again
     Measure *firstMeasure = vrv_cast<Measure *>(unCastOffPage->FindDescendantByType(MEASURE));
-    if (!firstMeasure || !firstMeasure->HasCachedHorizontalLayout()) {
+    if (!firstMeasure || !firstMeasure->HasCachedHorizontalLayout()
+        || !unCastOffPage->LayOutHorizontallyWithCache(true)) {
         // LogDebug("Performing the horizontal layout");
         unCastOffPage->LayOutHorizontally();
         unCastOffPage->LayOutHorizontallyWithCache();
     }
-    else {
-        unCastOffPage->LayOutHorizontallyWithCache(true);
+
+    // With deterministic IDs, give what the cast-off creates the same IDs each time
+    if (m_options->m_xmlIdChecksum.GetValue() || (m_options->m_xmlIdSeed.GetValue() != 0)) {
+        if (m_castOffIDCounter) {
+            Object::SetIDCounter(*m_castOffIDCounter);
+        }
+        else {
+            m_castOffIDCounter = Object::GetIDCounter();
+        }
     }
 
     Page *castOffSinglePage = new Page();
@@ -1112,8 +926,8 @@ void Doc::CastOffDocBase(bool useSb, bool usePb, bool smart)
     this->SetDrawingPage(0);
 
     bool optimize = false;
-    for (Score *score : scores) {
-        if (score->ScoreDefNeedsOptimization(m_options->m_condense.GetValue())) {
+    for (ScoreOrPartElement *scoreOrPart : scores) {
+        if (scoreOrPart->ScoreDefNeedsOptimization(m_options->m_condense.GetValue())) {
             optimize = true;
             break;
         }
@@ -1135,8 +949,8 @@ void Doc::CastOffDocBase(bool useSb, bool usePb, bool smart)
     assert(castOffSinglePage && !castOffSinglePage->GetParent());
     this->ResetDataPage();
 
-    for (Score *score : scores) {
-        score->CalcRunningElementHeight(this);
+    for (ScoreOrPartElement *scoreOrPart : scores) {
+        scoreOrPart->CalcRunningElementHeight(this);
     }
 
     Page *castOffFirstPage = new Page();
@@ -1160,6 +974,15 @@ void Doc::UnCastOffDoc(bool resetCache)
 {
     if (!this->IsCastOff()) {
         LogDebug("Document is not cast off");
+        // No new page is created here, so invalidate the layout and drawing sizes of the existing one
+        Pages *pages = this->GetPages();
+        assert(pages);
+        for (Object *child : pages->GetChildren()) {
+            Page *page = vrv_cast<Page *>(child);
+            assert(page);
+            page->DeprecateLayout();
+        }
+        this->ResetDataPage();
         return;
     }
 
@@ -1177,7 +1000,7 @@ void Doc::UnCastOffDoc(bool resetCache)
 
     pages->AddChild(unCastOffPage);
 
-    // LogDebug("ContinuousLayout: %d pages", this->GetChildCount());
+    // LogDebug("ContinuousLayout: {} pages", this->GetChildCount());
 
     // We need to reset the drawing page to NULL
     // because idx will still be 0 but contentPage is dead!
@@ -1220,8 +1043,8 @@ void Doc::CastOffEncodingDoc()
     this->ScoreDefSetCurrentDoc(true);
 
     // Optimize the doc if one of the score requires optimization
-    for (Score *score : this->GetVisibleScores()) {
-        if (score->ScoreDefNeedsOptimization(m_options->m_condense.GetValue())) {
+    for (ScoreOrPartElement *scoreOrPart : this->GetVisibleScoresOrParts()) {
+        if (scoreOrPart->ScoreDefNeedsOptimization(m_options->m_condense.GetValue())) {
             this->ScoreDefOptimizeDoc();
             break;
         }
@@ -1279,7 +1102,7 @@ void Doc::InitSelectionDoc(DocSelection &selection, bool resetCache)
         return;
     }
     else if (pages->GetChildCount() == 2) {
-        LogWarning("Selection end '%s' could not be found", m_selectionEnd.c_str());
+        LogWarning("Selection end '{}' could not be found", m_selectionEnd);
         // Add an empty page to make it work
         pages->AddChild(new Page());
     }
@@ -1315,7 +1138,9 @@ void Doc::DeactiveateSelection()
     Page *selectionPage = vrv_cast<Page *>(pages->GetChild(0));
     assert(selectionPage);
     // We need to delete the selection scoreDef
-    Score *selectionScore = vrv_cast<Score *>(selectionPage->FindDescendantByType(SCORE));
+    ClassIdsComparison matchType({ PART, SCORE });
+    ScoreOrPartElement *selectionScore
+        = vrv_cast<ScoreOrPartElement *>(selectionPage->FindDescendantByComparison(&matchType));
     assert(selectionScore);
     if (selectionScore->GetLabel() != "[selectionScore]") LogError("Deleting wrong score element. Something is wrong");
     selectionPage->DeleteChild(selectionScore);
@@ -1391,10 +1216,7 @@ void Doc::ConvertToCastOffMensuralDoc(MensuralCastOffType castOff)
     if ((castOff != MENSURAL_CAST_OFF_INIT) && !m_mensuralCastOff) return;
 
     // Do not convert transcription files
-    if (this->IsTranscription()) return;
-
-    // Do not convert facs files
-    if (this->IsFacs()) return;
+    if (this->IsFacTranscription()) return;
 
     // Flag it as performed
     m_mensuralCastOff = true;
@@ -1442,10 +1264,7 @@ void Doc::ConvertToCmnDoc()
     if (!this->IsMensuralMusicOnly()) return;
 
     // Do not convert transcription files
-    if (this->IsTranscription()) return;
-
-    // Do not convert facs files
-    if (this->IsFacs()) return;
+    if (this->IsFacTranscription()) return;
 
     m_isMensuralMusicOnly = BOOLEAN_false;
 
@@ -1466,7 +1285,9 @@ void Doc::ConvertToCmnDoc()
     contentPage->LayOutHorizontally();
 
     ListOfObjects systems = contentPage->FindAllDescendantsByType(SYSTEM, false, 1);
-    ListOfObjects scores = contentPage->FindAllDescendantsByType(SCORE, false, 1);
+    ClassIdsComparison matchType({ PART, SCORE });
+    ListOfObjects scores;
+    contentPage->FindAllDescendantsByComparison(&scores, &matchType, 1);
     assert(systems.size() == scores.size());
 
     ListOfObjects::iterator systemsIt = systems.begin();
@@ -1474,10 +1295,10 @@ void Doc::ConvertToCmnDoc()
     for (; systemsIt != systems.end(); ++systemsIt, ++scoresIt) {
         System *system = vrv_cast<System *>(*systemsIt);
         assert(system);
-        Score *score = vrv_cast<Score *>(*scoresIt);
-        assert(score);
+        ScoreOrPartElement *scoreOrPart = vrv_cast<ScoreOrPartElement *>(*scoresIt);
+        assert(scoreOrPart);
         System *convertedSystem = new System();
-        ConvertToCmnFunctor convertToCmn(this, convertedSystem, score);
+        ConvertToCmnFunctor convertToCmn(this, convertedSystem, scoreOrPart);
         // Convert the system and replace it
         system->Process(convertToCmn);
         contentPage->ReplaceChild(system, convertedSystem);
@@ -1545,7 +1366,7 @@ void Doc::ConvertMarkupDoc(bool permanent)
                 // After having processed one layer, we check if we have open ties - if yes, we
                 // must reset them and they will be ignored.
                 for (Note *note : convertMarkupAnalytical.GetCurrentNotes()) {
-                    LogWarning("Unable to match @tie of note '%s', skipping it", note->GetID().c_str());
+                    LogWarning("Unable to match @tie of note '{}', skipping it", note->GetID());
                 }
             }
         }
@@ -1621,8 +1442,8 @@ void Doc::TransposeDoc()
     if (m_options->m_transpose.IsSet()) {
         // Transpose the entire document
         if (m_options->m_transposeMdiv.IsSet()) {
-            LogWarning("\"%s\" is ignored when \"%s\" is set as well. Please use only one of the two options.",
-                m_options->m_transposeMdiv.GetKey().c_str(), m_options->m_transpose.GetKey().c_str());
+            LogWarning("\"{}\" is ignored when \"{}\" is set as well. Please use only one of the two options.",
+                m_options->m_transposeMdiv.GetKey(), m_options->m_transpose.GetKey());
         }
         TransposeFunctor transpose(this, &transposer);
         transpose.SetVisibleOnly(selectedOnly);
@@ -1655,7 +1476,7 @@ void Doc::ExpandExpansions()
     if (this->GetOptions()->m_expandNever.GetValue()) return;
 
     // Nothing to do in these cases - marked the map as processed
-    if (this->IsMensuralMusicOnly() || this->IsTranscription()) {
+    if (this->IsMensuralMusicOnly() || this->IsFacTranscription()) {
         m_expansionMap.SetProcessed(true);
         return;
     }
@@ -1672,13 +1493,15 @@ void Doc::ExpandExpansions()
 
     // We have no --expand xmlid, so generate an expansion or use the first one (generation will be skipped)
     if (!expandSelected) {
-        ListOfObjects scores = this->FindAllDescendantsByType(SCORE);
+        ClassIdsComparison matchType({ PART, SCORE });
+        ListOfObjects scores;
+        this->FindAllDescendantsByComparison(&scores, &matchType);
         for (Object *object : scores) {
-            Score *score = vrv_cast<Score *>(object);
-            assert(score);
+            ScoreOrPartElement *scoreOrPart = vrv_cast<ScoreOrPartElement *>(object);
+            assert(scoreOrPart);
             // Do not generate an expansion if there is already one
-            if (!score->FindDescendantByType(EXPANSION)) {
-                m_expansionMap.GenerateExpansionFor(score);
+            if (!scoreOrPart->FindDescendantByType(EXPANSION)) {
+                m_expansionMap.GenerateExpansionFor(scoreOrPart);
             }
         }
     }
@@ -1687,7 +1510,7 @@ void Doc::ExpandExpansions()
     if (expandSelected) {
         startExpansion = dynamic_cast<Expansion *>(this->FindDescendantByID(expansionId));
         if (startExpansion == NULL) {
-            LogWarning("Expansion ID '%s' not found. Nothing expanded.", expansionId.c_str());
+            LogWarning("Expansion ID '{}' not found. Nothing expanded.", expansionId);
             return;
         }
     }
@@ -1750,71 +1573,109 @@ ScoreDef *Doc::GetFirstScoreDef()
 
 const ScoreDef *Doc::GetFirstScoreDef() const
 {
-    const Score *score = vrv_cast<const Score *>(this->FindDescendantByType(SCORE, 3));
+    ClassIdsComparison matchType({ PART, SCORE });
+    const ScoreOrPartElement *scoreOrPart
+        = vrv_cast<const ScoreOrPartElement *>(this->FindDescendantByComparison(&matchType, 3));
 
-    return score ? score->GetScoreDef() : NULL;
+    return scoreOrPart ? scoreOrPart->GetScoreDef() : NULL;
 }
 
-std::list<Score *> Doc::GetVisibleScores()
+std::list<ScoreOrPartElement *> Doc::GetVisibleScoresOrParts()
 {
-    if (m_visibleScores.empty()) {
-        this->CollectVisibleScores();
+    if (m_visibleScoresOrParts.empty()) {
+        this->CollectVisibleScoresOrParts();
 
-        assert(!m_visibleScores.empty());
+        assert(!m_visibleScoresOrParts.empty());
     }
 
-    return m_visibleScores;
+    return m_visibleScoresOrParts;
 }
 
-Score *Doc::GetFirstVisibleScore()
+ScoreOrPartElement *Doc::GetFirstVisibleScoreOrPart()
 {
-    if (m_visibleScores.empty()) {
-        this->CollectVisibleScores();
+    if (m_visibleScoresOrParts.empty()) {
+        this->CollectVisibleScoresOrParts();
 
-        assert(!m_visibleScores.empty());
+        assert(!m_visibleScoresOrParts.empty());
     }
 
-    return m_visibleScores.front();
+    return m_visibleScoresOrParts.front();
 }
 
-Score *Doc::GetCorrespondingScore(const Object *object)
+ScoreOrPartElement *Doc::GetCorrespondingScoreOrPart(const Object *object)
 {
-    return const_cast<Score *>(std::as_const(*this).GetCorrespondingScore(object));
+    return const_cast<ScoreOrPartElement *>(std::as_const(*this).GetCorrespondingScoreOrPart(object));
 }
 
-const Score *Doc::GetCorrespondingScore(const Object *object) const
+const ScoreOrPartElement *Doc::GetCorrespondingScoreOrPart(const Object *object) const
 {
-    return this->GetCorrespondingScore(object, m_visibleScores);
+    return this->GetCorrespondingScoreOrPart(object, m_visibleScoresOrParts);
 }
 
-Score *Doc::GetCorrespondingScore(const Object *object, const std::list<Score *> &scores)
+ScoreOrPartElement *Doc::GetCorrespondingScoreOrPart(
+    const Object *object, const std::list<ScoreOrPartElement *> &scores)
 {
-    return const_cast<Score *>(std::as_const(*this).GetCorrespondingScore(object, scores));
+    return const_cast<ScoreOrPartElement *>(std::as_const(*this).GetCorrespondingScoreOrPart(object, scores));
 }
 
-const Score *Doc::GetCorrespondingScore(const Object *object, const std::list<Score *> &scores) const
+const ScoreOrPartElement *Doc::GetCorrespondingScoreOrPart(
+    const Object *object, const std::list<ScoreOrPartElement *> &scores) const
 {
     assert(!scores.empty());
 
-    const Score *correspondingScore = scores.front();
-    for (Score *score : scores) {
-        if ((score == object) || Object::IsPreOrdered(score, object)) {
-            correspondingScore = score;
+    const ScoreOrPartElement *correspondingScore = scores.front();
+    for (ScoreOrPartElement *scoreOrPart : scores) {
+        if ((scoreOrPart == object) || Object::IsPreOrdered(scoreOrPart, object)) {
+            correspondingScore = scoreOrPart;
         }
     }
     return correspondingScore;
 }
 
-void Doc::CollectVisibleScores()
+void Doc::CollectReferringObjects(const Object *element, std::set<std::string> &referring, SetOfConstObjects &visited)
 {
-    m_visibleScores.clear();
-    ListOfObjects objects = this->FindAllDescendantsByType(SCORE, false, 3);
+    assert(element);
+
+    if (visited.find(element) != visited.end()) return;
+    visited.insert(element);
+
+    // First check all children
+    for (int i = 0; i < element->GetChildCount(); ++i) {
+        const Object *child = element->GetChild(i);
+        if (!child) continue;
+
+        this->CollectReferringObjects(child, referring, visited);
+    }
+
+    // Then find objects referring to this object
+    ListOfObjectAttNamePairs referringObjects;
+    FindAllReferringObjectsFunctor findAllReferringObjects(element, &referringObjects);
+    this->Process(findAllReferringObjects);
+
+    for (ListOfObjectAttNamePairs::iterator it = referringObjects.begin(); it != referringObjects.end(); ++it) {
+        const Object *referringObject = it->first;
+
+        if (referringObject == NULL) continue;
+        if (referringObject == element) continue;
+
+        referring.insert(referringObject->GetID());
+
+        this->CollectReferringObjects(referringObject, referring, visited);
+    }
+}
+
+void Doc::CollectVisibleScoresOrParts()
+{
+    m_visibleScoresOrParts.clear();
+    ClassIdsComparison matchType({ PART, SCORE });
+    ListOfObjects objects;
+    this->FindAllDescendantsByComparison(&objects, &matchType, 3);
     for (Object *object : objects) {
-        Score *score = vrv_cast<Score *>(object);
-        assert(score);
+        ScoreOrPartElement *scoreOrPart = vrv_cast<ScoreOrPartElement *>(object);
+        assert(scoreOrPart);
         // Visible scores have milestone end
-        if (score->GetMilestoneEnd()) {
-            m_visibleScores.push_back(score);
+        if (scoreOrPart->GetMilestoneEnd()) {
+            m_visibleScoresOrParts.push_back(scoreOrPart);
         }
     }
 }
@@ -1856,12 +1717,19 @@ void Doc::ResetFocus()
     this->ScoreDefSetCurrentDoc(true);
 }
 
-int Doc::GetGlyphHeight(char32_t code, int staffSize, bool graceSize) const
+const Glyph *Doc::GetMusicGlyph(char32_t code, const std::string &fontName) const
+{
+    const Resources &resources = this->GetResources();
+    const Glyph *glyph = fontName.empty() ? resources.GetGlyph(code) : resources.GetGlyph(code, fontName);
+    if (!glyph) LogWarning("Music glyph U+{:04X} is missing in the music fonts.", static_cast<uint32_t>(code));
+    return glyph;
+}
+
+int Doc::GetGlyphHeight(char32_t code, int staffSize, bool graceSize, const std::string &fontName) const
 {
     int x, y, w, h;
-    const Resources &resources = this->GetResources();
-    const Glyph *glyph = resources.GetGlyph(code);
-    assert(glyph);
+    const Glyph *glyph = this->GetMusicGlyph(code, fontName);
+    if (!glyph) return 0;
     glyph->GetBoundingBox(x, y, w, h);
     h = h * m_drawingSmuflFontSize / glyph->GetUnitsPerEm();
     if (graceSize) h = h * m_options->m_graceFactor.GetValue();
@@ -1869,12 +1737,11 @@ int Doc::GetGlyphHeight(char32_t code, int staffSize, bool graceSize) const
     return h;
 }
 
-int Doc::GetGlyphWidth(char32_t code, int staffSize, bool graceSize) const
+int Doc::GetGlyphWidth(char32_t code, int staffSize, bool graceSize, const std::string &fontName) const
 {
     int x, y, w, h;
-    const Resources &resources = this->GetResources();
-    const Glyph *glyph = resources.GetGlyph(code);
-    assert(glyph);
+    const Glyph *glyph = this->GetMusicGlyph(code, fontName);
+    if (!glyph) return 0;
     glyph->GetBoundingBox(x, y, w, h);
     w = w * m_drawingSmuflFontSize / glyph->GetUnitsPerEm();
     if (graceSize) w = w * m_options->m_graceFactor.GetValue();
@@ -1882,11 +1749,10 @@ int Doc::GetGlyphWidth(char32_t code, int staffSize, bool graceSize) const
     return w;
 }
 
-int Doc::GetGlyphAdvX(char32_t code, int staffSize, bool graceSize) const
+int Doc::GetGlyphAdvX(char32_t code, int staffSize, bool graceSize, const std::string &fontName) const
 {
-    const Resources &resources = this->GetResources();
-    const Glyph *glyph = resources.GetGlyph(code);
-    assert(glyph);
+    const Glyph *glyph = this->GetMusicGlyph(code, fontName);
+    if (!glyph) return 0;
     int advX = glyph->GetHorizAdvX();
     advX = advX * m_drawingSmuflFontSize / glyph->GetUnitsPerEm();
     if (graceSize) advX = advX * m_options->m_graceFactor.GetValue();
@@ -1912,12 +1778,11 @@ Point Doc::ConvertFontPoint(const Glyph *glyph, const Point &fontPoint, int staf
     return point;
 }
 
-int Doc::GetGlyphLeft(char32_t code, int staffSize, bool graceSize) const
+int Doc::GetGlyphLeft(char32_t code, int staffSize, bool graceSize, const std::string &fontName) const
 {
     int x, y, w, h;
-    const Resources &resources = this->GetResources();
-    const Glyph *glyph = resources.GetGlyph(code);
-    assert(glyph);
+    const Glyph *glyph = this->GetMusicGlyph(code, fontName);
+    if (!glyph) return 0;
     glyph->GetBoundingBox(x, y, w, h);
     x = x * m_drawingSmuflFontSize / glyph->GetUnitsPerEm();
     if (graceSize) x = x * m_options->m_graceFactor.GetValue();
@@ -1925,17 +1790,17 @@ int Doc::GetGlyphLeft(char32_t code, int staffSize, bool graceSize) const
     return x;
 }
 
-int Doc::GetGlyphRight(char32_t code, int staffSize, bool graceSize) const
+int Doc::GetGlyphRight(char32_t code, int staffSize, bool graceSize, const std::string &fontName) const
 {
-    return this->GetGlyphLeft(code, staffSize, graceSize) + this->GetGlyphWidth(code, staffSize, graceSize);
+    return this->GetGlyphLeft(code, staffSize, graceSize, fontName)
+        + this->GetGlyphWidth(code, staffSize, graceSize, fontName);
 }
 
-int Doc::GetGlyphBottom(char32_t code, int staffSize, bool graceSize) const
+int Doc::GetGlyphBottom(char32_t code, int staffSize, bool graceSize, const std::string &fontName) const
 {
     int x, y, w, h;
-    const Resources &resources = this->GetResources();
-    const Glyph *glyph = resources.GetGlyph(code);
-    assert(glyph);
+    const Glyph *glyph = this->GetMusicGlyph(code, fontName);
+    if (!glyph) return 0;
     glyph->GetBoundingBox(x, y, w, h);
     y = y * m_drawingSmuflFontSize / glyph->GetUnitsPerEm();
     if (graceSize) y = y * m_options->m_graceFactor.GetValue();
@@ -1943,9 +1808,10 @@ int Doc::GetGlyphBottom(char32_t code, int staffSize, bool graceSize) const
     return y;
 }
 
-int Doc::GetGlyphTop(char32_t code, int staffSize, bool graceSize) const
+int Doc::GetGlyphTop(char32_t code, int staffSize, bool graceSize, const std::string &fontName) const
 {
-    return this->GetGlyphBottom(code, staffSize, graceSize) + this->GetGlyphHeight(code, staffSize, graceSize);
+    return this->GetGlyphBottom(code, staffSize, graceSize, fontName)
+        + this->GetGlyphHeight(code, staffSize, graceSize, fontName);
 }
 
 int Doc::GetTextGlyphHeight(char32_t code, const FontInfo *font, bool graceSize) const
@@ -1954,7 +1820,7 @@ int Doc::GetTextGlyphHeight(char32_t code, const FontInfo *font, bool graceSize)
 
     int x, y, w, h;
     const Resources &resources = this->GetResources();
-    const Glyph *glyph = resources.GetTextGlyph(code);
+    const Glyph *glyph = resources.GetTextGlyph(code, *font);
     assert(glyph);
     glyph->GetBoundingBox(x, y, w, h);
     h = h * font->GetPointSize() / glyph->GetUnitsPerEm();
@@ -1968,7 +1834,7 @@ int Doc::GetTextGlyphWidth(char32_t code, const FontInfo *font, bool graceSize) 
 
     int x, y, w, h;
     const Resources &resources = this->GetResources();
-    const Glyph *glyph = resources.GetTextGlyph(code);
+    const Glyph *glyph = resources.GetTextGlyph(code, *font);
     assert(glyph);
     glyph->GetBoundingBox(x, y, w, h);
     w = w * font->GetPointSize() / glyph->GetUnitsPerEm();
@@ -1981,7 +1847,7 @@ int Doc::GetTextGlyphAdvX(char32_t code, const FontInfo *font, bool graceSize) c
     assert(font);
 
     const Resources &resources = this->GetResources();
-    const Glyph *glyph = resources.GetTextGlyph(code);
+    const Glyph *glyph = resources.GetTextGlyph(code, *font);
     assert(glyph);
     int advX = glyph->GetHorizAdvX();
     advX = advX * font->GetPointSize() / glyph->GetUnitsPerEm();
@@ -1995,7 +1861,7 @@ int Doc::GetTextGlyphDescender(char32_t code, const FontInfo *font, bool graceSi
 
     int x, y, w, h;
     const Resources &resources = this->GetResources();
-    const Glyph *glyph = resources.GetTextGlyph(code);
+    const Glyph *glyph = resources.GetTextGlyph(code, *font);
     assert(glyph);
     glyph->GetBoundingBox(x, y, w, h);
     y = y * font->GetPointSize() / glyph->GetUnitsPerEm();
@@ -2113,9 +1979,9 @@ double Doc::GetCueScaling() const
     return m_options->m_graceFactor.GetValue();
 }
 
-FontInfo *Doc::GetDrawingSmuflFont(int staffSize, bool graceSize)
+FontInfo *Doc::GetDrawingSmuflFont(int staffSize, bool graceSize, const std::string &fontName)
 {
-    m_drawingSmuflFont.SetFaceName(this->GetResources().GetCurrentFont().c_str());
+    m_drawingSmuflFont.SetFaceName(fontName.empty() ? this->GetResources().GetCurrentFont().c_str() : fontName.c_str());
     int value = m_drawingSmuflFontSize * staffSize / 100;
     if (graceSize) value = value * m_options->m_graceFactor.GetValue();
     m_drawingSmuflFont.SetPointSize(value);
@@ -2126,6 +1992,64 @@ FontInfo *Doc::GetDrawingLyricFont(int staffSize)
 {
     m_drawingLyricFont.SetPointSize(m_drawingLyricFontSize * staffSize / 100);
     return &m_drawingLyricFont;
+}
+
+FontInfo Doc::GetDrawingTextFont(int staffSize, const ScoreDefInterface *style, bool lyric)
+{
+    FontInfo font = *this->GetDrawingLyricFont(staffSize);
+    font.SetFaceName(this->GetResources().GetTextFont());
+    if (!style) return font;
+
+    if (lyric) {
+        if (style->HasLyricName()) {
+            font.SetFaceName(style->GetLyricName());
+        }
+        else if (style->HasLyricFam()) {
+            font.SetFaceName(style->GetLyricFam());
+        }
+        if (style->HasLyricStyle()) font.SetStyle(style->GetLyricStyle());
+        if (style->HasLyricWeight()) font.SetWeight(style->GetLyricWeight());
+    }
+    else {
+        if (style->HasTextName()) {
+            font.SetFaceName(style->GetTextName());
+        }
+        else if (style->HasTextFam()) {
+            font.SetFaceName(style->GetTextFam());
+        }
+        if (style->HasTextStyle()) font.SetStyle(style->GetTextStyle());
+        if (style->HasTextWeight()) font.SetWeight(style->GetTextWeight());
+    }
+    return font;
+}
+
+void Doc::ApplyTypography(FontInfo &font, const AttTypography *typography, int staffSize) const
+{
+    if (!typography) return;
+
+    if (typography->HasFontname()) {
+        font.SetFaceName(typography->GetFontname());
+    }
+    else if (typography->HasFontfam()) {
+        font.SetFaceName(typography->GetFontfam());
+    }
+    if (typography->HasFontsize()) {
+        const data_FONTSIZE fontSize = typography->GetFontsize();
+        if (fontSize.GetType() == FONTSIZE_fontSizeNumeric) {
+            font.SetPointSize(fontSize.GetFontSizeNumeric());
+        }
+        else if (fontSize.GetType() == FONTSIZE_term) {
+            font.SetPointSize(font.GetPointSize() * fontSize.GetPercentForTerm() / 100);
+        }
+        else if (fontSize.GetType() == FONTSIZE_percent) {
+            font.SetPointSize(font.GetPointSize() * fontSize.GetPercent() / 100);
+        }
+    }
+    if (typography->HasFontweight()) font.SetWeight(typography->GetFontweight());
+    if (typography->HasFontstyle()) font.SetStyle(typography->GetFontstyle());
+    if (typography->HasLetterspacing()) {
+        font.SetLetterSpacing(typography->GetLetterspacing() * this->GetDrawingUnit(staffSize));
+    }
 }
 
 FontInfo *Doc::GetFingeringFont(int staffSize)
@@ -2232,7 +2156,7 @@ double Doc::GetTopMargin(const ClassId classId) const
 
 data_MEASUREMENTSIGNED Doc::GetStaffDistance(const Object *object, int staffIndex, data_STAFFREL staffPosition) const
 {
-    const ScoreDef *scoreDef = this->GetCorrespondingScore(object)->GetScoreDef();
+    const ScoreDef *scoreDef = this->GetCorrespondingScoreOrPart(object)->GetScoreDef();
 
     data_MEASUREMENTSIGNED distance;
     if (staffPosition == STAFFREL_above || staffPosition == STAFFREL_below) {
@@ -2422,15 +2346,15 @@ int Doc::GetAdjustedDrawingPageHeight() const
     assert(m_drawingPage);
 
     // Take into account the PPU when getting the page height in facsimile
-    if (this->IsTranscription() || this->IsFacs()) {
+    if (this->IsFacTranscription()) {
         return m_drawingPage->m_pageHeight * m_drawingPage->GetPPUFactor() / DEFINITION_FACTOR;
     }
 
-    int contentHeight = m_drawingPage->GetContentHeight();
+    int contentHeight = m_drawingPage->GetContentHeight() + m_drawingPageMarginTop + m_drawingPageMarginBottom;
     if (m_options->m_scaleToPageSize.GetValue()) {
         contentHeight = contentHeight * m_options->m_scale.GetValue() / 100;
     }
-    return (contentHeight + m_drawingPageMarginTop + m_drawingPageMarginBottom) / DEFINITION_FACTOR;
+    return (contentHeight / DEFINITION_FACTOR);
 }
 
 int Doc::GetAdjustedDrawingPageWidth() const
@@ -2438,15 +2362,15 @@ int Doc::GetAdjustedDrawingPageWidth() const
     assert(m_drawingPage);
 
     // Take into account the PPU when getting the page width in facsimile
-    if (this->IsTranscription() || this->IsFacs()) {
+    if (this->IsFacTranscription()) {
         return m_drawingPage->m_pageWidth * m_drawingPage->GetPPUFactor() / DEFINITION_FACTOR;
     }
 
-    int contentWidth = m_drawingPage->GetContentWidth();
+    int contentWidth = m_drawingPage->GetContentWidth() + m_drawingPageMarginLeft + m_drawingPageMarginRight;
     if (m_options->m_scaleToPageSize.GetValue()) {
         contentWidth = contentWidth * m_options->m_scale.GetValue() / 100;
     }
-    return (contentWidth + m_drawingPageMarginLeft + m_drawingPageMarginRight) / DEFINITION_FACTOR;
+    return (contentWidth / DEFINITION_FACTOR);
 }
 
 void Doc::SetMensuralMusicOnly(data_BOOLEAN isMensuralMusicOnly)

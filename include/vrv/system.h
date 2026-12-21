@@ -222,6 +222,11 @@ public:
     int m_castOffTotalWidth;
     int m_castOffJustifiableWidth;
     ///@}
+    /**
+     * The width the cast off reserved at the start of the system for its initial scoreDef (clef and key signature)
+     * and abbreviated labels, which the cast off system widths do not include.
+     */
+    int m_castOffScoreDefWidth;
 
 protected:
     /**
