@@ -1709,6 +1709,12 @@ Options::Options()
     m_bottomMarginPgHead.Init(2.0, 0.0, 24.0);
     this->Register(&m_bottomMarginPgHead, "bottomMarginHeader", &m_elementMargins);
 
+    m_bottomMarginSyl.SetInfo("Bottom margin syl",
+        "The margin for syl in MEI units, added for each lyric line below the staff (between the lines and next to the "
+        "staff); with the value 0.5 the default bottom margin is used");
+    m_bottomMarginSyl.Init(0.5, 0.0, 10.0);
+    this->Register(&m_bottomMarginSyl, "bottomMarginSyl", &m_elementMargins);
+
     /// custom left
 
     m_leftMarginAccid.SetInfo("Left margin accid", "The margin for accid in MEI units");
@@ -1862,6 +1868,12 @@ Options::Options()
     m_topMarginPgFooter.SetInfo("Top margin footer", "The margin for footer in MEI units");
     m_topMarginPgFooter.Init(2.0, 0.0, 24.0);
     this->Register(&m_topMarginPgFooter, "topMarginPgFooter", &m_elementMargins);
+
+    m_topMarginSyl.SetInfo("Top margin syl",
+        "The margin for syl in MEI units, added for each lyric line above the staff (between the lines and next to the "
+        "staff); with the value 0.5 the default top margin is used");
+    m_topMarginSyl.Init(0.5, 0.0, 10.0);
+    this->Register(&m_topMarginSyl, "topMarginSyl", &m_elementMargins);
 
     /********* MIDI *********/
 
