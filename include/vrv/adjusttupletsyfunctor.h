@@ -63,7 +63,9 @@ private:
 public:
     //
 private:
-    //
+    friend class AdjustTupletWithSlursFunctor;
+
+    static void AdjustEnclosingTupletY(const Doc *doc, Tuplet *tuplet);
 };
 
 //----------------------------------------------------------------------------
