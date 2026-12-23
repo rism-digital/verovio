@@ -54,7 +54,7 @@ FunctorCode AdjustTupletsYFunctor::VisitTupletEnd(Tuplet *tuplet)
     this->AdjustTupletBracketY(tuplet, relevantStaff);
 
     this->AdjustTupletNumY(tuplet, relevantStaff);
-    AdjustEnclosingTupletY(m_doc, tuplet);
+    AdjustTupletsYFunctor::AdjustEnclosingTupletY(m_doc, tuplet);
 
     return FUNCTOR_CONTINUE;
 }
