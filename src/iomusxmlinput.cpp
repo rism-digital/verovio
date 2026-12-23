@@ -1975,6 +1975,7 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
     // LogDebug("Measure {}", node.attribute("number").as_string());
     // assert(m_elementStack.empty());
     m_elementStackMap.erase(m_elementStackMap.begin(), m_elementStackMap.end());
+    m_openTupletNumbers.clear();
 
     // reset measure time
     m_durTotal = 0;
@@ -4152,10 +4153,18 @@ void MusicXmlInput::ReadMusicXmlNote(
         }
     }
 
-    // tuplet end
-    pugi::xpath_node tupletEnd = node.select_node("notations/tuplet[@type='stop']");
-    if (tupletEnd) {
-        this->RemoveLastFromStack(TUPLET, layer);
+    // Match stops by MusicXML number within the layer, including stops on the same note.
+    for (const pugi::xpath_node &stop : node.select_nodes("notations/tuplet[@type='stop']")) {
+        const int number = stop.node().attribute("number").as_int(1);
+        std::vector<LayerElement *> &open = m_elementStackMap.at(layer);
+        const auto match = std::find_if(open.rbegin(), open.rend(), [&](const LayerElement *element) {
+            const auto entry = m_openTupletNumbers.find(element);
+            return (entry != m_openTupletNumbers.end()) && (entry->second == number);
+        });
+        if (match != open.rend()) {
+            m_openTupletNumbers.erase(*match);
+            open.erase(std::next(match).base());
+        }
     }
 
     // beam end
@@ -4403,80 +4412,80 @@ void MusicXmlInput::ReadMusicXmlSound(pugi::xml_node node, Measure *measure, Sec
 
 bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Layer *layer, bool isChord)
 {
-    pugi::xpath_node beamStart = node.select_node("beam[@number='1' and text()='begin']");
-    pugi::xpath_node tupletStart = node.select_node("notations/tuplet[@type='start']");
-    pugi::xpath_node currentMeasure = node.select_node("ancestor::measure");
+    if (isChord) return true;
 
-    pugi::xml_node beamEnd = node.select_node("./following-sibling::note[beam[@number='1' and text()='end']]").node();
-    pugi::xml_node tupletEnd = node.select_node("./following-sibling::note[notations/tuplet[@type='stop']]").node();
+    const pugi::xml_node beamStart = node.select_node("beam[@number='1' and text()='begin']").node();
+    const pugi::xpath_node_set tupletStarts = node.select_nodes("notations/tuplet[@type='start']");
+    if (tupletStarts.empty()) {
+        if (!beamStart) return true;
+        const pugi::xml_node beamEnd
+            = node.select_node("./following-sibling::note[beam[@number='1' and text()='end']]").node();
+        const pugi::xml_node staff = node.child("staff");
+        const pugi::xml_node endStaff = beamEnd.child("staff");
+        if (!beamEnd || (staff && endStaff && staff.text().as_int() != endStaff.text().as_int())) {
+            return false; // Let the caller read this as a beamSpan.
+        }
+        this->ReadMusicXmlBeamStart(node, beamStart, layer);
+        return true;
+    }
+    if (!beamStart && tupletStarts.size() == 1) {
+        this->ReadMusicXmlTupletStart(node, tupletStarts.first().node(), layer);
+        return true;
+    }
 
-    const auto measureNodeChildren = currentMeasure.node().children();
-    std::vector<pugi::xml_node> currentMeasureNodes(measureNodeChildren.begin(), measureNodeChildren.end());
-    // in case note is a start of both beam and tuplet - need to figure which one is longer
-    if (beamStart && tupletStart) {
-        const auto beamEndIterator = std::find(currentMeasureNodes.begin(), currentMeasureNodes.end(), beamEnd);
-        const auto tupletEndIterator = std::find(currentMeasureNodes.begin(), currentMeasureNodes.end(), tupletEnd);
+    struct GroupStart {
+        pugi::xml_node element;
+        int number; // Zero denotes the primary beam.
+        size_t end;
+    };
+    constexpr size_t noEnd = std::numeric_limits<size_t>::max();
+    std::vector<GroupStart> groups;
+    for (const pugi::xpath_node &start : tupletStarts) {
+        groups.push_back({ start.node(), start.node().attribute("number").as_int(1), noEnd });
+    }
+    if (beamStart) groups.push_back({ beamStart, 0, noEnd });
 
-        // find distance between iterator, i.e. whether beam or tuplet ends first.
-        // Negative number - beam ends first, positive - tuplet, zero - both are of the same length
-        const int distance = static_cast<int>(std::distance(beamEndIterator, tupletEndIterator));
-        if (distance > 0) {
-            if (!isChord) ReadMusicXmlTupletStart(node, tupletStart.node(), layer);
-            if (!isChord) this->ReadMusicXmlBeamStart(node, beamStart.node(), layer);
+    const int staffNumber = node.child("staff").text().as_int(1);
+    const int voiceNumber = node.child("voice").text().as_int(1);
+    size_t index = 0;
+    for (pugi::xml_node note = node; note; note = note.next_sibling("note"), ++index) {
+        if (note.child("staff").text().as_int(1) != staffNumber
+            || note.child("voice").text().as_int(1) != voiceNumber) {
+            continue;
+        }
+        const pugi::xpath_node_set stops = note.select_nodes("notations/tuplet[@type='stop']");
+        for (GroupStart &group : groups) {
+            if (group.end != noEnd) continue;
+            const bool endsHere = (group.number == 0)
+                ? (index > 0 && note.select_node("beam[@number='1' and text()='end']"))
+                : std::any_of(stops.begin(), stops.end(), [&](const pugi::xpath_node &stop) {
+                      return stop.node().attribute("number").as_int(1) == group.number;
+                  });
+            if (endsHere) group.end = index;
+        }
+        if (std::none_of(groups.begin(), groups.end(), [&](const GroupStart &group) { return group.end == noEnd; })) {
+            break;
+        }
+    }
+
+    // At a shared onset the longest group must contain the shorter ones. Preserve the existing
+    // beam-first order on equal spans and use the MusicXML nesting level for equal tuplet spans.
+    std::stable_sort(groups.begin(), groups.end(), [](const GroupStart &a, const GroupStart &b) {
+        return (a.end != b.end) ? (a.end > b.end) : (a.number < b.number);
+    });
+    bool inlineBeam = true;
+    for (const GroupStart &group : groups) {
+        if (group.number != 0) {
+            this->ReadMusicXmlTupletStart(node, group.element, layer);
+        }
+        else if (group.end != noEnd) {
+            this->ReadMusicXmlBeamStart(node, group.element, layer);
         }
         else {
-            if (!isChord) this->ReadMusicXmlBeamStart(node, beamStart.node(), layer);
-            if (!isChord) ReadMusicXmlTupletStart(node, tupletStart.node(), layer);
+            inlineBeam = false;
         }
     }
-    // If note is a start of the beam only - check if there is a tuplet starting/ending in the span of
-    // the whole duration of this beam
-    else if (beamStart) {
-        if (!isChord) {
-            // find whether there is a tuplet that starts during the span of the beam
-            pugi::xpath_node nextTupletStart
-                = node.select_node("./following-sibling::note[notations/tuplet[@type='start']]").node();
-
-            // find start and end of the beam
-            const auto beamStartIterator = std::find(currentMeasureNodes.begin(), currentMeasureNodes.end(), node);
-            const auto beamEndIterator = std::find(beamStartIterator, currentMeasureNodes.end(), beamEnd);
-
-            // find staff number for the corresponding elements - we do not want to match beam start on one staff with
-            // beam end on another
-            pugi::xpath_node nodeStaff = node.select_node("staff");
-            pugi::xpath_node endBeamStaff = beamEnd.select_node("staff");
-
-            if (beamEndIterator == currentMeasureNodes.end()
-                || (nodeStaff && endBeamStaff
-                    && (nodeStaff.node().text().as_int() != endBeamStaff.node().text().as_int()))) {
-                std::string measureName = (currentMeasure.node().attribute("id"))
-                    ? currentMeasure.node().attribute("id").as_string()
-                    : currentMeasure.node().attribute("number").as_string();
-                LogDebug("MusicXML import: Beam without end in measure {} treated as <beamSpan>", measureName);
-                return false;
-            }
-            // form vector of the beam nodes and find whether there are tuplets that start or end within the beam
-            std::vector<pugi::xml_node> beamNodes(beamStartIterator, beamEndIterator + 1);
-            bool isTupletStartInBeam
-                = (beamNodes.end() != std::find(beamNodes.begin(), beamNodes.end(), nextTupletStart.node()));
-            bool isTupletEndInBeam = (beamNodes.end() != std::find(beamNodes.begin(), beamNodes.end(), tupletEnd));
-            // in case if there is only start/end of the tuplet in the beam, then we need to use beamSpan instead
-            if ((tupletEnd != beamEnd) && (isTupletStartInBeam != isTupletEndInBeam)) {
-                // TODO: same call as in else-case is intentional. Proper beamSpan support will need to be implemented
-                // before this case can be handled correctly
-                this->ReadMusicXmlBeamStart(node, beamStart.node(), layer);
-            }
-            else {
-                this->ReadMusicXmlBeamStart(node, beamStart.node(), layer);
-            }
-        }
-    }
-    // no special logic needed if we have just tupletStart - just read it as is
-    else if (tupletStart) {
-        if (!isChord) ReadMusicXmlTupletStart(node, tupletStart.node(), layer);
-    }
-
-    return true;
+    return inlineBeam;
 }
 
 void MusicXmlInput::ReadMusicXmlTupletStart(const pugi::xml_node &node, const pugi::xml_node &tupletStart, Layer *layer)
@@ -4488,6 +4497,7 @@ void MusicXmlInput::ReadMusicXmlTupletStart(const pugi::xml_node &node, const pu
     Tuplet *tuplet = new Tuplet();
     this->AddLayerElement(layer, tuplet);
     m_elementStackMap.at(layer).push_back(tuplet);
+    m_openTupletNumbers.emplace(tuplet, tupletStart.attribute("number").as_int(1));
     short int num = node.select_node("time-modification/actual-notes").node().text().as_int();
     short int numbase = node.select_node("time-modification/normal-notes").node().text().as_int();
     if (tupletStart.first_child()) {
