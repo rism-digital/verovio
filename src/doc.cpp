@@ -2142,6 +2142,7 @@ double Doc::GetBottomMargin(const ClassId classId) const
     if (classId == ARTIC) return m_options->m_bottomMarginArtic.GetValue();
     if (classId == HARM) return m_options->m_bottomMarginHarm.GetValue();
     if (classId == OCTAVE) return m_options->m_bottomMarginOctave.GetValue();
+    if (classId == SYL) return m_options->m_bottomMarginSyl.GetValue();
     return m_options->m_defaultBottomMargin.GetValue();
 }
 
@@ -2149,6 +2150,7 @@ double Doc::GetTopMargin(const ClassId classId) const
 {
     if (classId == ARTIC) return m_options->m_topMarginArtic.GetValue();
     if (classId == HARM) return m_options->m_topMarginHarm.GetValue();
+    if (classId == SYL) return m_options->m_topMarginSyl.GetValue();
     return m_options->m_defaultTopMargin.GetValue();
 }
 
