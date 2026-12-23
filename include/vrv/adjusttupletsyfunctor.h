@@ -32,13 +32,13 @@ public:
     /*
      * Abstract base implementation
      */
-    bool ImplementsEndInterface() const override { return false; }
+    bool ImplementsEndInterface() const override { return true; }
 
     /*
      * Functor interface
      */
     ///@{
-    FunctorCode VisitTuplet(Tuplet *tuplet) override;
+    FunctorCode VisitTupletEnd(Tuplet *tuplet) override;
     ///@}
 
 protected:
@@ -149,19 +149,20 @@ public:
     /*
      * Abstract base implementation
      */
-    bool ImplementsEndInterface() const override { return false; }
+    bool ImplementsEndInterface() const override { return true; }
 
     /*
      * Functor interface
      */
     ///@{
-    FunctorCode VisitTuplet(Tuplet *tuplet) override;
+    FunctorCode VisitTupletEnd(Tuplet *tuplet) override;
     ///@}
 
 protected:
     //
 private:
-    //
+    void AdjustTupletWithSlurs(Tuplet *tuplet) const;
+
 public:
     //
 private:
