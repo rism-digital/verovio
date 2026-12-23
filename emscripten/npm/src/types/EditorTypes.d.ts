@@ -243,12 +243,15 @@ export interface SetScoreDefStaffGrpAction {
         subTree: EditorResponseScoreDef;
     };
 }
+type CursorInputMode = "pitchFirst" | "durationFirst" | "combined" | "mouse";
+
 export interface SetCursorAction {
     action: "setCursor";
     param: {
         elementId?: string;
-        inputMode: "pitchFirst" | "durationFirst";
+        inputMode: CursorInputMode;
         chordMode: boolean;
+        autoBeam: boolean;
     }
 }
 export interface UndoAction {
@@ -344,9 +347,10 @@ type EditorStatusInsertion = {
     pname: string;
     dur: string;
     dots: number;
-    inputMode: "pitchFirst" | "durationFirst";
+    inputMode: CursorInputMode;
     chordMode: boolean;
     restMode: boolean;
+    autoBeam: boolean;
     accid: string;
     accidImplicit: boolean;
 }

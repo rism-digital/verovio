@@ -67,10 +67,6 @@ EditorToolkitShared::EditorToolkitShared(Doc *doc, View *view) : EditorToolkit(d
     m_scoreContext = NULL;
     m_sectionContext = NULL;
     m_currentContext = NULL;
-    m_dragXOrigin = VRV_UNSET;
-    m_dragYOrigin = VRV_UNSET;
-    m_dragElementXOrigin = VRV_UNSET;
-    m_dragElementYOrigin = VRV_UNSET;
 
     this->SetEditStatus();
 }
@@ -183,7 +179,6 @@ bool EditorToolkitShared::ApplyEditorAction(const nlohmann::json &json, bool com
         DragPhase phase;
         int startX, startY, dx, dy;
         if (this->ParseDragAction(param.value(), phase, startX, startY, dx, dy)) {
-            if (phase != DRAG_START) this->PrepareUndo();
             return (this->Drag(phase, startX, startY, dx, dy));
         }
         LogWarning("Could not parse the drag action");
@@ -892,10 +887,8 @@ void EditorToolkitShared::ResetSelect()
 
 void EditorToolkitShared::ResetDragOrigin()
 {
-    m_dragXOrigin = VRV_UNSET;
-    m_dragYOrigin = VRV_UNSET;
-    m_dragElementXOrigin = VRV_UNSET;
-    m_dragElementYOrigin = VRV_UNSET;
+    m_dragElementOrigin.reset();
+    m_dragCursorPitchOrigin.reset();
 }
 
 void EditorToolkitShared::ReloadEditStatus(const std::string &statusStr, bool insertMode)
@@ -949,6 +942,8 @@ void EditorToolkitShared::ReloadEditStatus(const std::string &statusStr, bool in
         }
 
         this->SetCursor(m_selectionId, inputMode, chordMode, autoBeam);
+        // Undo and redo restore the cursor, but the previous gesture is over.
+        this->ResetDragOrigin();
 
         if (insertion.contains("oct") && insertion.at("oct").is_number()) {
             int oct = insertion.at("oct").get<double>();
@@ -1098,6 +1093,7 @@ bool EditorToolkitShared::SetCursor(std::string &elementId, Cursor::InputMode in
     LayerElement *position = NULL;
     Object *element = this->ResolveElement(elementId);
     if (!element) return false;
+    this->ResetDragOrigin();
     bool updateAccid = false;
     if (element->Is(STAFF)) {
         updateAccid = true;
@@ -1128,6 +1124,7 @@ bool EditorToolkitShared::SetCursor(std::string &elementId, Cursor::InputMode in
             this->UpdatePitch(
                 placeholder, m_cursor->GetPname(), m_cursor->GetOct(), ACCIDENTAL_WRITTEN_NONE, VRV_UNSET);
         }
+        if (inputMode == Cursor::MOUSE) this->DragCursor(DRAG_START, 0);
     }
 
     this->SetEditStatus();
@@ -1180,12 +1177,14 @@ bool EditorToolkitShared::ResetCursor(bool maintainChordMode)
                 m_cursor->SetChordMode(Cursor::ChordMode::CHORD_NONE);
             }
         }
+        this->ResetDragOrigin();
         return true;
     }
 
     CursorFunctor cursorFunctor(NULL, NULL);
     m_doc->Process(cursorFunctor);
     m_cursor = NULL;
+    this->ResetDragOrigin();
 
     this->SetEditStatus();
 
@@ -1370,83 +1369,102 @@ void EditorToolkitShared::PostEditRestriction(Object *element)
 
 bool EditorToolkitShared::Drag(DragPhase phase, int startX, int startY, int dx, int dy)
 {
-    const int dragXOrigin = m_dragXOrigin;
-    const int dragYOrigin = m_dragYOrigin;
-    const int dragElementXOrigin = m_dragElementXOrigin;
-    const int dragElementYOrigin = m_dragElementYOrigin;
-    if (phase == DRAG_START || phase == DRAG_END) this->ResetDragOrigin();
+    if (phase == DRAG_START) this->ResetDragOrigin();
 
-    if (this->InsertMode()) return true;
+    // dy is cumulative from the start of the gesture. Drawing coordinates increase upwards.
+    const int drawingDeltaY = -dy * DEFINITION_FACTOR;
+    const bool success
+        = this->InsertMode() ? this->DragCursor(phase, drawingDeltaY) : this->DragElement(phase, drawingDeltaY);
+
+    if (phase == DRAG_END) this->ResetDragOrigin();
+    return success;
+}
+
+bool EditorToolkitShared::DragCursor(DragPhase phase, int drawingDeltaY)
+{
+    if (m_cursor->GetInputMode() != Cursor::MOUSE) return true;
+
+    if (phase == DRAG_START) {
+        // SetCursor can start a drag before the cursor has a drawing position.
+        m_dragCursorPitchOrigin = PitchInterface::CalcLoc(m_cursor->GetPname(), m_cursor->GetOct(), 0);
+        return true;
+    }
+    if (!m_dragCursorPitchOrigin) return false;
+
+    const Staff *staff = m_cursor->GetAncestorStaff(ANCESTOR_ONLY, false);
+    if (!staff) return false;
+    const int unit = m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
+    if (unit <= 0) return false;
+
+    const int minLoc = PitchInterface::CalcLoc(PITCHNAME_c, 0, 0);
+    const int maxLoc = PitchInterface::CalcLoc(PITCHNAME_b, 9, 0);
+    const int loc = std::clamp(*m_dragCursorPitchOrigin + drawingDeltaY / unit, minLoc, maxLoc);
+    data_PITCHNAME pname;
+    int oct;
+    std::tie(pname, oct) = PitchInterface::CalcPitch(loc, 0);
+    if ((pname == m_cursor->GetPname()) && (oct == m_cursor->GetOct())) {
+        return true;
+    }
+
+    std::string elementId;
+    return this->UpdatePitch(elementId, pname, oct, ACCIDENTAL_WRITTEN_NONE, VRV_UNSET);
+}
+
+bool EditorToolkitShared::DragElement(DragPhase phase, int drawingDeltaY)
+{
     if (m_selectionId.empty()) return false;
-
     Object *element = this->GetElement(m_selectionId);
     if (!element || !element->IsAnyOf(std::array{ NOTE, REST })) return false;
 
     if (phase == DRAG_START) {
-        m_dragXOrigin = m_view->ToLogicalX(startX * DEFINITION_FACTOR);
-        m_dragYOrigin = m_view->ToLogicalY(startY * DEFINITION_FACTOR);
-        // Keep the element origin stable because its drawing position can change after a partial layout.
-        m_dragElementXOrigin = element->GetDrawingX();
-        m_dragElementYOrigin = element->GetDrawingY();
+        // A partial layout may move the element while the gesture is in progress.
+        m_dragElementOrigin = Point(element->GetDrawingX(), element->GetDrawingY());
         return true;
     }
-
-    if ((dragXOrigin == VRV_UNSET) || (dragYOrigin == VRV_UNSET) || (dragElementXOrigin == VRV_UNSET)
-        || (dragElementYOrigin == VRV_UNSET)) {
-        return false;
-    }
+    if (!m_dragElementOrigin) return false;
 
     LayerElement *layerElement = vrv_cast<LayerElement *>(element);
     assert(layerElement);
-
-    Layer *layer = vrv_cast<Layer *>(element->GetFirstAncestor(LAYER));
-    Staff *staff = vrv_cast<Staff *>(element->GetFirstAncestor(STAFF));
-
-    Layer *crossLayer = NULL;
-    Staff *crossStaff = layerElement->GetCrossStaff(crossLayer);
-    if (crossStaff) {
-        assert(crossLayer);
-        layer = crossLayer;
-        staff = crossStaff;
+    Layer *layer = NULL;
+    const Staff *staff = layerElement->GetCrossStaff(layer);
+    if (!staff) {
+        layer = vrv_cast<Layer *>(element->GetFirstAncestor(LAYER));
+        staff = layerElement->GetAncestorStaff(ANCESTOR_ONLY, false);
     }
-
     if (!layer || !staff) return false;
 
     const int unit = m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
-    const int draggingThreshold = unit * 2 / 3;
+    if (unit <= 0) return false;
 
-    const int drawingDeltaY = -(dy * DEFINITION_FACTOR);
-    int quantizedY = dragElementYOrigin;
-    if (std::abs(drawingDeltaY) > draggingThreshold) {
-        quantizedY += (drawingDeltaY / unit) * unit;
-    }
+    const int steps = drawingDeltaY / unit;
+    const int y = m_dragElementOrigin->y + steps * unit;
+    if (!std::in_range<int>(y)) return false;
 
     int oct;
     const data_PITCHNAME pname
-        = (data_PITCHNAME)m_view->CalculatePitchCode(layer, quantizedY, dragElementXOrigin, &oct);
+        = static_cast<data_PITCHNAME>(m_view->CalculatePitchCode(layer, y, m_dragElementOrigin->x, &oct));
     if (element->Is(NOTE)) {
-        element->GetPitchInterface()->SetPname(pname);
-        element->GetPitchInterface()->SetOct(oct);
-    }
-    else {
-        PositionInterface *positionInterface = element->GetPositionInterface();
-        assert(positionInterface);
-        if ((quantizedY != dragElementYOrigin) || positionInterface->HasPloc() || positionInterface->HasOloc()) {
-            positionInterface->ResetStaffLoc();
-            positionInterface->SetPloc(pname);
-            positionInterface->SetOloc(oct);
+        this->PrepareUndo();
+        // Keep the written accidental during the preview and recalculate it on release.
+        if (phase == DRAG_END) {
+            return this->UpdatePitch(m_selectionId, pname, oct, ACCIDENTAL_WRITTEN_NONE, VRV_UNSET);
         }
+        PitchInterface *pitch = element->GetPitchInterface();
+        pitch->SetPname(pname);
+        pitch->SetOct(oct);
+        return true;
     }
 
-    if (phase == DRAG_END) {
-        if (element->Is(NOTE)) {
-            // Remove or set accidental
-            Note *note = vrv_cast<Note *>(element);
-            assert(note);
-            this->UpdatePitch(m_selectionId, note->GetPname(), note->GetOct(), ACCIDENTAL_WRITTEN_NONE, VRV_UNSET);
-        }
+    PositionInterface *position = element->GetPositionInterface();
+    assert(position);
+    if ((steps == 0) && !position->HasPloc() && !position->HasOloc()) {
+        return true;
     }
 
+    this->PrepareUndo();
+    position->ResetStaffLoc();
+    position->SetPloc(pname);
+    position->SetOloc(oct);
     return true;
 }
 
@@ -1488,7 +1506,8 @@ bool EditorToolkitShared::KeyDown(std::string &elementId, int key, bool shiftKey
     if (!element) return false;
 
     // For elements whose y-position corresponds to a certain pitch
-    if (element->HasInterface(INTERFACE_PITCH)) {
+    const bool mouseMode = m_cursor && (m_cursor->GetInputMode() == Cursor::MOUSE);
+    if (element->HasInterface(INTERFACE_PITCH) && !mouseMode) {
         PitchInterface *interface = element->GetPitchInterface();
         assert(interface);
         int step;

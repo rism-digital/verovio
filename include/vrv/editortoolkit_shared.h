@@ -9,13 +9,16 @@
 #define __VRV_EDITOR_TOOLKIT_SHARED_H__
 
 #include <cmath>
+#include <cstdint>
 #include <deque>
+#include <optional>
 #include <string>
 #include <utility>
 
 //--------------------------------------------------------------------------------
 
 #include "cursor.h"
+#include "devicecontextbase.h"
 #include "doc.h"
 #include "editortoolkit.h"
 #include "view.h"
@@ -137,6 +140,8 @@ protected:
     bool Cut(std::string &elementId);
     bool Delete(std::string &elementId, DeleteNavigation navigation);
     bool Drag(DragPhase phase, int startX, int startY, int dx, int dy);
+    bool DragCursor(DragPhase phase, int drawingDeltaY);
+    bool DragElement(DragPhase phase, int drawingDeltaY);
     bool InsertControl(std::string &elementName, std::string &startId, std::string &endId);
     bool KeyDown(std::string &elementId, int key, bool shiftKey, bool ctrlKey);
     bool Navigate(std::string &elementId, const int &direction);
@@ -205,10 +210,8 @@ protected:
     EditorTreeObject *m_sectionContext;
     EditorTreeObject *m_currentContext;
 
-    int m_dragXOrigin;
-    int m_dragYOrigin;
-    int m_dragElementXOrigin;
-    int m_dragElementYOrigin;
+    std::optional<Point> m_dragElementOrigin;
+    std::optional<int> m_dragCursorPitchOrigin;
 
 private:
     struct MidiSpelling {

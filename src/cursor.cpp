@@ -165,7 +165,8 @@ void Cursor::SetChordMode(ChordMode chordMode)
 void Cursor::SetInputMode(InputMode inputMode)
 {
     m_inputMode = inputMode;
-    this->SetHeadVisible((inputMode == InputMode::COMBINED) ? BOOLEAN_false : BOOLEAN_NONE);
+    const bool combinedAppearance = (inputMode == InputMode::COMBINED) || (inputMode == InputMode::MOUSE);
+    this->SetHeadVisible(combinedAppearance ? BOOLEAN_false : BOOLEAN_NONE);
 }
 
 void Cursor::SetTieMode(TieMode tieMode)
@@ -198,6 +199,9 @@ Cursor::InputMode Cursor::GetInputModeFromStr(const std::string &inputModeStr)
     else if (inputModeStr == "combined") {
         return Cursor::COMBINED;
     }
+    else if (inputModeStr == "mouse") {
+        return Cursor::MOUSE;
+    }
     else {
         return Cursor::PITCH_FIRST;
     }
@@ -208,6 +212,7 @@ std::string Cursor::GetInputModeFromValue(Cursor::InputMode inputMode)
     switch (inputMode) {
         case Cursor::DURATION_FIRST: return "durationFirst";
         case Cursor::COMBINED: return "combined";
+        case Cursor::MOUSE: return "mouse";
         default: return "pitchFirst";
     }
 }
