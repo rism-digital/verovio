@@ -2142,8 +2142,7 @@ double Doc::GetBottomMargin(const ClassId classId) const
     if (classId == ARTIC) return m_options->m_bottomMarginArtic.GetValue();
     if (classId == HARM) return m_options->m_bottomMarginHarm.GetValue();
     if (classId == OCTAVE) return m_options->m_bottomMarginOctave.GetValue();
-    // The lyrics follow the default margin unless their own margin is set, i.e., differs from its default value (0.5)
-    if ((classId == SYL) && m_options->m_bottomMarginSyl.IsSet()) return m_options->m_bottomMarginSyl.GetValue();
+    if (classId == SYL) return m_options->m_bottomMarginSyl.GetValue();
     return m_options->m_defaultBottomMargin.GetValue();
 }
 
@@ -2151,8 +2150,7 @@ double Doc::GetTopMargin(const ClassId classId) const
 {
     if (classId == ARTIC) return m_options->m_topMarginArtic.GetValue();
     if (classId == HARM) return m_options->m_topMarginHarm.GetValue();
-    // The lyrics follow the default margin unless their own margin is set, i.e., differs from its default value (0.5)
-    if ((classId == SYL) && m_options->m_topMarginSyl.IsSet()) return m_options->m_topMarginSyl.GetValue();
+    if (classId == SYL) return m_options->m_topMarginSyl.GetValue();
     return m_options->m_defaultTopMargin.GetValue();
 }
 

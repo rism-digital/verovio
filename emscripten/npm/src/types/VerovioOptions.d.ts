@@ -1584,7 +1584,7 @@ export interface VerovioOptions {
     bottomMarginOctave?: number;
 
     /**
-     * (double) The margin for syl in MEI units, added for each lyric line below the staff (between the lines and next to the staff); with the value 0.5 the default bottom margin is used
+     * (double) The margin for syl in MEI units, added for each lyric line below the staff (between the lines and next to the staff)
      *
      * default: 0.5
      *
@@ -2046,7 +2046,7 @@ export interface VerovioOptions {
     topMarginPgFooter?: number;
 
     /**
-     * (double) The margin for syl in MEI units, added for each lyric line above the staff (between the lines and next to the staff); with the value 0.5 the default top margin is used
+     * (double) The margin for syl in MEI units, added for each lyric line above the staff (between the lines and next to the staff)
      *
      * default: 0.5
      *
