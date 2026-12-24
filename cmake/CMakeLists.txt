@@ -44,8 +44,10 @@ if (NO_HUMDRUM_SUPPORT AND MUSICXML_DEFAULT_HUMDRUM)
     message(FATAL_ERROR "Default MusicXML to Humdrum cannot be enabled by default without Humdrum support")
 endif()
 
+include(GNUInstallDirs)
+
 # Sets the compile-time value for the RESOURCE_DIR macro in the source code.
-add_compile_definitions(RESOURCE_DIR="${CMAKE_INSTALL_PREFIX}/share/verovio")
+add_compile_definitions(RESOURCE_DIR="${CMAKE_INSTALL_FULL_DATADIR}/verovio")
 
 # Make pugixml use charconv from standard library to parse floats. Otherwise,
 # the default function used, strtod, may not work properly when the locale is
@@ -396,24 +398,23 @@ if (BUILD_AS_PYTHON)
 else()
     install(TARGETS verovio
             # for executables and dll on Win
-            RUNTIME DESTINATION bin
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
             # shared libraries
-            LIBRARY DESTINATION lib
+            LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
             # for static libraries
-            ARCHIVE DESTINATION lib
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
             # public headers
-            INCLUDES DESTINATION include
+            INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     )
     install(
         DIRECTORY ../data/
-        DESTINATION share/verovio
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/verovio
         FILES_MATCHING PATTERN "*.xml" PATTERN "*.svg" PATTERN "*.css" PATTERN "*.json"
             PATTERN "*.otf" PATTERN "*.ttf" PATTERN "*.woff2" PATTERN "*.txt" PATTERN "*.pb" PATTERN "*.md"
     )
 endif()
 
-# install all headers in /usr/local/include/verovio
 if (BUILD_AS_LIBRARY)
-    install(FILES ${all_HEADERS} DESTINATION include/verovio)
-    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/verovio.pc DESTINATION lib/pkgconfig)
+    install(FILES ${all_HEADERS} DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/verovio)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/verovio.pc DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
 endif()
