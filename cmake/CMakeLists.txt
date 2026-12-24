@@ -79,12 +79,14 @@ if(WIN32)
     include_directories(../include/win32)
 endif()
 
+# Keep the library and consumers of installed headers in sync, including the layout of vrv::Toolkit.
+set(verovio_public_definitions "")
 if(MSVC)
     add_compile_options(/bigobj)
     add_definitions(/W2)
     add_definitions(/wd4244)          # suppress warning of possible loss of precision
-    add_definitions(-DNO_PAE_SUPPORT) # regex is working differently under Windows so PAE is not supported (yet)
-    add_definitions(-DUSE_PAE_OLD_PARSER)
+    list(APPEND verovio_public_definitions NO_PAE_SUPPORT) # Windows regex support differs.
+    list(APPEND verovio_public_definitions USE_PAE_OLD_PARSER)
     add_definitions(/std:c++20)
 else()
     # Keep independently compiled runtime-font code removable when a build does
@@ -157,21 +159,21 @@ execute_process(
 )
 
 if(VRV_DYNAMIC_CAST)
-    add_definitions(-DVRV_DYNAMIC_CAST)
+    list(APPEND verovio_public_definitions VRV_DYNAMIC_CAST)
 endif()
 
 if(NO_DARMS_SUPPORT)
-    add_definitions(-DNO_DARMS_SUPPORT)
+    list(APPEND verovio_public_definitions NO_DARMS_SUPPORT)
 endif()
 
 if(NO_PAE_SUPPORT)
-    add_definitions(-DNO_PAE_SUPPORT)
+    list(APPEND verovio_public_definitions NO_PAE_SUPPORT)
 elseif(USE_PAE_OLD_PARSER)
-    add_definitions(-DUSE_PAE_OLD_PARSER)
+    list(APPEND verovio_public_definitions USE_PAE_OLD_PARSER)
 endif()
 
 if(NO_ABC_SUPPORT)
-    add_definitions(-DNO_ABC_SUPPORT)
+    list(APPEND verovio_public_definitions NO_ABC_SUPPORT)
 endif()
 
 if(NO_GABC_SUPPORT)
@@ -179,7 +181,7 @@ if(NO_GABC_SUPPORT)
 endif()
 
 if(NO_MUSICXML_SUPPORT)
-    add_definitions(-DNO_MUSICXML_SUPPORT)
+    list(APPEND verovio_public_definitions NO_MUSICXML_SUPPORT)
 endif()
 
 if(NO_MXL_SUPPORT)
@@ -187,7 +189,7 @@ if(NO_MXL_SUPPORT)
 endif()
 
 if(NO_HUMDRUM_SUPPORT)
-    add_definitions(-DNO_HUMDRUM_SUPPORT)
+    list(APPEND verovio_public_definitions NO_HUMDRUM_SUPPORT)
 else()
     file(GLOB hum_SRC "../src/hum/*.cpp")
     if (MUSICXML_DEFAULT_HUMDRUM)
@@ -196,12 +198,15 @@ else()
 endif()
 
 if(NO_EDIT_SUPPORT)
-    add_definitions(-DNO_EDIT_SUPPORT)
+    list(APPEND verovio_public_definitions NO_EDIT_SUPPORT)
 endif()
 
 if(NO_RUNTIME)
-    add_definitions(-DNO_RUNTIME)
+    list(APPEND verovio_public_definitions NO_RUNTIME)
 endif()
+
+list(REMOVE_DUPLICATES verovio_public_definitions)
+add_compile_definitions(${verovio_public_definitions})
 
 file(GLOB verovio_SRC "../src/*.cpp")
 file(GLOB libmei_dist_SRC "../libmei/dist/*.cpp")
@@ -287,6 +292,11 @@ if (BUILD_AS_LIBRARY OR BUILD_AS_ANDROID_LIBRARY)
     # list all headers to be copied for all installation
     file(GLOB_RECURSE all_HEADERS "../include/*/*.h*" "../libmei/*/*.h*" "../tools/c_wrapper.h")
     list(APPEND all_HEADERS ${external_HEADERS})
+
+    set(VEROVIO_PC_DEFINES "")
+    foreach(flag IN LISTS verovio_public_definitions)
+        string(APPEND VEROVIO_PC_DEFINES " -D${flag}")
+    endforeach()
     configure_file(verovio.pc.in verovio.pc @ONLY)
 
 ###########

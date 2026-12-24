@@ -6,4 +6,4 @@ Name: verovio
 Description: Music engraving library for MEI and related notation formats
 Version: @PROJECT_VERSION@
 Libs: -L${libdir} -lverovio
-Cflags: -I${includedir}
+Cflags: -I${includedir}@VEROVIO_PC_DEFINES@
