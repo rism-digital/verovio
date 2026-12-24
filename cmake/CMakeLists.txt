@@ -71,7 +71,6 @@ include_directories(
     ../libmei/addons
     ../external/crc
     ../external/miniz-cpp
-    ../external/tuning-library/include
 )
 
 if(WIN32)
@@ -211,6 +210,7 @@ option(USE_SYSTEM_HARFBUZZ "Use installed HarfBuzz" OFF)
 option(USE_SYSTEM_JSON "Use installed nlohmann/json" OFF)
 option(USE_SYSTEM_MIDIFILE "Use installed midifile" OFF)
 option(USE_SYSTEM_PUGIXML "Use installed pugixml" OFF)
+option(USE_SYSTEM_TUNING_LIBRARY "Use installed tuning-library" OFF)
 option(USE_SYSTEM_WOFF2 "Use installed WOFF2 and its Brotli decoder" OFF)
 
 if (USE_SYSTEM_HARFBUZZ)
@@ -312,6 +312,16 @@ else()
     file(GLOB midi_SRC "../external/midifile/src/*.cpp")
 endif()
 
+if (USE_SYSTEM_TUNING_LIBRARY)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(Tuning REQUIRED IMPORTED_TARGET tuning-library)
+    list(APPEND verovio_public_libs PkgConfig::Tuning)
+    list(APPEND verovio_public_requires tuning-library)
+else()
+    include_directories(../external/tuning-library/include)
+    file(GLOB Tuning_HEADERS "../external/tuning-library/include/*.h")
+endif()
+
 file(GLOB verovio_SRC "../src/*.cpp")
 file(GLOB libmei_dist_SRC "../libmei/dist/*.cpp")
 file(GLOB libmei_addons_SRC "../libmei/addons/*.cpp")
@@ -321,7 +331,6 @@ file(GLOB crc_SRC "../external/crc/*.cpp")
 file(GLOB external_HEADERS
     "../external/crc/*.h"
     "../external/miniz-cpp/*.hpp"
-    "../external/tuning-library/include/*.h"
 )
 
 # Add header files to custom target, otherwise they are not shown in some IDEs (e.g. QtCreator)
@@ -363,7 +372,7 @@ if (BUILD_AS_LIBRARY OR BUILD_AS_ANDROID_LIBRARY)
     endif()
     # list all headers to be copied for all installation
     file(GLOB_RECURSE all_HEADERS "../include/*/*.h*" "../libmei/*/*.h*" "../tools/c_wrapper.h")
-    list(APPEND all_HEADERS ${external_HEADERS} ${MidiFile_HEADERS} ${pugixml_HEADERS} ${json_HEADER})
+    list(APPEND all_HEADERS ${external_HEADERS} ${Tuning_HEADERS} ${MidiFile_HEADERS} ${pugixml_HEADERS} ${json_HEADER})
 
     set(VEROVIO_PC_DEFINES "")
     foreach(flag IN LISTS verovio_public_definitions)

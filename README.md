@@ -59,6 +59,7 @@ They are independent and default to OFF.
 | USE_SYSTEM_HARFBUZZ | harfbuzz >= 11.2 |
 | USE_SYSTEM_WOFF2 | libwoff2dec, which supplies its own Brotli dependency |
 | USE_SYSTEM_PUGIXML | pugixml |
+| USE_SYSTEM_TUNING_LIBRARY | tuning-library |
 | USE_SYSTEM_JSON | nlohmann_json |
 | USE_SYSTEM_MIDIFILE | midifile |
 
