@@ -83,9 +83,6 @@ include_directories(
     ../external/miniz-cpp
     ../external/pugixml/src
     ../external/tuning-library/include
-    ../external/woff2/include
-    ../external/woff2/src
-    ../external/brotli/c/include
 )
 
 if(WIN32)
@@ -222,6 +219,7 @@ list(REMOVE_DUPLICATES verovio_public_definitions)
 add_compile_definitions(${verovio_public_definitions})
 
 option(USE_SYSTEM_HARFBUZZ "Use installed HarfBuzz" OFF)
+option(USE_SYSTEM_WOFF2 "Use installed WOFF2 and its Brotli decoder" OFF)
 
 if (USE_SYSTEM_HARFBUZZ)
     find_package(PkgConfig REQUIRED)
@@ -260,6 +258,25 @@ else()
     endif()
 endif()
 
+if (USE_SYSTEM_WOFF2)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(WOFF2 REQUIRED IMPORTED_TARGET libwoff2dec)
+    list(APPEND verovio_private_libs PkgConfig::WOFF2)
+    list(APPEND verovio_private_requires libwoff2dec)
+else()
+    include_directories(../external/woff2/include ../external/woff2/src ../external/brotli/c/include)
+    add_compile_definitions(BROTLI_STATIC)
+    list(APPEND verovio_external_SRC ../external/woff2/src/verovio-woff2.cc ../external/brotli/c/verovio-brotli.c)
+
+    if(NOT MSVC)
+        set_source_files_properties(
+            ../external/woff2/src/verovio-woff2.cc
+            ../external/brotli/c/verovio-brotli.c
+            PROPERTIES COMPILE_OPTIONS "-Os"
+        )
+    endif()
+endif()
+
 file(GLOB verovio_SRC "../src/*.cpp")
 file(GLOB libmei_dist_SRC "../libmei/dist/*.cpp")
 file(GLOB libmei_addons_SRC "../libmei/addons/*.cpp")
@@ -289,19 +306,7 @@ set(all_SRC
     ${crc_SRC}
     ${midi_SRC}
     ../external/pugixml/src/pugixml.cpp
-    ../external/woff2/src/verovio-woff2.cc
-    ../external/brotli/c/verovio-brotli.c
 )
-
-add_compile_definitions(BROTLI_STATIC)
-
-if(NOT MSVC)
-    set_source_files_properties(
-        ../external/woff2/src/verovio-woff2.cc
-        ../external/brotli/c/verovio-brotli.c
-        PROPERTIES COMPILE_OPTIONS "-Os"
-    )
-endif()
 
 ##################
 # Native library #
