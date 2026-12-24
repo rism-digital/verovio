@@ -1,10 +1,10 @@
 """Minimal installed-wheel smoke test for the Python bindings.
 
-This validates that the extension imports, packaged resource files are
+This validates that the extension imports, the resources are
 discoverable, and a trivial render returns SVG on the active interpreter.
 """
 
-from importlib import resources
+from pathlib import Path
 
 import verovio
 
@@ -12,7 +12,7 @@ import verovio
 def run_smoke_test() -> None:
     toolkit = verovio.toolkit()
     print(toolkit.getVersion())
-    toolkit.setResourcePath(str(resources.files("verovio") / "data"))
+    assert (Path(toolkit.getResourcePath()) / "fonts").is_dir(), "Missing Verovio fonts"
     toolkit.loadData(
         """<?xml version="1.0" encoding="UTF-8"?>
 <mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.1">

@@ -32,6 +32,22 @@ Verovio is available under the LGPL license (see [COPYING](https://github.com/ri
 
 See the [Reference book](https://book.verovio.org/installing-or-building-from-sources/command-line.html)
 
+### Python bindings with an installed Verovio library
+
+By default, the Python wheel builds Verovio from source and bundles its fonts.
+To reuse a shared library built with `-DBUILD_AS_LIBRARY=ON`, install the matching version
+and make its `verovio.pc` visible to `pkg-config`.
+From the repository root, run
+
+```sh
+python -m pip wheel . --config-settings=cmake.define.USE_SYSTEM_VEROVIO=ON
+```
+
+The resulting wheel requires the shared library and its resources at runtime.
+For a custom prefix, set `PKG_CONFIG_PATH` when building and ensure the dynamic loader can find
+`libverovio` when importing the module.
+For a direct CMake build, set both `-DBUILD_AS_PYTHON=ON` and `-DUSE_SYSTEM_VEROVIO=ON`.
+
 ## Libraries
 
 ### LibMEI

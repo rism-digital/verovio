@@ -5,4 +5,7 @@ except ImportError:
 
 from .verovio import *
 
-verovio.setDefaultResourcePath(str(files("verovio") / "data"))
+# A system libverovio already knows where its resources are installed.
+_data = files("verovio") / "data"
+if _data.is_dir():
+    verovio.setDefaultResourcePath(str(_data))

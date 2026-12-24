@@ -40,7 +40,19 @@ option(BUILD_AS_LIBRARY         "Build Verovio as library"                     O
 option(BUILD_SHARED_LIBS        "Build shared libraries"                        ON)
 option(BUILD_CLI                "Also build the CLI with BUILD_AS_LIBRARY"     OFF)
 option(BUILD_AS_ANDROID_LIBRARY "Build Verovio as library for Android"         OFF)
+option(USE_SYSTEM_VEROVIO       "Build Python bindings against an installed Verovio via pkg-config" OFF)
 option(USE_PAE_OLD_PARSER       "Use old PAE parser"                           OFF)
+
+if (BUILD_AS_PYTHON)
+    include(VerovioPython.cmake)
+    if (USE_SYSTEM_VEROVIO)
+        # Use only the installed headers and definitions, before adding any in-tree ones.
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(Verovio REQUIRED IMPORTED_TARGET "verovio=${PROJECT_VERSION}")
+        add_verovio_python_module(PkgConfig::Verovio)
+        return()
+    endif()
+endif()
 
 if (NO_HUMDRUM_SUPPORT AND MUSICXML_DEFAULT_HUMDRUM)
     message(FATAL_ERROR "Default MusicXML to Humdrum cannot be enabled by default without Humdrum support")
@@ -330,10 +342,6 @@ elseif (BUILD_AS_WASM)
 #################
 
 elseif (BUILD_AS_PYTHON)
-    include(VerovioPython.cmake)
-    # needed for static build on linux
-    add_definitions(-fPIC)
-
     add_library(verovio STATIC ${all_SRC})
     add_verovio_python_module(verovio)
 

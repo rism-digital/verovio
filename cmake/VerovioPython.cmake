@@ -21,7 +21,6 @@ function(add_verovio_python_module verovio_target)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/verovio")
     set(CMAKE_SWIG_OUTDIR "${CMAKE_CURRENT_BINARY_DIR}/verovio")
 
-    include_directories(${Python_INCLUDE_DIRS})
     message(STATUS "***** Building for Python ${Python_VERSION} *****")
     string(REPLACE "." ";" verovio_python_sabi_version_list "${verovio_python_sabi_version}")
     list(GET verovio_python_sabi_version_list 0 verovio_python_sabi_major)
@@ -39,6 +38,7 @@ function(add_verovio_python_module verovio_target)
     message(STATUS "***** Python extension ABI mode: stable ABI ${verovio_python_sabi_version}+ *****")
 
     swig_add_library(_verovio LANGUAGE python TYPE MODULE SOURCES ../bindings/python/verovio.i)
+    set_property(TARGET _verovio PROPERTY SWIG_USE_TARGET_INCLUDE_DIRECTORIES TRUE)
     target_link_libraries(_verovio PRIVATE ${verovio_target} Python::SABIModule)
     target_compile_definitions(_verovio PRIVATE Py_LIMITED_API=${verovio_python_limited_api_hex})
     set_property(TARGET _verovio APPEND PROPERTY SWIG_COMPILE_DEFINITIONS

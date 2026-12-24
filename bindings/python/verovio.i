@@ -240,12 +240,12 @@ def validatePAEFile(self, filename: str) -> dict:
 %typemap(typecheck, precedence=SWIG_TYPECHECK_POINTER) (const unsigned char *fontData, int fontLength) {
     $1 = PyBytes_Check($input);
 }
-%include "../../include/vrv/toolkit.h"
-%include "../../include/vrv/toolkitdef.h"
+%include "toolkit.h"
+%include "toolkitdef.h"
 
 %{
-    #include "../../include/vrv/toolkit.h"
-    #include "../../include/vrv/toolkitdef.h"
+    #include "toolkit.h"
+    #include "toolkitdef.h"
 
     using namespace vrv;
     using namespace std;
