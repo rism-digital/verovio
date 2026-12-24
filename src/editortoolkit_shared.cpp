@@ -1199,7 +1199,6 @@ bool EditorToolkitShared::ApplyActionToSelection(const nlohmann::json &json)
     if (!m_undoPrepared) undo = this->GetCurrentState();
     const std::string selectionId = m_selectionId;
     const ClassId selectionClassId = m_selectionClassId;
-    const std::string chainedId = m_chainedId;
     const std::vector<std::string> layerIds = std::move(m_selectionSet);
     this->ResetSelectMode();
 
@@ -1226,7 +1225,8 @@ bool EditorToolkitShared::ApplyActionToSelection(const nlohmann::json &json)
 
     m_selectionId = selectionId;
     m_selectionClassId = selectionClassId;
-    m_chainedId = chainedId;
+    // Chained IDs belong to individual elements. The action set has no single target to reselect.
+    m_chainedId.clear();
     if (!this->SelectLayer()) this->ResetSelect();
 
     // A failed chain can still have made changes before the failing step.
