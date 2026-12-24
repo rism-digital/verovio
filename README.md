@@ -32,6 +32,46 @@ Verovio is available under the LGPL license (see [COPYING](https://github.com/ri
 
 See the [Reference book](https://book.verovio.org/installing-or-building-from-sources/command-line.html)
 
+### Native library and command-line tool
+
+The default build produces the standalone command-line tool. For a shared
+library and CLI that use the same engine and fonts, run these commands from
+the repository root.
+
+```sh
+cmake -S cmake -B build/native -DBUILD_AS_LIBRARY=ON -DBUILD_CLI=ON \
+    -DCMAKE_INSTALL_PREFIX="$HOME/.local"
+cmake --build build/native
+cmake --install build/native
+```
+
+Omit `BUILD_CLI` for a library alone. Add `-DBUILD_SHARED_LIBS=OFF` for a
+static library. Native installs honor GNUInstallDirs, including absolute
+paths for separately packaged headers, libraries, executables and data.
+Configure the final data directory before building so that the library
+can locate its fonts. Use `DESTDIR` to stage an install.
+
+The following options select installed dependencies via pkg-config.
+They are independent and default to OFF.
+
+| CMake option | Required pkg-config module |
+| --- | --- |
+| USE_SYSTEM_HARFBUZZ | harfbuzz >= 11.2 |
+| USE_SYSTEM_WOFF2 | libwoff2dec, which supplies its own Brotli dependency |
+| USE_SYSTEM_PUGIXML | pugixml |
+| USE_SYSTEM_JSON | nlohmann_json |
+
+For locale-independent number parsing, use a pugixml build with
+`PUGIXML_CHARCONV_FLOAT` where the standard library supports it.
+Verovio's installed headers use pugixml and nlohmann/json. Keep their
+development packages available to consumers when using system copies.
+
+To check the installation, put the installed executable on `PATH`, make
+`verovio.pc` visible to pkg-config and make the library visible to the
+dynamic loader. Run `sh doc/installed-library-test.sh` to render a score
+with both the CLI and an external C++20 program. Set
+`PKG_CONFIG_FLAGS=--static` to test a static library.
+
 ### Python bindings with an installed Verovio library
 
 By default, the Python wheel builds Verovio from source and bundles its fonts.
