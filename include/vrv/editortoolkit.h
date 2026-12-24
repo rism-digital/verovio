@@ -80,6 +80,8 @@ protected:
 
 #ifndef NO_EDIT_SUPPORT
     Clipboard m_clipboard;
+    // Non-owning lookup scope while applying an edit to the contents of a layer.
+    Object *m_lookupLayer = NULL;
 #endif
 };
 } // namespace vrv

@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -59,6 +60,13 @@ protected:
         int options;
     };
 
+    struct ActionSet {
+        bool usesSelection = false;
+        bool useLayerLookup = true;
+        bool undoPending = false;
+        bool commitPending = false;
+    };
+
     enum DeleteNavigation : int8_t { DELETE_NO_NAVIGATON = 0, DELETE_BACKSPACE, DELETE_FORWARD };
 
     enum DragPhase : int8_t { DRAG_START = 0, DRAG_MOVE, DRAG_END };
@@ -78,7 +86,11 @@ protected:
      */
     ///@{
     bool ApplyEditorAction(const nlohmann::json &json, bool commitOnly);
+    bool PrepareSelectionAction(nlohmann::json &json, ActionSet &actionSet) const;
+    bool ApplyActionToSelection(const nlohmann::json &json);
+    bool ApplyActionToElement(const nlohmann::json &json, const std::string &elementId);
     bool Chain(const nlohmann::json &actions);
+    void Commit();
     bool ParseCopyAction(const nlohmann::json &param, std::string &elementId);
     bool ParseContextAction(const nlohmann::json &param, std::string &elementId, bool &scores, bool &sections);
     bool ParseCutAction(const nlohmann::json &param, std::string &elementId);
@@ -125,7 +137,8 @@ protected:
     void RefreshLayerSelection();
     void ResetDragOrigin();
     void PrepareUndo(bool ignoreInsertMode = false);
-    std::string GetCurrentState();
+    void PushUndo(State &&state);
+    State GetCurrentState();
     bool ReloadState(const State &state);
     void TrimUndoMemory();
     bool CanUndo() const;
@@ -207,6 +220,7 @@ public:
     //
 protected:
     bool m_undoPrepared;
+    std::optional<ActionSet> m_actionSet;
 
     std::deque<State> m_undoStack;
     std::deque<State> m_redoStack;
@@ -221,7 +235,7 @@ protected:
     int m_selectionLayerN = VRV_UNSET;
     std::vector<std::string> m_selectionSet;
 
-    std::optional<Point> m_dragElementOrigin;
+    std::map<std::string, Point> m_dragElementOrigins;
     std::optional<int> m_dragCursorPitchOrigin;
 
 private:

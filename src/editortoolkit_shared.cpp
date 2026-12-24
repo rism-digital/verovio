@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <locale>
 #include <set>
+#include <unordered_map>
 
 //--------------------------------------------------------------------------------
 
@@ -97,17 +98,18 @@ bool EditorToolkitShared::ApplyEditorAction(const nlohmann::json &json, bool com
 
     static const std::array<const char *, 8> noSetFocus = { "context", "getScoreDef", "getScoreDefMeterSig",
         "getScoreDefKeySig", "getScoreDefStaffDef", "getScoreDefStaffGrp", "properties", "select" };
-    if (std::find(noSetFocus.begin(), noSetFocus.end(), action) == noSetFocus.end()) {
+    if (!m_actionSet && (std::find(noSetFocus.begin(), noSetFocus.end(), action) == noSetFocus.end())) {
         m_doc->SetFocus();
     }
 
     // Action without parameter
     if (action == "commit") {
-        m_doc->PrepareData();
-        m_doc->ScoreDefSetCurrentDoc(true);
-        m_doc->RefreshLayout();
-        m_undoPrepared = false;
-        this->SetEditStatus();
+        if (m_actionSet) {
+            // A trailing commit must not hide a failed edit that should be tried on the children.
+            m_actionSet->commitPending = true;
+            return !commitOnly;
+        }
+        this->Commit();
         return true;
     }
 
@@ -132,6 +134,15 @@ bool EditorToolkitShared::ApplyEditorAction(const nlohmann::json &json, bool com
     if (param == json.end() || (action == "chain" ? !param->is_array() : !param->is_object())) {
         LogWarning("Incorrectly formatted JSON param.");
         return false;
+    }
+
+    if ((m_selectMode == SelectMode::LAYER) && !m_actionSet) {
+        nlohmann::json selectionAction = json;
+        ActionSet actionSet;
+        if (this->PrepareSelectionAction(selectionAction, actionSet) && actionSet.usesSelection) {
+            m_actionSet = actionSet;
+            return this->ApplyActionToSelection(selectionAction);
+        }
     }
 
     if (action == "chain") {
@@ -830,29 +841,33 @@ bool EditorToolkitShared::ParseUpdateScoreDefAction(const nlohmann::json &param,
 
 void EditorToolkitShared::PrepareUndo(bool ignoreInsertMode)
 {
-    if (ignoreInsertMode && this->InsertMode()) return;
-
-    // We already have a prepared undo - nothing to prepare
     if (m_undoPrepared) return;
+    if (ignoreInsertMode && this->InsertMode()) return;
+    if (m_actionSet) {
+        m_actionSet->undoPending = true;
+        return;
+    }
 
-    State state;
-    state.data = this->GetCurrentState();
-    state.status = this->EditStatus();
-    state.options = m_options;
-    m_undoStack.push_back(state);
+    this->PushUndo(this->GetCurrentState());
+}
+
+void EditorToolkitShared::PushUndo(State &&state)
+{
     m_undoMemoryUsage += state.data.size();
+    m_undoStack.push_back(std::move(state));
     // When new edit happens, redo stack is cleared
     while (!m_redoStack.empty()) {
         m_undoMemoryUsage -= m_redoStack.back().data.size();
         m_redoStack.pop_back();
     }
-    TrimUndoMemory();
-    // Set the flag
+    this->TrimUndoMemory();
     m_undoPrepared = true;
 }
 
 void EditorToolkitShared::SetEditStatus()
 {
+    if (m_actionSet) return;
+
     m_editStatus.clear();
     m_editStatus["chainedId"] = m_chainedId;
     m_editStatus["canUndo"] = this->CanUndo();
@@ -951,7 +966,7 @@ void EditorToolkitShared::RefreshLayerSelection()
 
 void EditorToolkitShared::ResetDragOrigin()
 {
-    m_dragElementOrigin.reset();
+    m_dragElementOrigins.clear();
     m_dragCursorPitchOrigin.reset();
 }
 
@@ -1046,13 +1061,13 @@ void EditorToolkitShared::ReloadEditStatus(const std::string &statusStr, bool in
     this->SetEditStatus();
 }
 
-std::string EditorToolkitShared::GetCurrentState()
+EditorToolkitShared::State EditorToolkitShared::GetCurrentState()
 {
     MEIOutput meioutput(m_doc);
     meioutput.SetSerializing(true);
     meioutput.SetBasic(false);
     meioutput.SetScoreBasedMEI(false);
-    return meioutput.Export();
+    return { meioutput.Export(), this->EditStatus(), m_options };
 }
 
 bool EditorToolkitShared::ReloadState(const State &state)
@@ -1104,11 +1119,7 @@ bool EditorToolkitShared::Undo()
 {
     if (!CanUndo()) return false;
 
-    State currentState;
-    currentState.data = this->GetCurrentState();
-    currentState.status = this->EditStatus();
-    currentState.options = m_options;
-    m_redoStack.push_back(currentState);
+    m_redoStack.push_back(this->GetCurrentState());
 
     // Pop the previous state from undo stack
     State previous = m_undoStack.back();
@@ -1121,11 +1132,7 @@ bool EditorToolkitShared::Redo()
 {
     if (!CanRedo()) return false;
 
-    State currentState;
-    currentState.data = this->GetCurrentState();
-    currentState.status = this->EditStatus();
-    currentState.options = m_options;
-    m_undoStack.push_back(currentState);
+    m_undoStack.push_back(this->GetCurrentState());
 
     // Pop redo state and load it
     State redoState = m_redoStack.back();
@@ -1142,6 +1149,129 @@ void EditorToolkitShared::TrimUndoMemory()
         m_undoStack.pop_front();
     }
     LogInfo("Undo stack size: {}MB", m_undoMemoryUsage / 1024 / 1024);
+}
+
+bool EditorToolkitShared::PrepareSelectionAction(nlohmann::json &json, ActionSet &actionSet) const
+{
+    if (!json.contains("action") || !json.at("action").is_string()) return false;
+    const std::string action = json.at("action").get<std::string>();
+    if (action == "commit") return true;
+    if (!json.contains("param")) return false;
+    nlohmann::json &param = json.at("param");
+    if (action == "chain") {
+        if (!param.is_array()) return false;
+        for (nlohmann::json &step : param) {
+            if (!this->PrepareSelectionAction(step, actionSet)) return false;
+        }
+        return true;
+    }
+    if (action == "drag") {
+        actionSet.usesSelection = true;
+        return true;
+    }
+
+    // Only repeat edits on the selection. Commands such as select, undo and score updates run once.
+    static const std::array<const char *, 11> edits = { "copy", "cut", "delete", "insert", "insertControl",
+        "insertNote", "insertRest", "keyDown", "paste", "set", "updatePitch" };
+    if (std::find(edits.begin(), edits.end(), action) == edits.end()) return false;
+    // Deleting a target or replacing a staff can invalidate layer pointers anywhere in the chain.
+    if ((action == "cut") || (action == "delete") || (action == "paste")) {
+        actionSet.useLayerLookup = false;
+    }
+    const char *key = (action == "insertControl") ? "startId" : "elementId";
+    if (!param.contains(key)) return false;
+    nlohmann::json &target = param.at(key);
+    if (target == CHAINED_ID) return true;
+    if ((target != SELECTION_ID) && (target != m_selectionId)) {
+        return false;
+    }
+    target = SELECTION_ID;
+    actionSet.usesSelection = true;
+    return true;
+}
+
+bool EditorToolkitShared::ApplyActionToSelection(const nlohmann::json &json)
+{
+    // Capture undo before replacing the primary selection with individual targets.
+    std::optional<State> undo;
+    if (!m_undoPrepared) undo = this->GetCurrentState();
+    const std::string selectionId = m_selectionId;
+    const ClassId selectionClassId = m_selectionClassId;
+    const std::string chainedId = m_chainedId;
+    const std::vector<std::string> layerIds = std::move(m_selectionSet);
+    this->ResetSelectMode();
+
+    // Resolve layers in one traversal, without visiting their contents or caching individual edit targets.
+    std::unordered_map<std::string, Object *> layers;
+    if (m_actionSet->useLayerLookup) {
+        for (Object *layer : m_doc->FindAllDescendantsByType(LAYER, false)) {
+            layers.emplace(layer->GetID(), layer);
+        }
+    }
+
+    bool success = false;
+    for (const std::string &layerId : layerIds) {
+        const std::unordered_map<std::string, Object *>::const_iterator it = layers.find(layerId);
+        m_lookupLayer = (it == layers.end()) ? NULL : it->second;
+        if (this->ApplyActionToElement(json, layerId)) success = true;
+    }
+    m_lookupLayer = NULL;
+
+    m_selectionId = selectionId;
+    m_selectionClassId = selectionClassId;
+    m_chainedId = chainedId;
+    if (!this->SelectLayer()) this->ResetSelect();
+
+    // A failed chain can still have made changes before the failing step.
+    if (undo && m_actionSet->undoPending && (success || (undo->data != this->GetCurrentState().data))) {
+        this->PushUndo(std::move(*undo));
+    }
+
+    const bool commit = m_actionSet->commitPending;
+    m_actionSet.reset();
+    if (commit) {
+        this->Commit();
+    }
+    else {
+        this->SetEditStatus();
+    }
+    return success;
+}
+
+bool EditorToolkitShared::ApplyActionToElement(const nlohmann::json &json, const std::string &elementId)
+{
+    const Object *element = this->GetElement(elementId, false);
+    if (!element) return false;
+
+    // An edit may insert, move or delete children. Visit only the original children that still exist.
+    std::vector<std::string> childIds;
+    childIds.reserve(element->GetChildCount());
+    for (const Object *child : element->GetChildren()) {
+        childIds.push_back(child->GetID());
+    }
+
+    if (!element->Is(LAYER)) {
+        m_selectionId = elementId;
+        m_selectionClassId = element->GetClassId();
+        m_chainedId.clear();
+        if (this->ApplyEditorAction(json, false)) return true;
+    }
+
+    // Stop at the first accepting element on each branch, but always visit its siblings.
+    bool success = false;
+    for (const std::string &childId : childIds) {
+        if (this->ApplyActionToElement(json, childId)) success = true;
+    }
+    return success;
+}
+
+void EditorToolkitShared::Commit()
+{
+    m_doc->PrepareData();
+    m_doc->ScoreDefSetCurrentDoc(true);
+    m_doc->RefreshLayout();
+    m_undoPrepared = false;
+    this->SetEditStatus();
 }
 
 bool EditorToolkitShared::Chain(const nlohmann::json &actions)
@@ -1265,6 +1395,8 @@ bool EditorToolkitShared::Copy(std::string &elementId)
 
     Object *object = this->ResolveElement(elementId);
     if (!object) return false;
+    // Cut must not delete an element that the clipboard cannot store.
+    if (m_actionSet && !m_clipboard.CanCopy(object)) return false;
 
     return m_clipboard.Copy(object);
 }
@@ -1437,14 +1569,17 @@ void EditorToolkitShared::PostEditRestriction(Object *element)
 
 bool EditorToolkitShared::Drag(DragPhase phase, int startX, int startY, int dx, int dy)
 {
-    if (phase == DRAG_START) this->ResetDragOrigin();
+    if ((phase == DRAG_START) && !m_actionSet) this->ResetDragOrigin();
 
     // dy is cumulative from the start of the gesture. Drawing coordinates increase upwards.
     const int drawingDeltaY = -dy * DEFINITION_FACTOR;
     const bool success
         = this->InsertMode() ? this->DragCursor(phase, drawingDeltaY) : this->DragElement(phase, drawingDeltaY);
 
-    if (phase == DRAG_END) this->ResetDragOrigin();
+    if (phase == DRAG_END) {
+        m_dragElementOrigins.erase(m_selectionId);
+        m_dragCursorPitchOrigin.reset();
+    }
     return success;
 }
 
@@ -1485,11 +1620,12 @@ bool EditorToolkitShared::DragElement(DragPhase phase, int drawingDeltaY)
     if (!element || !element->IsAnyOf(std::array{ NOTE, REST })) return false;
 
     if (phase == DRAG_START) {
-        // A partial layout may move the element while the gesture is in progress.
-        m_dragElementOrigin = Point(element->GetDrawingX(), element->GetDrawingY());
+        // A partial layout can move each element independently during the same gesture.
+        m_dragElementOrigins[m_selectionId] = Point(element->GetDrawingX(), element->GetDrawingY());
         return true;
     }
-    if (!m_dragElementOrigin) return false;
+    const std::map<std::string, Point>::const_iterator origin = m_dragElementOrigins.find(m_selectionId);
+    if (origin == m_dragElementOrigins.end()) return false;
 
     LayerElement *layerElement = vrv_cast<LayerElement *>(element);
     assert(layerElement);
@@ -1505,12 +1641,12 @@ bool EditorToolkitShared::DragElement(DragPhase phase, int drawingDeltaY)
     if (unit <= 0) return false;
 
     const int steps = drawingDeltaY / unit;
-    const int y = m_dragElementOrigin->y + steps * unit;
+    const int y = origin->second.y + steps * unit;
     if (!std::in_range<int>(y)) return false;
 
     int oct;
     const data_PITCHNAME pname
-        = static_cast<data_PITCHNAME>(m_view->CalculatePitchCode(layer, y, m_dragElementOrigin->x, &oct));
+        = static_cast<data_PITCHNAME>(m_view->CalculatePitchCode(layer, y, origin->second.x, &oct));
     if (element->Is(NOTE)) {
         this->PrepareUndo();
         // Keep the written accidental during the preview and recalculate it on release.
@@ -1572,6 +1708,16 @@ bool EditorToolkitShared::KeyDown(std::string &elementId, int key, bool shiftKey
 {
     Object *element = (m_cursor) ? m_cursor : this->ResolveElement(elementId);
     if (!element) return false;
+
+    // Let the traversal reach the notes in a chord for pitch keys, or stop at the chord for duration keys.
+    if (m_actionSet) {
+        const bool pitchKey = (key == KEY_UP) || (key == KEY_DOWN);
+        const bool durationKey = (key == KEY_LEFT) || (key == KEY_RIGHT) || (key == KEY_DOT);
+        if (!(pitchKey && element->HasInterface(INTERFACE_PITCH))
+            && !(durationKey && element->HasInterface(INTERFACE_DURATION))) {
+            return false;
+        }
+    }
 
     // For elements whose y-position corresponds to a certain pitch
     const bool mouseMode = m_cursor && (m_cursor->GetInputMode() == Cursor::MOUSE);
@@ -1883,7 +2029,9 @@ bool EditorToolkitShared::Set(std::string &elementId, const std::string &attribu
         success = true;
     }
 
-    // Restiction on some actions
+    if (m_actionSet && !success) return false;
+
+    // Restriction on some actions
     this->PostEditRestriction(element);
 
     if (attribute == "n") this->RefreshLayerSelection();
@@ -1899,7 +2047,7 @@ bool EditorToolkitShared::UpdatePitch(
     if (!element) return false;
 
     // For elements whose y-position corresponds to a certain pitch
-    if (!element->HasInterface(INTERFACE_PITCH)) return true;
+    if (!element->HasInterface(INTERFACE_PITCH)) return !m_actionSet;
 
     const Layer *layer = vrv_cast<const Layer *>(element->GetFirstAncestor(LAYER));
     assert(layer);

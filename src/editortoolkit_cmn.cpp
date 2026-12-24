@@ -586,8 +586,8 @@ bool EditorToolkitCMN::InsertScoreDef(std::string &elementId, bool insertBefore)
     return true;
 }
 
-bool EditorToolkitCMN::InsertNote(const std::string &elementId, data_PITCHNAME pname, int oct,
-    data_ACCIDENTAL_WRITTEN accid, data_ACCIDENTAL_GESTURAL accidGes, data_DURATION dur, int dots, bool chordMode)
+bool EditorToolkitCMN::InsertNote(std::string &elementId, data_PITCHNAME pname, int oct, data_ACCIDENTAL_WRITTEN accid,
+    data_ACCIDENTAL_GESTURAL accidGes, data_DURATION dur, int dots, bool chordMode)
 {
     if (chordMode && (!this->InsertMode() || m_cursor->GetChordMode() != Cursor::ChordMode::NEW)) {
         return this->InsertNoteInChordMode(elementId, pname, oct, accid, accidGes);
@@ -598,7 +598,7 @@ bool EditorToolkitCMN::InsertNote(const std::string &elementId, data_PITCHNAME p
         target = m_cursor->GetInsertTargetObject();
     }
     else {
-        target = this->GetElement(elementId);
+        target = this->ResolveElement(elementId);
     }
     if (!target || !target->IsAnyOf(std::array{ BEAM, CHORD, GRACEGRP, LAYER, NOTE, REST, TUPLET })) return false;
 
@@ -627,7 +627,7 @@ bool EditorToolkitCMN::InsertNote(const std::string &elementId, data_PITCHNAME p
         targetContainer->InsertChild(note, 0);
     }
 
-    if (note->IsInBeam() || m_cursor->HasContainer(BEAM)) {
+    if (note->IsInBeam() || (m_cursor && m_cursor->HasContainer(BEAM))) {
         note->SetDur(std::max(DURATION_8, dur));
     }
     else if (this->InsertMode() && (note->GetDur() > DURATION_4)) {
@@ -692,7 +692,7 @@ std::pair<Object *, Object *> EditorToolkitCMN::GetTargetContainerFor(Object *ta
     return { targetContainer, previousElement };
 }
 
-bool EditorToolkitCMN::InsertNoteInChordMode(const std::string &elementId, data_PITCHNAME pname, int oct,
+bool EditorToolkitCMN::InsertNoteInChordMode(std::string &elementId, data_PITCHNAME pname, int oct,
     data_ACCIDENTAL_WRITTEN accid, data_ACCIDENTAL_GESTURAL accidGes)
 {
     Object *target = NULL;
@@ -700,7 +700,7 @@ bool EditorToolkitCMN::InsertNoteInChordMode(const std::string &elementId, data_
         target = (m_cursor->HasPosition()) ? m_cursor->GetPosition() : m_cursor->GetParent();
     }
     else {
-        target = this->GetElement(elementId);
+        target = this->ResolveElement(elementId);
     }
     if (!target) return false;
 
@@ -795,14 +795,14 @@ void EditorToolkitCMN::SetNoteAttributes(
     }
 }
 
-bool EditorToolkitCMN::InsertRest(const std::string &elementId, data_DURATION dur, int dots)
+bool EditorToolkitCMN::InsertRest(std::string &elementId, data_DURATION dur, int dots)
 {
     Object *target = NULL;
     if (this->InsertMode()) {
         target = m_cursor->GetInsertTargetObject();
     }
     else {
-        target = this->GetElement(elementId);
+        target = this->ResolveElement(elementId);
     }
     if (!target || !target->IsAnyOf(std::array{ BEAM, CHORD, LAYER, NOTE, REST, TUPLET })) return false;
 

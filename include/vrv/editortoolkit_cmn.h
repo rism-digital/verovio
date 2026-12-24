@@ -71,14 +71,14 @@ protected:
     bool InsertCursorContainer(ClassId container);
     bool InsertMeasure(std::string &elementId, int number, bool insertBefore);
     bool InsertScoreDef(std::string &elementId, bool insertBefore);
-    bool InsertNote(const std::string &elementId, data_PITCHNAME pname, int oct, data_ACCIDENTAL_WRITTEN accid,
+    bool InsertNote(std::string &elementId, data_PITCHNAME pname, int oct, data_ACCIDENTAL_WRITTEN accid,
         data_ACCIDENTAL_GESTURAL accidGes, data_DURATION dur, int dots, bool chordMode);
-    bool InsertRest(const std::string &elementId, data_DURATION dur, int dots);
+    bool InsertRest(std::string &elementId, data_DURATION dur, int dots);
     bool ResetCursorContainer(ClassId container);
 
 private:
-    bool InsertNoteInChordMode(const std::string &elementId, data_PITCHNAME pname, int oct,
-        data_ACCIDENTAL_WRITTEN accid, data_ACCIDENTAL_GESTURAL accidGes);
+    bool InsertNoteInChordMode(std::string &elementId, data_PITCHNAME pname, int oct, data_ACCIDENTAL_WRITTEN accid,
+        data_ACCIDENTAL_GESTURAL accidGes);
     void SetNoteAttributes(
         Note *note, data_PITCHNAME pname, int oct, data_ACCIDENTAL_WRITTEN accid, data_ACCIDENTAL_GESTURAL accidGes);
     void AutoBeam(LayerElement *noteOrRest);

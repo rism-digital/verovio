@@ -110,8 +110,13 @@ Object *EditorToolkit::GetElement(const std::string &elementId, bool logError)
         return scoreOrPart ? scoreOrPart->GetScoreDef() : NULL;
     }
 
+    // A chained action may also refer to an element outside the current layer.
+    if (m_lookupLayer) {
+        if (m_lookupLayer->GetID() == elementId) return m_lookupLayer;
+        element = m_lookupLayer->FindDescendantByID(elementId);
+    }
     // Try to get the element on the current drawing page
-    if (m_doc->GetDrawingPage()) {
+    if (!element && m_doc->GetDrawingPage()) {
         element = m_doc->GetDrawingPage()->FindDescendantByID(elementId);
     }
     // If it wasn't there, try on the whole doc
