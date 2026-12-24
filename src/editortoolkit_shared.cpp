@@ -10,6 +10,7 @@
 //--------------------------------------------------------------------------------
 
 #include <algorithm>
+#include <limits>
 #include <locale>
 #include <set>
 #include <unordered_map>
@@ -20,6 +21,7 @@
 #include "chord.h"
 #include "clef.h"
 #include "comparison.h"
+#include "controlelement.h"
 #include "cursor.h"
 #include "dir.h"
 #include "dynam.h"
@@ -96,8 +98,8 @@ bool EditorToolkitShared::ApplyEditorAction(const nlohmann::json &json, bool com
 
     std::string action = json.at("action").get<std::string>();
 
-    static const std::array<const char *, 8> noSetFocus = { "context", "getScoreDef", "getScoreDefMeterSig",
-        "getScoreDefKeySig", "getScoreDefStaffDef", "getScoreDefStaffGrp", "properties", "select" };
+    static const std::array<const char *, 9> noSetFocus = { "context", "getScoreDef", "getScoreDefMeterSig",
+        "getScoreDefKeySig", "getScoreDefStaffDef", "getScoreDefStaffGrp", "properties", "select", "selectDrag" };
     if (!m_actionSet && (std::find(noSetFocus.begin(), noSetFocus.end(), action) == noSetFocus.end())) {
         m_doc->SetFocus();
     }
@@ -136,7 +138,15 @@ bool EditorToolkitShared::ApplyEditorAction(const nlohmann::json &json, bool com
         return false;
     }
 
-    if ((m_selectMode == SelectMode::LAYER) && !m_actionSet) {
+    if (action == "selectDrag") {
+        DragPhase phase;
+        double x, y;
+        if (!this->ParseDragCoordinates(param.value(), phase, x, y)) return false;
+        // Keep sub-unit precision when testing drawing positions against the rectangle edges.
+        return this->SelectDrag(phase, Point(std::round(x * DEFINITION_FACTOR), std::round(y * DEFINITION_FACTOR)));
+    }
+
+    if ((m_selectMode != SelectMode::NONE) && !m_actionSet) {
         nlohmann::json selectionAction = json;
         ActionSet actionSet;
         if (this->PrepareSelectionAction(selectionAction, actionSet) && actionSet.usesSelection) {
@@ -496,39 +506,41 @@ bool EditorToolkitShared::ParseDeleteAction(
 bool EditorToolkitShared::ParseDragAction(
     const nlohmann::json &param, DragPhase &phase, int &startX, int &startY, int &dx, int &dy)
 {
-    startX = 0;
-    startY = 0;
-    dx = 0;
-    dy = 0;
+    double x, y;
+    if (!this->ParseDragCoordinates(param, phase, x, y)) return false;
+    startX = (phase == DRAG_START) ? x : 0;
+    startY = (phase == DRAG_START) ? y : 0;
+    dx = (phase == DRAG_START) ? 0 : x;
+    dy = (phase == DRAG_START) ? 0 : y;
+    return true;
+}
 
+bool EditorToolkitShared::ParseDragCoordinates(const nlohmann::json &param, DragPhase &phase, double &x, double &y)
+{
     if (!(param.contains("phase") && param.at("phase").is_string())) return false;
     const std::string phaseStr = param.at("phase").get<std::string>();
     if (phaseStr == "start") {
         phase = DRAG_START;
-        if (!(param.contains("startX") && param.at("startX").is_number())) return false;
-        startX = param.at("startX").get<double>();
-        if (!(param.contains("startY") && param.at("startY").is_number())) return false;
-        startY = param.at("startY").get<double>();
     }
     else if (phaseStr == "move") {
         phase = DRAG_MOVE;
-        if (!(param.contains("dx") && param.at("dx").is_number())) return false;
-        dx = param.at("dx").get<double>();
-        if (!(param.contains("dy") && param.at("dy").is_number())) return false;
-        dy = param.at("dy").get<double>();
     }
     else if (phaseStr == "end") {
         phase = DRAG_END;
-        if (!(param.contains("dx") && param.at("dx").is_number())) return false;
-        dx = param.at("dx").get<double>();
-        if (!(param.contains("dy") && param.at("dy").is_number())) return false;
-        dy = param.at("dy").get<double>();
     }
     else {
         return false;
     }
 
-    return true;
+    const char *keyX = (phase == DRAG_START) ? "startX" : "dx";
+    const char *keyY = (phase == DRAG_START) ? "startY" : "dy";
+    if (!param.contains(keyX) || !param.at(keyX).is_number()) return false;
+    if (!param.contains(keyY) || !param.at(keyY).is_number()) return false;
+    x = param.at(keyX).get<double>();
+    y = param.at(keyY).get<double>();
+    // The origin plus the cumulative delta must fit in a drawing coordinate.
+    constexpr int limit = std::numeric_limits<int>::max() / (2 * DEFINITION_FACTOR);
+    return (std::abs(x) <= limit) && (std::abs(y) <= limit);
 }
 
 bool EditorToolkitShared::ParseInsertAction(
@@ -881,11 +893,13 @@ void EditorToolkitShared::SetEditStatus()
         selection["id"] = m_selectionId;
         selection["element"] = ObjectFactory::GetInstance().GetClassName(m_selectionClassId);
         if (!m_selectionSecondaryId.empty()) selection["secondaryId"] = m_selectionSecondaryId;
+        if (m_selectMode != SelectMode::NONE) {
+            m_editStatus["selectMode"] = (m_selectMode == SelectMode::LAYER) ? "layer" : "drag";
+            selection["set"] = m_selectionSet;
+        }
         if (m_selectMode == SelectMode::LAYER) {
-            m_editStatus["selectMode"] = "layer";
             selection["staffN"] = m_selectionStaffN;
             selection["layerN"] = m_selectionLayerN;
-            selection["set"] = m_selectionSet;
         }
         m_editStatus["selection"] = std::move(selection);
     }
@@ -920,6 +934,7 @@ void EditorToolkitShared::ResetSelectMode()
     m_selectionStaffN = VRV_UNSET;
     m_selectionLayerN = VRV_UNSET;
     m_selectionSet.clear();
+    m_dragSelection.reset();
 }
 
 bool EditorToolkitShared::SelectLayer()
@@ -946,11 +961,11 @@ bool EditorToolkitShared::SelectLayer()
     findAllByComparison.SetFilters(&filters);
     m_doc->Process(findAllByComparison);
 
+    this->ResetSelectMode();
     m_selectionSecondaryId = "";
     m_selectMode = SelectMode::LAYER;
     m_selectionStaffN = staff->GetN();
     m_selectionLayerN = layer->GetN();
-    m_selectionSet.clear();
     m_selectionSet.reserve(layers.size());
     for (const Object *match : layers) {
         m_selectionSet.push_back(match->GetID());
@@ -964,10 +979,42 @@ void EditorToolkitShared::RefreshLayerSelection()
     if (!this->SelectLayer()) this->ResetSelectMode();
 }
 
+void EditorToolkitShared::StartDragSelection(const Page *page, Point origin)
+{
+    this->ResetSelectMode();
+    this->ResetDragOrigin();
+    m_selectionSecondaryId.clear();
+    if (!Object::IsLayerElement(m_selectionClassId) && !Object::IsControlElement(m_selectionClassId)) {
+        EditorToolkit::ResetSelect();
+    }
+    if (!m_selectionId.empty()) m_selectMode = SelectMode::DRAG;
+
+    // Snapshot the rendered page once. Mouse moves only need the drawing positions and IDs.
+    DragSelection &drag = m_dragSelection.emplace();
+    drag.pageId = page->GetID();
+    drag.origin = origin;
+    ListOfConstObjects objects;
+    page->FillFlatList(objects);
+    for (const Object *object : objects) {
+        if (!object->IsLayerElement() && !object->IsControlElement()) continue;
+        if (!this->IsContextElement(object)) continue;
+
+        // Controls store their drawing position and bounding box on the floating positioner.
+        const BoundingBox *box = object;
+        if (object->IsControlElement()) {
+            box = vrv_cast<const ControlElement *>(object)->GetCurrentFloatingPositioner();
+        }
+        if (!box || !box->HasContentBB() || box->HasEmptyBB()) continue;
+        const Point position = m_view->ToDeviceContext(Point(object->GetDrawingX(), object->GetDrawingY()));
+        drag.candidates.push_back({ object->GetID(), object->GetClassId(), position });
+    }
+}
+
 void EditorToolkitShared::ResetDragOrigin()
 {
     m_dragElementOrigins.clear();
     m_dragCursorPitchOrigin.reset();
+    m_dragSelection.reset();
 }
 
 void EditorToolkitShared::ReloadEditStatus(const std::string &statusStr, bool insertMode)
@@ -998,8 +1045,15 @@ void EditorToolkitShared::ReloadEditStatus(const std::string &statusStr, bool in
         else {
             m_selectionSecondaryId.clear();
         }
-        if (status.contains("selectMode") && status.at("selectMode") == "layer") {
+        const std::string selectMode = status.value("selectMode", "");
+        if (selectMode == "layer") {
             this->SelectLayer();
+        }
+        else if ((selectMode == "drag") && selection.contains("set") && selection.at("set").is_array()) {
+            m_selectMode = SelectMode::DRAG;
+            for (const nlohmann::json &id : selection.at("set")) {
+                if (id.is_string()) m_selectionSet.push_back(id.get<std::string>());
+            }
         }
     }
 
@@ -1199,7 +1253,10 @@ bool EditorToolkitShared::ApplyActionToSelection(const nlohmann::json &json)
     if (!m_undoPrepared) undo = this->GetCurrentState();
     const std::string selectionId = m_selectionId;
     const ClassId selectionClassId = m_selectionClassId;
-    const std::vector<std::string> layerIds = std::move(m_selectionSet);
+    const bool layerSelection = (m_selectMode == SelectMode::LAYER);
+    std::vector<std::string> dragRoots;
+    if (!layerSelection) dragRoots = this->PrepareDragTargets();
+    std::vector<std::string> selectedIds = std::move(m_selectionSet);
     this->ResetSelectMode();
 
     if (m_actionSet->deleteOnly) {
@@ -1209,17 +1266,20 @@ bool EditorToolkitShared::ApplyActionToSelection(const nlohmann::json &json)
 
     // Resolve layers in one traversal, without visiting their contents or caching individual edit targets.
     std::unordered_map<std::string, Object *> layers;
-    if (m_actionSet->useLayerLookup) {
+    if (layerSelection && m_actionSet->useLayerLookup) {
         for (Object *layer : m_doc->FindAllDescendantsByType(LAYER, false)) {
             layers.emplace(layer->GetID(), layer);
         }
     }
 
     bool success = false;
-    for (const std::string &layerId : layerIds) {
-        const std::unordered_map<std::string, Object *>::const_iterator it = layers.find(layerId);
-        m_lookupLayer = (it == layers.end()) ? NULL : it->second;
-        if (this->ApplyActionToElement(json, layerId)) success = true;
+    const std::vector<std::string> &roots = layerSelection ? selectedIds : dragRoots;
+    for (const std::string &id : roots) {
+        if (layerSelection) {
+            const std::unordered_map<std::string, Object *>::const_iterator it = layers.find(id);
+            m_lookupLayer = (it == layers.end()) ? NULL : it->second;
+        }
+        if (this->ApplyActionToElement(json, id)) success = true;
     }
     m_lookupLayer = NULL;
 
@@ -1227,7 +1287,17 @@ bool EditorToolkitShared::ApplyActionToSelection(const nlohmann::json &json)
     m_selectionClassId = selectionClassId;
     // Chained IDs belong to individual elements. The action set has no single target to reselect.
     m_chainedId.clear();
-    if (!this->SelectLayer()) this->ResetSelect();
+    if (layerSelection) {
+        if (!this->SelectLayer()) this->ResetSelect();
+    }
+    else if (this->GetElement(selectionId, false)) {
+        m_selectMode = SelectMode::DRAG;
+        m_selectionSet = std::move(selectedIds);
+        std::erase_if(m_selectionSet, [this](const std::string &id) { return !this->GetElement(id, false); });
+    }
+    else {
+        this->ResetSelect();
+    }
 
     // A failed chain can still have made changes before the failing step.
     if (undo && m_actionSet->undoPending && (success || (undo->data != this->GetCurrentState().data))) {
@@ -1245,6 +1315,34 @@ bool EditorToolkitShared::ApplyActionToSelection(const nlohmann::json &json)
     return success;
 }
 
+std::vector<std::string> EditorToolkitShared::PrepareDragTargets()
+{
+    // The primary selection can be a descendant of another selected element.
+    std::vector<std::string> ids = { m_selectionId };
+    ids.insert(ids.end(), m_selectionSet.begin(), m_selectionSet.end());
+    for (const std::string &id : ids) {
+        m_actionSet->selectedChildren.try_emplace(id);
+    }
+
+    // Link each target to its nearest selected ancestor before any edits can change the tree.
+    std::vector<std::string> roots;
+    for (const std::string &id : ids) {
+        const Object *element = this->GetElement(id, false);
+        if (!element) continue;
+        const Object *parent = element->GetParent();
+        while (parent && !m_actionSet->selectedChildren.contains(parent->GetID())) {
+            parent = parent->GetParent();
+        }
+        if (parent) {
+            m_actionSet->selectedChildren.at(parent->GetID()).push_back(id);
+        }
+        else {
+            roots.push_back(id);
+        }
+    }
+    return roots;
+}
+
 bool EditorToolkitShared::ApplyActionToElement(const nlohmann::json &json, const std::string &elementId)
 {
     const Object *element = this->GetElement(elementId, false);
@@ -1252,9 +1350,14 @@ bool EditorToolkitShared::ApplyActionToElement(const nlohmann::json &json, const
 
     // An edit may insert, move or delete children. Visit only the original children that still exist.
     std::vector<std::string> childIds;
-    childIds.reserve(element->GetChildCount());
-    for (const Object *child : element->GetChildren()) {
-        childIds.push_back(child->GetID());
+    if (!m_actionSet->selectedChildren.empty()) {
+        childIds = std::move(m_actionSet->selectedChildren.at(elementId));
+    }
+    else {
+        childIds.reserve(element->GetChildCount());
+        for (const Object *child : element->GetChildren()) {
+            childIds.push_back(child->GetID());
+        }
     }
 
     if (!element->Is(LAYER)) {
@@ -1937,11 +2040,65 @@ bool EditorToolkitShared::Select(std::string &elementId, bool secondary, SelectC
         m_selectionClassId = element->GetClassId();
     }
 
-    if ((m_selectMode == SelectMode::LAYER) && (custom != SELECT_LAYER)) {
+    if ((m_selectMode != SelectMode::NONE) && (custom != SELECT_LAYER)) {
         this->ResetSelectMode();
     }
     this->SetEditStatus();
 
+    return true;
+}
+
+bool EditorToolkitShared::SelectDrag(DragPhase phase, Point position)
+{
+    const Page *page = m_doc->GetDrawingPage();
+    if (!page || this->InsertMode()) return false;
+
+    if (phase == DRAG_START) {
+        this->StartDragSelection(page, position);
+    }
+    else {
+        if (!m_dragSelection) return false;
+        if (m_dragSelection->pageId != page->GetID()) {
+            m_dragSelection.reset();
+            return false;
+        }
+        const Point origin = m_dragSelection->origin;
+        const Point end = origin + position;
+        const Point min = Point::Min(origin, end);
+        const Point max = Point::Max(origin, end);
+        bool primaryInside = false;
+        ClassId firstClassId = UNSPECIFIED;
+        m_selectionSet.clear();
+        for (const DragSelection::Candidate &candidate : m_dragSelection->candidates) {
+            const Point &p = candidate.position;
+            if ((p.x < min.x) || (p.x > max.x) || (p.y < min.y) || (p.y > max.y)) continue;
+
+            // Keep the primary selection stable while the rectangle changes.
+            if (m_selectionId.empty()) {
+                m_selectionId = candidate.id;
+                m_selectionClassId = candidate.classId;
+                m_selectMode = SelectMode::DRAG;
+            }
+            if (candidate.id == m_selectionId) {
+                primaryInside = true;
+            }
+            else if (Object::IsLayerElement(candidate.classId) == Object::IsLayerElement(m_selectionClassId)) {
+                if (m_selectionSet.empty()) firstClassId = candidate.classId;
+                m_selectionSet.push_back(candidate.id);
+            }
+        }
+        if (phase == DRAG_END) {
+            if (!primaryInside && !m_selectionSet.empty()) {
+                m_selectionId = m_selectionSet.front();
+                m_selectionClassId = firstClassId;
+                m_selectionSet.erase(m_selectionSet.begin());
+            }
+            m_dragSelection.reset();
+        }
+    }
+
+    m_chainedId.clear();
+    this->SetEditStatus();
     return true;
 }
 
@@ -2440,6 +2597,17 @@ bool EditorToolkitShared::ContextForMainScoreDef(Object *scoreDef)
     return true;
 }
 
+bool EditorToolkitShared::IsContextElement(const Object *object) const
+{
+    if (object->IsAttribute()) return false;
+    if (object->Is(MNUM)) {
+        const MNum *mNum = vrv_cast<const MNum *>(object);
+        assert(mNum);
+        if (mNum->IsGenerated()) return false;
+    }
+    return !object->IsAnyOf(std::array{ DOTS, FLAG, STEM, TUPLET_NUM, TUPLET_BRACKET });
+}
+
 void EditorToolkitShared::ContextForObject(const Object *object, nlohmann::json &element, bool recursive)
 {
     element["element"] = object->GetClassName();
@@ -2496,13 +2664,7 @@ void EditorToolkitShared::ContextForObjects(const ArrayOfConstObjects &objects, 
     elements.clear();
 
     for (const Object *object : objects) {
-        if (object->Is(MNUM)) {
-            const MNum *mNum = vrv_cast<const MNum *>(object);
-            assert(mNum);
-            if (mNum->IsGenerated()) continue;
-        }
-        if (object->IsAttribute()) continue;
-        if (object->IsAnyOf(std::array{ DOTS, FLAG, STEM, TUPLET_NUM, TUPLET_BRACKET })) continue;
+        if (!this->IsContextElement(object)) continue;
 
         nlohmann::json element = nlohmann::json::object();
         this->ContextForObject(object, element);

@@ -32,6 +32,7 @@
 namespace vrv {
 
 class EditorTreeObject;
+class Page;
 class ScoreDef;
 class Staff;
 
@@ -52,7 +53,7 @@ public:
 protected:
     enum SelectCustom : int8_t { SELECT_NONE = 0, PARENT_CHORD, PARENT_MEASURE, FIRST_DESCENDANT_TEXT, SELECT_LAYER };
 
-    enum class SelectMode : int8_t { NONE = 0, LAYER };
+    enum class SelectMode : int8_t { NONE = 0, LAYER, DRAG };
 
     struct State {
         std::string data;
@@ -67,11 +68,24 @@ protected:
         bool undoPending = false;
         bool commitPending = false;
         MapOfReferringIds referringIds;
+        std::map<std::string, std::vector<std::string>> selectedChildren;
     };
 
     enum DeleteNavigation : int8_t { DELETE_NO_NAVIGATON = 0, DELETE_BACKSPACE, DELETE_FORWARD };
 
     enum DragPhase : int8_t { DRAG_START = 0, DRAG_MOVE, DRAG_END };
+
+    struct DragSelection {
+        struct Candidate {
+            std::string id;
+            ClassId classId;
+            Point position;
+        };
+
+        std::string pageId;
+        Point origin;
+        std::vector<Candidate> candidates;
+    };
 
     enum ScoreDefUpdate : int8_t {
         INSERT_ABOVE = 0,
@@ -90,6 +104,7 @@ protected:
     bool ApplyEditorAction(const nlohmann::json &json, bool commitOnly);
     bool PrepareSelectionAction(nlohmann::json &json, ActionSet &actionSet) const;
     bool ApplyActionToSelection(const nlohmann::json &json);
+    std::vector<std::string> PrepareDragTargets();
     bool ApplyActionToElement(const nlohmann::json &json, const std::string &elementId);
     bool Chain(const nlohmann::json &actions);
     void Commit();
@@ -98,6 +113,7 @@ protected:
     bool ParseCutAction(const nlohmann::json &param, std::string &elementId);
     bool ParseDeleteAction(const nlohmann::json &param, std::string &elementId, DeleteNavigation &navigation);
     bool ParseDragAction(const nlohmann::json &param, DragPhase &phase, int &startX, int &startY, int &dx, int &dy);
+    bool ParseDragCoordinates(const nlohmann::json &param, DragPhase &phase, double &x, double &y);
     bool ParseKeyDownAction(
         const nlohmann::json &param, std::string &elementid, int &key, bool &shiftKey, bool &ctrlKey);
     bool ParseInsertAction(
@@ -137,6 +153,7 @@ protected:
     void ResetSelectMode();
     bool SelectLayer();
     void RefreshLayerSelection();
+    void StartDragSelection(const Page *page, Point origin);
     void ResetDragOrigin();
     void PrepareUndo(bool ignoreInsertMode = false);
     void PushUndo(State &&state);
@@ -168,6 +185,7 @@ protected:
     bool Navigate(std::string &elementId, const int &direction);
     bool Paste(std::string &elementId);
     bool Select(std::string &elementId, bool secondary, SelectCustom custom);
+    bool SelectDrag(DragPhase phase, Point position);
     bool Set(std::string &elementId, const std::string &attribute, const std::string &value);
     bool UpdatePitch(std::string &elementId, data_PITCHNAME pname, int oct, data_ACCIDENTAL_WRITTEN accid, int midi);
 
@@ -194,6 +212,7 @@ protected:
     Staff *ResolveScoreDefStaff(Layer *&layer);
     void FinalizeScoreDefUpdate();
 
+    bool IsContextElement(const Object *object) const;
     void ContextForObject(const Object *object, nlohmann::json &element, bool recursive = false);
     void ContextForObjects(const ArrayOfConstObjects &objects, nlohmann::json &siblings);
     void ContextForReferences(const ListOfObjectAttNamePairs &objects, nlohmann::json &links);
@@ -239,6 +258,7 @@ protected:
 
     std::map<std::string, Point> m_dragElementOrigins;
     std::optional<int> m_dragCursorPitchOrigin;
+    std::optional<DragSelection> m_dragSelection;
 
 private:
     struct MidiSpelling {
