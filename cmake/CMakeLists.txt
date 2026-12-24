@@ -37,52 +37,51 @@ option(MUSICXML_DEFAULT_HUMDRUM "Enable MusicXML to Humdrum by default"        O
 option(NO_EDIT_SUPPORT          "Disable editor code"                          OFF)
 option(NO_RUNTIME               "Disable runtime clock support"                ON)
 option(BUILD_AS_LIBRARY         "Build Verovio as library"                     OFF)
+option(BUILD_SHARED_LIBS        "Build shared libraries"                        ON)
+option(BUILD_CLI                "Also build the CLI with BUILD_AS_LIBRARY"     OFF)
 option(BUILD_AS_ANDROID_LIBRARY "Build Verovio as library for Android"         OFF)
+option(USE_SYSTEM_VEROVIO       "Build Python bindings against an installed Verovio via pkg-config" OFF)
 option(USE_PAE_OLD_PARSER       "Use old PAE parser"                           OFF)
+
+if (BUILD_AS_PYTHON)
+    include(VerovioPython.cmake)
+    if (USE_SYSTEM_VEROVIO)
+        # Use only the installed headers and definitions, before adding any in-tree ones.
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(Verovio REQUIRED IMPORTED_TARGET "verovio=${PROJECT_VERSION}")
+        add_verovio_python_module(PkgConfig::Verovio)
+        return()
+    endif()
+endif()
 
 if (NO_HUMDRUM_SUPPORT AND MUSICXML_DEFAULT_HUMDRUM)
     message(FATAL_ERROR "Default MusicXML to Humdrum cannot be enabled by default without Humdrum support")
 endif()
 
-# Sets the compile-time value for the RESOURCE_DIR macro in the source code.
-add_compile_definitions(RESOURCE_DIR="${CMAKE_INSTALL_PREFIX}/share/verovio")
+include(GNUInstallDirs)
 
-# Make pugixml use charconv from standard library to parse floats. Otherwise,
-# the default function used, strtod, may not work properly when the locale is
-# not "C", as the decimal separator may not be a dot (such as in French or
-# German locale).
-if(NOT APPLE)
-    add_compile_definitions(PUGIXML_CHARCONV_FLOAT)
-endif()
+# Sets the compile-time value for the RESOURCE_DIR macro in the source code.
+add_compile_definitions(RESOURCE_DIR="${CMAKE_INSTALL_FULL_DATADIR}/verovio")
 
 include_directories(
     ../include
-    ../include/hum
     ../include/vrv
     ../libmei/dist
     ../libmei/addons
-    ../external/crc
-    ../external/json
-    ../external/midifile/include
-    ../external/miniz-cpp
-    ../external/pugixml/src
-    ../external/tuning-library/include
-    ../external/harfbuzz/src
-    ../external/woff2/include
-    ../external/woff2/src
-    ../external/brotli/c/include
 )
 
 if(WIN32)
     include_directories(../include/win32)
 endif()
 
+# Keep the library and consumers of installed headers in sync, including the layout of vrv::Toolkit.
+set(verovio_public_definitions "")
 if(MSVC)
     add_compile_options(/bigobj)
     add_definitions(/W2)
     add_definitions(/wd4244)          # suppress warning of possible loss of precision
-    add_definitions(-DNO_PAE_SUPPORT) # regex is working differently under Windows so PAE is not supported (yet)
-    add_definitions(-DUSE_PAE_OLD_PARSER)
+    list(APPEND verovio_public_definitions NO_PAE_SUPPORT) # Windows regex support differs.
+    list(APPEND verovio_public_definitions USE_PAE_OLD_PARSER)
     add_definitions(/std:c++20)
 else()
     # Keep independently compiled runtime-font code removable when a build does
@@ -155,21 +154,21 @@ execute_process(
 )
 
 if(VRV_DYNAMIC_CAST)
-    add_definitions(-DVRV_DYNAMIC_CAST)
+    list(APPEND verovio_public_definitions VRV_DYNAMIC_CAST)
 endif()
 
 if(NO_DARMS_SUPPORT)
-    add_definitions(-DNO_DARMS_SUPPORT)
+    list(APPEND verovio_public_definitions NO_DARMS_SUPPORT)
 endif()
 
 if(NO_PAE_SUPPORT)
-    add_definitions(-DNO_PAE_SUPPORT)
+    list(APPEND verovio_public_definitions NO_PAE_SUPPORT)
 elseif(USE_PAE_OLD_PARSER)
-    add_definitions(-DUSE_PAE_OLD_PARSER)
+    list(APPEND verovio_public_definitions USE_PAE_OLD_PARSER)
 endif()
 
 if(NO_ABC_SUPPORT)
-    add_definitions(-DNO_ABC_SUPPORT)
+    list(APPEND verovio_public_definitions NO_ABC_SUPPORT)
 endif()
 
 if(NO_GABC_SUPPORT)
@@ -177,7 +176,7 @@ if(NO_GABC_SUPPORT)
 endif()
 
 if(NO_MUSICXML_SUPPORT)
-    add_definitions(-DNO_MUSICXML_SUPPORT)
+    list(APPEND verovio_public_definitions NO_MUSICXML_SUPPORT)
 endif()
 
 if(NO_MXL_SUPPORT)
@@ -185,36 +184,190 @@ if(NO_MXL_SUPPORT)
 endif()
 
 if(NO_HUMDRUM_SUPPORT)
-    add_definitions(-DNO_HUMDRUM_SUPPORT)
+    list(APPEND verovio_public_definitions NO_HUMDRUM_SUPPORT)
 else()
-    file(GLOB hum_SRC "../src/hum/*.cpp")
     if (MUSICXML_DEFAULT_HUMDRUM)
         add_definitions(-DMUSICXML_DEFAULT_HUMDRUM)
     endif()
 endif()
 
 if(NO_EDIT_SUPPORT)
-    add_definitions(-DNO_EDIT_SUPPORT)
+    list(APPEND verovio_public_definitions NO_EDIT_SUPPORT)
 endif()
 
 if(NO_RUNTIME)
-    add_definitions(-DNO_RUNTIME)
+    list(APPEND verovio_public_definitions NO_RUNTIME)
+endif()
+
+list(REMOVE_DUPLICATES verovio_public_definitions)
+add_compile_definitions(${verovio_public_definitions})
+
+option(USE_SYSTEM_HARFBUZZ "Use installed HarfBuzz" OFF)
+option(USE_SYSTEM_HUMLIB "Use installed humlib" OFF)
+option(USE_SYSTEM_JSON "Use installed nlohmann/json" OFF)
+option(USE_SYSTEM_MIDIFILE "Use installed midifile" OFF)
+option(USE_SYSTEM_MINIZ_CPP "Use installed miniz-cpp" OFF)
+option(USE_SYSTEM_PUGIXML "Use installed pugixml" OFF)
+option(USE_SYSTEM_TUNING_LIBRARY "Use installed tuning-library" OFF)
+option(USE_SYSTEM_ZLIB "Use installed zlib for XML ID checksums" OFF)
+option(USE_SYSTEM_WOFF2 "Use installed WOFF2 and its Brotli decoder" OFF)
+
+if (NOT NO_HUMDRUM_SUPPORT)
+    if (USE_SYSTEM_HUMLIB)
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(Humlib REQUIRED IMPORTED_TARGET humlib)
+        list(APPEND verovio_public_libs PkgConfig::Humlib)
+        list(APPEND verovio_public_requires humlib)
+        # Both libraries expose pugixml types in their headers.
+        set(USE_SYSTEM_PUGIXML ON)
+    else()
+        include_directories(../include/hum)
+        file(GLOB hum_SRC "../src/hum/*.cpp")
+    endif()
+endif()
+
+if (USE_SYSTEM_HARFBUZZ)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(HarfBuzz REQUIRED IMPORTED_TARGET harfbuzz>=11.2)
+    list(APPEND verovio_private_libs PkgConfig::HarfBuzz)
+    list(APPEND verovio_private_requires harfbuzz)
+else()
+    include_directories(../external/harfbuzz/src)
+    list(APPEND verovio_external_SRC ../external/harfbuzz/src/verovio-harfbuzz.cc)
+
+    set_source_files_properties(../external/harfbuzz/src/verovio-harfbuzz.cc PROPERTIES
+        COMPILE_DEFINITIONS "HB_LEAN;HB_MINI;HB_OPTIMIZE_SIZE_MORE;HB_CONFIG_OVERRIDE_H=\"verovio-hb-config.h\""
+    )
+
+    if(NOT MSVC)
+        # -Oz is supported by Clang and GCC >= 12 only, fall back to -Os otherwise
+        include(CheckCXXCompilerFlag)
+        check_cxx_compiler_flag("-Oz" VRV_CXX_HAS_OZ)
+        if(VRV_CXX_HAS_OZ)
+            set(VRV_HARFBUZZ_OPT "-Oz;-Wno-format-pedantic")
+        else()
+            set(VRV_HARFBUZZ_OPT "-Os;-Wno-format-pedantic")
+        endif()
+        set_source_files_properties(../external/harfbuzz/src/verovio-harfbuzz.cc
+            PROPERTIES COMPILE_OPTIONS "${VRV_HARFBUZZ_OPT}")
+    endif()
+
+    if(EMSCRIPTEN)
+        # HarfBuzz promotes its own warnings from inside hb.hh, overriding command
+        # line controls on newer Clang. Keep the exception local to HarfBuzz.
+        set_property(SOURCE ../external/harfbuzz/src/verovio-harfbuzz.cc
+            APPEND PROPERTY COMPILE_DEFINITIONS
+            "HB_NO_PRAGMA_GCC_DIAGNOSTIC_ERROR;HB_NO_PRAGMA_GCC_DIAGNOSTIC_WARNING")
+        set_property(SOURCE ../external/harfbuzz/src/verovio-harfbuzz.cc
+            APPEND PROPERTY COMPILE_OPTIONS "-Wno-unused-template;-Wno-format-pedantic")
+    endif()
+endif()
+
+if (USE_SYSTEM_WOFF2)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(WOFF2 REQUIRED IMPORTED_TARGET libwoff2dec)
+    list(APPEND verovio_private_libs PkgConfig::WOFF2)
+    list(APPEND verovio_private_requires libwoff2dec)
+else()
+    include_directories(../external/woff2/include ../external/woff2/src ../external/brotli/c/include)
+    add_compile_definitions(BROTLI_STATIC)
+    list(APPEND verovio_external_SRC ../external/woff2/src/verovio-woff2.cc ../external/brotli/c/verovio-brotli.c)
+
+    if(NOT MSVC)
+        set_source_files_properties(
+            ../external/woff2/src/verovio-woff2.cc
+            ../external/brotli/c/verovio-brotli.c
+            PROPERTIES COMPILE_OPTIONS "-Os"
+        )
+    endif()
+endif()
+
+if (USE_SYSTEM_PUGIXML)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(PugiXML REQUIRED IMPORTED_TARGET pugixml)
+    list(APPEND verovio_public_libs PkgConfig::PugiXML)
+    list(APPEND verovio_public_requires pugixml)
+else()
+    include_directories(../external/pugixml/src)
+    list(APPEND verovio_external_SRC ../external/pugixml/src/pugixml.cpp)
+    file(GLOB pugixml_HEADERS "../external/pugixml/src/*.hpp")
+    # Make pugixml use charconv from standard library to parse floats. Otherwise,
+    # the default function used, strtod, may not work properly when the locale is
+    # not "C", as the decimal separator may not be a dot (such as in French or
+    # German locale).
+    if(NOT APPLE)
+        add_compile_definitions(PUGIXML_CHARCONV_FLOAT)
+    endif()
+endif()
+
+if (USE_SYSTEM_JSON)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(JSON REQUIRED IMPORTED_TARGET nlohmann_json)
+    list(APPEND verovio_public_libs PkgConfig::JSON)
+    list(APPEND verovio_public_requires nlohmann_json)
+    # Keep the existing include spelling in Verovio's public headers.
+    set(json_HEADER "${CMAKE_CURRENT_BINARY_DIR}/json.hpp")
+    file(GENERATE OUTPUT "${json_HEADER}" CONTENT "#include <nlohmann/json.hpp>\n")
+    include_directories("${CMAKE_CURRENT_BINARY_DIR}")
+else()
+    set(json_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/../external/json/json.hpp")
+    include_directories(../external/json)
+endif()
+
+if (USE_SYSTEM_MIDIFILE)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(MidiFile REQUIRED IMPORTED_TARGET midifile)
+    list(APPEND verovio_public_libs PkgConfig::MidiFile)
+    list(APPEND verovio_public_requires midifile)
+else()
+    include_directories(../external/midifile/include)
+    file(GLOB MidiFile_HEADERS "../external/midifile/include/*.h")
+    file(GLOB midi_SRC "../external/midifile/src/*.cpp")
+endif()
+
+if (USE_SYSTEM_TUNING_LIBRARY)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(Tuning REQUIRED IMPORTED_TARGET tuning-library)
+    list(APPEND verovio_public_libs PkgConfig::Tuning)
+    list(APPEND verovio_public_requires tuning-library)
+else()
+    include_directories(../external/tuning-library/include)
+    file(GLOB Tuning_HEADERS "../external/tuning-library/include/*.h")
+endif()
+
+if (USE_SYSTEM_MINIZ_CPP)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(MinizCpp REQUIRED IMPORTED_TARGET miniz-cpp)
+    list(APPEND verovio_private_libs PkgConfig::MinizCpp)
+    list(APPEND verovio_private_requires miniz-cpp)
+else()
+    include_directories(../external/miniz-cpp)
+    file(GLOB MinizCpp_HEADERS "../external/miniz-cpp/*.hpp")
 endif()
 
 file(GLOB verovio_SRC "../src/*.cpp")
 file(GLOB libmei_dist_SRC "../libmei/dist/*.cpp")
 file(GLOB libmei_addons_SRC "../libmei/addons/*.cpp")
-file(GLOB midi_SRC "../external/midifile/src/*.cpp")
-file(GLOB crc_SRC "../external/crc/*.cpp")
 
-# Headers of the external libraries that are included by the Verovio headers
-file(GLOB external_HEADERS
-    "../external/crc/*.h"
-    "../external/midifile/include/*.h"
-    "../external/miniz-cpp/*.hpp"
-    "../external/json/json.hpp"
-    "../external/pugixml/src/*.hpp"
-    "../external/tuning-library/include/*.h"
+if (USE_SYSTEM_ZLIB)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(Zlib REQUIRED IMPORTED_TARGET zlib>=1.2.9)
+    list(APPEND verovio_private_libs PkgConfig::Zlib)
+    list(APPEND verovio_private_requires zlib)
+    add_compile_definitions(VRV_USE_ZLIB_CRC32)
+else()
+    include_directories(../external/crc)
+    file(GLOB crc_SRC "../external/crc/*.cpp")
+    file(GLOB crc_HEADERS "../external/crc/*.h")
+endif()
+
+set(external_HEADERS
+    ${crc_HEADERS}
+    ${MinizCpp_HEADERS}
+    ${Tuning_HEADERS}
+    ${MidiFile_HEADERS}
+    ${pugixml_HEADERS}
+    ${json_HEADER}
 )
 
 # Add header files to custom target, otherwise they are not shown in some IDEs (e.g. QtCreator)
@@ -226,65 +379,50 @@ set(all_SRC
     ${libmei_dist_SRC}
     ${libmei_addons_SRC}
     ${hum_SRC}
+    ${verovio_external_SRC}
     ${crc_SRC}
     ${midi_SRC}
-    ../external/pugixml/src/pugixml.cpp
-    ../external/harfbuzz/src/verovio-harfbuzz.cc
-    ../external/woff2/src/verovio-woff2.cc
-    ../external/brotli/c/verovio-brotli.c
 )
-
-add_compile_definitions(BROTLI_STATIC)
-
-set_source_files_properties(../external/harfbuzz/src/verovio-harfbuzz.cc PROPERTIES
-    COMPILE_DEFINITIONS "HB_LEAN;HB_MINI;HB_OPTIMIZE_SIZE_MORE;HB_CONFIG_OVERRIDE_H=\"verovio-hb-config.h\""
-)
-
-set_source_files_properties(
-    ../external/woff2/src/verovio-woff2.cc
-    ../external/brotli/c/verovio-brotli.c
-)
-
-if(NOT MSVC)
-    # -Oz is supported by Clang and GCC >= 12 only, fall back to -Os otherwise
-    include(CheckCXXCompilerFlag)
-    check_cxx_compiler_flag("-Oz" VRV_CXX_HAS_OZ)
-    if(VRV_CXX_HAS_OZ)
-        set(VRV_HARFBUZZ_OPT "-Oz;-Wno-format-pedantic")
-    else()
-        set(VRV_HARFBUZZ_OPT "-Os;-Wno-format-pedantic")
-    endif()
-    set_source_files_properties(../external/harfbuzz/src/verovio-harfbuzz.cc PROPERTIES COMPILE_OPTIONS "${VRV_HARFBUZZ_OPT}")
-    set_source_files_properties(
-        ../external/woff2/src/verovio-woff2.cc
-        ../external/brotli/c/verovio-brotli.c
-        PROPERTIES COMPILE_OPTIONS "-Os"
-    )
-endif()
-
-if(EMSCRIPTEN)
-    # HarfBuzz promotes its own warnings from inside hb.hh, overriding command
-    # line controls on newer Clang. Keep the exception local to HarfBuzz.
-    set_property(SOURCE ../external/harfbuzz/src/verovio-harfbuzz.cc
-        APPEND PROPERTY COMPILE_DEFINITIONS
-        "HB_NO_PRAGMA_GCC_DIAGNOSTIC_ERROR;HB_NO_PRAGMA_GCC_DIAGNOSTIC_WARNING")
-    set_property(SOURCE ../external/harfbuzz/src/verovio-harfbuzz.cc
-        APPEND PROPERTY COMPILE_OPTIONS "-Wno-unused-template;-Wno-format-pedantic")
-endif()
 
 ##################
-# Shared library #
+# Native library #
 ##################
 
 if (BUILD_AS_LIBRARY OR BUILD_AS_ANDROID_LIBRARY)
-    message(STATUS "***** Building Verovio as shared library *****")
-    if(WIN32)
-		add_definitions(-DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS)
+    if (BUILD_AS_ANDROID_LIBRARY)
+        add_library(verovio SHARED ../tools/c_wrapper.cpp ${all_SRC})
+    else()
+        add_library(verovio ../tools/c_wrapper.cpp ${all_SRC})
+        if (BUILD_CLI)
+            add_executable(verovio-cli ../tools/main.cpp)
+            target_link_libraries(verovio-cli PRIVATE verovio)
+            set_target_properties(verovio-cli PROPERTIES OUTPUT_NAME verovio)
+            install(TARGETS verovio-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+        endif()
     endif()
-    add_library(verovio SHARED "../tools/c_wrapper.cpp" ${all_SRC})
+    if (WIN32 AND BUILD_SHARED_LIBS)
+        set_target_properties(verovio PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+    endif()
+    if (BUILD_SHARED_LIBS AND NOT BUILD_AS_ANDROID_LIBRARY)
+        # Do not assume ABI compatibility between different releases.
+        set_target_properties(verovio PROPERTIES VERSION ${PROJECT_VERSION})
+    endif()
     # list all headers to be copied for all installation
     file(GLOB_RECURSE all_HEADERS "../include/*/*.h*" "../libmei/*/*.h*" "../tools/c_wrapper.h")
+    if (USE_SYSTEM_HUMLIB AND NOT NO_HUMDRUM_SUPPORT)
+        list(FILTER all_HEADERS EXCLUDE REGEX "/include/hum/")
+    endif()
     list(APPEND all_HEADERS ${external_HEADERS})
+
+    set(VEROVIO_PC_DEFINES "")
+    foreach(flag IN LISTS verovio_public_definitions)
+        string(APPEND VEROVIO_PC_DEFINES " -D${flag}")
+    endforeach()
+    list(JOIN verovio_public_requires " " VEROVIO_PC_REQUIRES)
+    # Only static consumers need to resolve the engine's private libraries.
+    if (NOT BUILD_SHARED_LIBS)
+        list(JOIN verovio_private_requires " " VEROVIO_PC_REQUIRES_PRIVATE)
+    endif()
     configure_file(verovio.pc.in verovio.pc @ONLY)
 
 ###########
@@ -303,60 +441,8 @@ elseif (BUILD_AS_WASM)
 #################
 
 elseif (BUILD_AS_PYTHON)
-    message(STATUS "***** Building Verovio as Python module *****")
-
-    # clear out policies
-    cmake_policy(SET CMP0078 NEW)
-    cmake_policy(SET CMP0086 NEW)
-
-    find_package(SWIG REQUIRED)
-    include(${SWIG_USE_FILE})
-    set(CMAKE_SWIG_FLAGS "")
-    set(verovio_python_sabi_version "3.10")
-    find_package(Python COMPONENTS Interpreter Development.Module Development.SABIModule REQUIRED)
-
-    if(${SWIG_VERSION} VERSION_GREATER_EQUAL "4.1.0")
-        list(APPEND CMAKE_SWIG_FLAGS "-doxygen")
-    else()
-        list(APPEND CMAKE_SWIG_FLAGS "-py3;-DPY3")
-    endif()
-
-    set_source_files_properties(../bindings/python/verovio.i PROPERTIES CPLUSPLUS ON)
-    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/verovio")
-    set(CMAKE_SWIG_OUTDIR "${CMAKE_CURRENT_BINARY_DIR}/verovio")
-
-    # needed for static build on linux
-    add_definitions(-fPIC)
-
-    include_directories(${Python_INCLUDE_DIRS})
-    message(STATUS "***** Building for Python ${Python_VERSION} *****")
-    string(REPLACE "." ";" verovio_python_sabi_version_list "${verovio_python_sabi_version}")
-    list(GET verovio_python_sabi_version_list 0 verovio_python_sabi_major)
-    list(GET verovio_python_sabi_version_list 1 verovio_python_sabi_minor)
-    math(EXPR verovio_python_limited_api_hex
-         "(${verovio_python_sabi_major} << 24) + (${verovio_python_sabi_minor} << 16)"
-         OUTPUT_FORMAT HEXADECIMAL)
-    if(DEFINED Python_SOSABI AND NOT "${Python_SOSABI}" STREQUAL "")
-        set(verovio_python_module_suffix ".${Python_SOSABI}${CMAKE_SHARED_MODULE_SUFFIX}")
-    elseif(WIN32)
-        set(verovio_python_module_suffix ".pyd")
-    else()
-        set(verovio_python_module_suffix ".abi3${CMAKE_SHARED_MODULE_SUFFIX}")
-    endif()
-    message(STATUS "***** Python extension ABI mode: stable ABI ${verovio_python_sabi_version}+ *****")
-
     add_library(verovio STATIC ${all_SRC})
-    swig_add_library(_verovio LANGUAGE python TYPE MODULE SOURCES ../bindings/python/verovio.i)
-    target_link_libraries(_verovio PRIVATE verovio Python::SABIModule)
-    target_compile_definitions(_verovio PRIVATE Py_LIMITED_API=${verovio_python_limited_api_hex})
-    set_property(TARGET _verovio APPEND PROPERTY SWIG_COMPILE_DEFINITIONS
-                 Py_LIMITED_API=${verovio_python_limited_api_hex})
-    set_target_properties(_verovio PROPERTIES
-        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/verovio"
-        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/verovio"
-        PREFIX ""
-        SUFFIX "${verovio_python_module_suffix}"
-    )
+    add_verovio_python_module(verovio)
 
 #####################
 # Command-line tool #
@@ -368,25 +454,21 @@ else()
 
 endif()
 
+if (verovio_public_libs)
+    target_link_libraries(verovio PUBLIC ${verovio_public_libs})
+endif()
+if (verovio_private_libs)
+    target_link_libraries(verovio PRIVATE ${verovio_private_libs})
+endif()
+
 if (BUILD_AS_ANDROID_LIBRARY)
     find_library(log-lib log)
     # Setting for the linker to align segments at 16 KB (0x4000)
     set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-z,max-page-size=0x4000")
-    target_link_libraries(verovio ${log-lib})
+    target_link_libraries(verovio PRIVATE ${log-lib})
 endif()
 
 if (BUILD_AS_PYTHON)
-    install(TARGETS _verovio
-            RUNTIME DESTINATION verovio
-            LIBRARY DESTINATION verovio
-    )
-    install(FILES
-            "${CMAKE_CURRENT_BINARY_DIR}/verovio/verovio.py"
-            "../bindings/python/__init__.py"
-            "../bindings/python/py.typed"
-            "../bindings/python/verovio.pyi"
-            DESTINATION verovio
-    )
     install(
         DIRECTORY ../data/
         DESTINATION verovio/data
@@ -396,24 +478,23 @@ if (BUILD_AS_PYTHON)
 else()
     install(TARGETS verovio
             # for executables and dll on Win
-            RUNTIME DESTINATION bin
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
             # shared libraries
-            LIBRARY DESTINATION lib
+            LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
             # for static libraries
-            ARCHIVE DESTINATION lib
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
             # public headers
-            INCLUDES DESTINATION include
+            INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     )
     install(
         DIRECTORY ../data/
-        DESTINATION share/verovio
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/verovio
         FILES_MATCHING PATTERN "*.xml" PATTERN "*.svg" PATTERN "*.css" PATTERN "*.json"
             PATTERN "*.otf" PATTERN "*.ttf" PATTERN "*.woff2" PATTERN "*.txt" PATTERN "*.pb" PATTERN "*.md"
     )
 endif()
 
-# install all headers in /usr/local/include/verovio
 if (BUILD_AS_LIBRARY)
-    install(FILES ${all_HEADERS} DESTINATION include/verovio)
-    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/verovio.pc DESTINATION lib/pkgconfig)
+    install(FILES ${all_HEADERS} DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/verovio)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/verovio.pc DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
 endif()

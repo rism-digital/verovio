@@ -1,10 +1,11 @@
 prefix=@CMAKE_INSTALL_PREFIX@
-exec_prefix=${prefix}
-libdir=${exec_prefix}/lib
-includedir=${prefix}/include/verovio
+libdir=@CMAKE_INSTALL_FULL_LIBDIR@
+includedir=@CMAKE_INSTALL_FULL_INCLUDEDIR@/verovio
 
 Name: verovio
 Description: Music engraving library for MEI and related notation formats
 Version: @PROJECT_VERSION@
+Requires: @VEROVIO_PC_REQUIRES@
+Requires.private: @VEROVIO_PC_REQUIRES_PRIVATE@
 Libs: -L${libdir} -lverovio
-Cflags: -I${includedir}
+Cflags: -I${includedir}@VEROVIO_PC_DEFINES@
