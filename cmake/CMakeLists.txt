@@ -63,14 +63,6 @@ include(GNUInstallDirs)
 # Sets the compile-time value for the RESOURCE_DIR macro in the source code.
 add_compile_definitions(RESOURCE_DIR="${CMAKE_INSTALL_FULL_DATADIR}/verovio")
 
-# Make pugixml use charconv from standard library to parse floats. Otherwise,
-# the default function used, strtod, may not work properly when the locale is
-# not "C", as the decimal separator may not be a dot (such as in French or
-# German locale).
-if(NOT APPLE)
-    add_compile_definitions(PUGIXML_CHARCONV_FLOAT)
-endif()
-
 include_directories(
     ../include
     ../include/hum
@@ -81,7 +73,6 @@ include_directories(
     ../external/json
     ../external/midifile/include
     ../external/miniz-cpp
-    ../external/pugixml/src
     ../external/tuning-library/include
 )
 
@@ -219,6 +210,7 @@ list(REMOVE_DUPLICATES verovio_public_definitions)
 add_compile_definitions(${verovio_public_definitions})
 
 option(USE_SYSTEM_HARFBUZZ "Use installed HarfBuzz" OFF)
+option(USE_SYSTEM_PUGIXML "Use installed pugixml" OFF)
 option(USE_SYSTEM_WOFF2 "Use installed WOFF2 and its Brotli decoder" OFF)
 
 if (USE_SYSTEM_HARFBUZZ)
@@ -277,6 +269,24 @@ else()
     endif()
 endif()
 
+if (USE_SYSTEM_PUGIXML)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(PugiXML REQUIRED IMPORTED_TARGET pugixml)
+    list(APPEND verovio_public_libs PkgConfig::PugiXML)
+    list(APPEND verovio_public_requires pugixml)
+else()
+    include_directories(../external/pugixml/src)
+    list(APPEND verovio_external_SRC ../external/pugixml/src/pugixml.cpp)
+    file(GLOB pugixml_HEADERS "../external/pugixml/src/*.hpp")
+    # Make pugixml use charconv from standard library to parse floats. Otherwise,
+    # the default function used, strtod, may not work properly when the locale is
+    # not "C", as the decimal separator may not be a dot (such as in French or
+    # German locale).
+    if(NOT APPLE)
+        add_compile_definitions(PUGIXML_CHARCONV_FLOAT)
+    endif()
+endif()
+
 file(GLOB verovio_SRC "../src/*.cpp")
 file(GLOB libmei_dist_SRC "../libmei/dist/*.cpp")
 file(GLOB libmei_addons_SRC "../libmei/addons/*.cpp")
@@ -289,7 +299,6 @@ file(GLOB external_HEADERS
     "../external/midifile/include/*.h"
     "../external/miniz-cpp/*.hpp"
     "../external/json/json.hpp"
-    "../external/pugixml/src/*.hpp"
     "../external/tuning-library/include/*.h"
 )
 
@@ -305,7 +314,6 @@ set(all_SRC
     ${verovio_external_SRC}
     ${crc_SRC}
     ${midi_SRC}
-    ../external/pugixml/src/pugixml.cpp
 )
 
 ##################
@@ -333,12 +341,13 @@ if (BUILD_AS_LIBRARY OR BUILD_AS_ANDROID_LIBRARY)
     endif()
     # list all headers to be copied for all installation
     file(GLOB_RECURSE all_HEADERS "../include/*/*.h*" "../libmei/*/*.h*" "../tools/c_wrapper.h")
-    list(APPEND all_HEADERS ${external_HEADERS})
+    list(APPEND all_HEADERS ${external_HEADERS} ${pugixml_HEADERS})
 
     set(VEROVIO_PC_DEFINES "")
     foreach(flag IN LISTS verovio_public_definitions)
         string(APPEND VEROVIO_PC_DEFINES " -D${flag}")
     endforeach()
+    list(JOIN verovio_public_requires " " VEROVIO_PC_REQUIRES)
     # Only static consumers need to resolve the engine's private libraries.
     if (NOT BUILD_SHARED_LIBS)
         list(JOIN verovio_private_requires " " VEROVIO_PC_REQUIRES_PRIVATE)
@@ -374,6 +383,9 @@ else()
 
 endif()
 
+if (verovio_public_libs)
+    target_link_libraries(verovio PUBLIC ${verovio_public_libs})
+endif()
 if (verovio_private_libs)
     target_link_libraries(verovio PRIVATE ${verovio_private_libs})
 endif()
