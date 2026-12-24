@@ -50,7 +50,11 @@
 
 //----------------------------------------------------------------------------
 
+#ifdef VRV_USE_ZLIB_CRC32
+#include <zlib.h>
+#else
 #include "crc.h"
+#endif
 #include "json.hpp"
 
 namespace vrv {
@@ -630,9 +634,13 @@ bool Toolkit::LoadData(const std::string &data, bool resetLogBuffer)
     m_doc.m_expansionMap.Reset();
 
     if (m_options->m_xmlIdChecksum.GetValue()) {
+#ifdef VRV_USE_ZLIB_CRC32
+        const auto cr = crc32_z(0, reinterpret_cast<const Bytef *>(data.data()), data.size());
+#else
         crcInit();
         unsigned int cr = crcFast((unsigned char *)data.c_str(), (int)data.size());
-        Object::SeedID(cr);
+#endif
+        Object::SeedID(static_cast<unsigned int>(cr));
     }
 
 #ifndef NO_HUMDRUM_SUPPORT

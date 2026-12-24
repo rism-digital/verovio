@@ -58,6 +58,7 @@ They default to OFF. Installed humlib also selects installed pugixml.
 | --- | --- |
 | USE_SYSTEM_HARFBUZZ | harfbuzz >= 11.2 |
 | USE_SYSTEM_HUMLIB | humlib and pugixml when Humdrum support is enabled |
+| USE_SYSTEM_ZLIB | zlib >= 1.2.9 for XML ID checksums |
 | USE_SYSTEM_WOFF2 | libwoff2dec, which supplies its own Brotli dependency |
 | USE_SYSTEM_PUGIXML | pugixml |
 | USE_SYSTEM_TUNING_LIBRARY | tuning-library |
@@ -67,7 +68,8 @@ They default to OFF. Installed humlib also selects installed pugixml.
 
 For locale-independent number parsing, use a pugixml build with
 `PUGIXML_CHARCONV_FLOAT` where the standard library supports it.
-Verovio's installed headers use pugixml and nlohmann/json. Keep their
+Verovio's installed headers use pugixml, nlohmann/json, midifile,
+tuning-library and, with Humdrum enabled, humlib. Keep the corresponding
 development packages available to consumers when using system copies.
 
 To check the installation, put the installed executable on `PATH`, make

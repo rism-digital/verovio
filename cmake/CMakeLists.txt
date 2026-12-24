@@ -68,7 +68,6 @@ include_directories(
     ../include/vrv
     ../libmei/dist
     ../libmei/addons
-    ../external/crc
 )
 
 if(WIN32)
@@ -210,6 +209,7 @@ option(USE_SYSTEM_MIDIFILE "Use installed midifile" OFF)
 option(USE_SYSTEM_MINIZ_CPP "Use installed miniz-cpp" OFF)
 option(USE_SYSTEM_PUGIXML "Use installed pugixml" OFF)
 option(USE_SYSTEM_TUNING_LIBRARY "Use installed tuning-library" OFF)
+option(USE_SYSTEM_ZLIB "Use installed zlib for XML ID checksums" OFF)
 option(USE_SYSTEM_WOFF2 "Use installed WOFF2 and its Brotli decoder" OFF)
 
 if (NOT NO_HUMDRUM_SUPPORT)
@@ -348,11 +348,26 @@ endif()
 file(GLOB verovio_SRC "../src/*.cpp")
 file(GLOB libmei_dist_SRC "../libmei/dist/*.cpp")
 file(GLOB libmei_addons_SRC "../libmei/addons/*.cpp")
-file(GLOB crc_SRC "../external/crc/*.cpp")
 
-# Headers of the external libraries that are included by the Verovio headers
-file(GLOB external_HEADERS
-    "../external/crc/*.h"
+if (USE_SYSTEM_ZLIB)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(Zlib REQUIRED IMPORTED_TARGET zlib>=1.2.9)
+    list(APPEND verovio_private_libs PkgConfig::Zlib)
+    list(APPEND verovio_private_requires zlib)
+    add_compile_definitions(VRV_USE_ZLIB_CRC32)
+else()
+    include_directories(../external/crc)
+    file(GLOB crc_SRC "../external/crc/*.cpp")
+    file(GLOB crc_HEADERS "../external/crc/*.h")
+endif()
+
+set(external_HEADERS
+    ${crc_HEADERS}
+    ${MinizCpp_HEADERS}
+    ${Tuning_HEADERS}
+    ${MidiFile_HEADERS}
+    ${pugixml_HEADERS}
+    ${json_HEADER}
 )
 
 # Add header files to custom target, otherwise they are not shown in some IDEs (e.g. QtCreator)
@@ -397,7 +412,7 @@ if (BUILD_AS_LIBRARY OR BUILD_AS_ANDROID_LIBRARY)
     if (USE_SYSTEM_HUMLIB AND NOT NO_HUMDRUM_SUPPORT)
         list(FILTER all_HEADERS EXCLUDE REGEX "/include/hum/")
     endif()
-    list(APPEND all_HEADERS ${external_HEADERS} ${MinizCpp_HEADERS} ${Tuning_HEADERS} ${MidiFile_HEADERS} ${pugixml_HEADERS} ${json_HEADER})
+    list(APPEND all_HEADERS ${external_HEADERS})
 
     set(VEROVIO_PC_DEFINES "")
     foreach(flag IN LISTS verovio_public_definitions)
