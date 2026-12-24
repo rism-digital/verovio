@@ -1632,7 +1632,8 @@ const ScoreOrPartElement *Doc::GetCorrespondingScoreOrPart(
     return correspondingScore;
 }
 
-void Doc::CollectReferringObjects(const Object *element, std::set<std::string> &referring, SetOfConstObjects &visited)
+void Doc::CollectReferringObjects(
+    const Object *element, std::set<std::string> &referring, SetOfConstObjects &visited, const MapOfReferringIds *index)
 {
     assert(element);
 
@@ -1644,23 +1645,30 @@ void Doc::CollectReferringObjects(const Object *element, std::set<std::string> &
         const Object *child = element->GetChild(i);
         if (!child) continue;
 
-        this->CollectReferringObjects(child, referring, visited);
+        this->CollectReferringObjects(child, referring, visited, index);
     }
 
-    // Then find objects referring to this object
+    const auto collect = [this, element, &referring, &visited, index](const Object *source) {
+        if (!source || (source == element)) return;
+        referring.insert(source->GetID());
+        this->CollectReferringObjects(source, referring, visited, index);
+    };
+
+    if (index) {
+        const MapOfReferringIds::const_iterator it = index->find(element->GetID());
+        if (it == index->end()) return;
+        // A previous deletion in the same batch may already have removed the referring object.
+        for (const std::string &id : it->second) {
+            collect(this->FindDescendantByID(id));
+        }
+        return;
+    }
+
     ListOfObjectAttNamePairs referringObjects;
     FindAllReferringObjectsFunctor findAllReferringObjects(element, &referringObjects);
     this->Process(findAllReferringObjects);
-
-    for (ListOfObjectAttNamePairs::iterator it = referringObjects.begin(); it != referringObjects.end(); ++it) {
-        const Object *referringObject = it->first;
-
-        if (referringObject == NULL) continue;
-        if (referringObject == element) continue;
-
-        referring.insert(referringObject->GetID());
-
-        this->CollectReferringObjects(referringObject, referring, visited);
+    for (const std::pair<const Object *, std::string> &reference : referringObjects) {
+        collect(reference.first);
     }
 }
 

@@ -402,7 +402,7 @@ private:
 
 /**
  * This class finds all objects to which another object refers to.
- * The constructor should take either elements or a listWithAttName pointer set, the other should be NULL.
+ * Collect the targets, optionally with attribute names, or index their referring IDs.
  */
 class FindAllReferencedObjectsFunctor : public ConstFunctor {
 public:
@@ -411,6 +411,7 @@ public:
      */
     ///@{
     FindAllReferencedObjectsFunctor(SetOfConstObjects *elements, ListOfObjectAttNamePairs *listWithAttName);
+    explicit FindAllReferencedObjectsFunctor(MapOfReferringIds &referringIds);
     virtual ~FindAllReferencedObjectsFunctor() = default;
     ///@}
 
@@ -435,17 +436,19 @@ protected:
     //
 private:
     //
-    void AddObject(const Object *object, const std::string &attribute);
+    void AddObject(const Object *source, const Object *target, const std::string &attribute);
 
 public:
     //
 private:
     // The set of all matching objects
-    SetOfConstObjects *m_elements;
+    SetOfConstObjects *m_elements = NULL;
     // The list of pairs of matching objects with the attribute name
-    ListOfObjectAttNamePairs *m_listWithAttName;
+    ListOfObjectAttNamePairs *m_listWithAttName = NULL;
+    // The IDs of objects referring to each target ID
+    MapOfReferringIds *m_referringIds = NULL;
     // A flag indicating if milestone references should be included as well
-    bool m_milestoneReferences;
+    bool m_milestoneReferences = false;
 };
 
 //----------------------------------------------------------------------------

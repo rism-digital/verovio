@@ -63,8 +63,10 @@ protected:
     struct ActionSet {
         bool usesSelection = false;
         bool useLayerLookup = true;
+        bool deleteOnly = true;
         bool undoPending = false;
         bool commitPending = false;
+        MapOfReferringIds referringIds;
     };
 
     enum DeleteNavigation : int8_t { DELETE_NO_NAVIGATON = 0, DELETE_BACKSPACE, DELETE_FORWARD };

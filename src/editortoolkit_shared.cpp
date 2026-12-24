@@ -1165,6 +1165,8 @@ bool EditorToolkitShared::PrepareSelectionAction(nlohmann::json &json, ActionSet
         }
         return true;
     }
+    // A mixed chain may create or change references between deletions.
+    if (action != "delete") actionSet.deleteOnly = false;
     if (action == "drag") {
         actionSet.usesSelection = true;
         return true;
@@ -1200,6 +1202,11 @@ bool EditorToolkitShared::ApplyActionToSelection(const nlohmann::json &json)
     const std::string chainedId = m_chainedId;
     const std::vector<std::string> layerIds = std::move(m_selectionSet);
     this->ResetSelectMode();
+
+    if (m_actionSet->deleteOnly) {
+        FindAllReferencedObjectsFunctor findReferences(m_actionSet->referringIds);
+        m_doc->Process(findReferences);
+    }
 
     // Resolve layers in one traversal, without visiting their contents or caching individual edit targets.
     std::unordered_map<std::string, Object *> layers;
@@ -1449,7 +1456,8 @@ bool EditorToolkitShared::Delete(std::string &elementId, DeleteNavigation naviga
     std::set<std::string> referringIds;
     SetOfConstObjects visited;
     referringIds.insert(element->GetID());
-    m_doc->CollectReferringObjects(element, referringIds, visited);
+    const MapOfReferringIds *index = (m_actionSet && m_actionSet->deleteOnly) ? &m_actionSet->referringIds : NULL;
+    m_doc->CollectReferringObjects(element, referringIds, visited, index);
     for (auto id : referringIds) {
         Object *referring = m_doc->FindDescendantByID(id);
         if (referring && referring->GetParent()) referring->GetParent()->DeleteChild(referring);

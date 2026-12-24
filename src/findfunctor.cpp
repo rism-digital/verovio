@@ -266,7 +266,11 @@ FindAllReferencedObjectsFunctor::FindAllReferencedObjectsFunctor(
     m_listWithAttName = listWithAttName;
     // We need one of the two depending if we want the attribute name listed or not
     assert(m_elements || m_listWithAttName);
-    m_milestoneReferences = false;
+}
+
+FindAllReferencedObjectsFunctor::FindAllReferencedObjectsFunctor(MapOfReferringIds &referringIds)
+    : ConstFunctor(), m_referringIds(&referringIds)
+{
 }
 
 FunctorCode FindAllReferencedObjectsFunctor::VisitObject(const Object *object)
@@ -274,39 +278,39 @@ FunctorCode FindAllReferencedObjectsFunctor::VisitObject(const Object *object)
     if (object->HasInterface(INTERFACE_ALT_SYM)) {
         const AltSymInterface *interface = object->GetAltSymInterface();
         assert(interface);
-        if (interface->GetAltSymbolDef()) this->AddObject(interface->GetAltSymbolDef(), "altsym");
+        if (interface->GetAltSymbolDef()) this->AddObject(object, interface->GetAltSymbolDef(), "altsym");
     }
     if (object->HasInterface(INTERFACE_LINKING)) {
         const LinkingInterface *interface = object->GetLinkingInterface();
         assert(interface);
-        if (interface->GetNextLink()) this->AddObject(interface->GetNextLink(), "link");
-        if (interface->GetSameasLink()) this->AddObject(interface->GetSameasLink(), "sameas");
+        if (interface->GetNextLink()) this->AddObject(object, interface->GetNextLink(), "link");
+        if (interface->GetSameasLink()) this->AddObject(object, interface->GetSameasLink(), "sameas");
     }
     if (object->HasInterface(INTERFACE_FACSIMILE)) {
         const FacsimileInterface *interface = object->GetFacsimileInterface();
         assert(interface);
-        if (interface->GetSurface()) this->AddObject(interface->GetSurface(), "surface");
-        if (interface->GetZone()) this->AddObject(interface->GetZone(), "zone");
+        if (interface->GetSurface()) this->AddObject(object, interface->GetSurface(), "surface");
+        if (interface->GetZone()) this->AddObject(object, interface->GetZone(), "zone");
     }
     if (object->HasInterface(INTERFACE_PLIST)) {
         const PlistInterface *interface = object->GetPlistInterface();
         assert(interface);
-        for (const Object *object : interface->GetRefs()) {
-            this->AddObject(object, "plist");
+        for (const Object *target : interface->GetRefs()) {
+            this->AddObject(object, target, "plist");
         }
     }
     if (object->HasInterface(INTERFACE_TIME_POINT) || object->HasInterface(INTERFACE_TIME_SPANNING)) {
         const TimePointInterface *interface = object->GetTimePointInterface();
         assert(interface);
         if (interface->GetStart() && !interface->GetStart()->Is(TIMESTAMP_ATTR)) {
-            this->AddObject(interface->GetStart(), "startid");
+            this->AddObject(object, interface->GetStart(), "startid");
         }
     }
     if (object->HasInterface(INTERFACE_TIME_SPANNING)) {
         const TimeSpanningInterface *interface = object->GetTimeSpanningInterface();
         assert(interface);
         if (interface->GetEnd() && !interface->GetEnd()->Is(TIMESTAMP_ATTR)) {
-            this->AddObject(interface->GetEnd(), "endid");
+            this->AddObject(object, interface->GetEnd(), "endid");
         }
     }
     if (object->Is(NOTE)) {
@@ -314,25 +318,29 @@ FunctorCode FindAllReferencedObjectsFunctor::VisitObject(const Object *object)
         assert(note);
         // The note has a stem.sameas that was resolved the a note, then that one is referenced
         if (note->HasStemSameas() && note->HasStemSameasNote()) {
-            this->AddObject(note->GetStemSameasNote(), "stem.sameas");
+            this->AddObject(object, note->GetStemSameasNote(), "stem.sameas");
         }
     }
     // These will also be referred to as milestones in page-based MEI
     if (m_milestoneReferences && object->IsMilestoneElement()) {
-        this->AddObject(object, "");
+        this->AddObject(object, object, "");
     }
 
     // continue until the end
     return FUNCTOR_CONTINUE;
 }
 
-void FindAllReferencedObjectsFunctor::AddObject(const Object *object, const std::string &attribute)
+void FindAllReferencedObjectsFunctor::AddObject(
+    const Object *source, const Object *target, const std::string &attribute)
 {
     if (m_elements) {
-        m_elements->insert(object);
+        m_elements->insert(target);
     }
-    else {
-        m_listWithAttName->push_back(std::make_pair(object, attribute));
+    else if (m_listWithAttName) {
+        m_listWithAttName->emplace_back(target, attribute);
+    }
+    else if (target && (target != source)) {
+        (*m_referringIds)[target->GetID()].push_back(source->GetID());
     }
 }
 
