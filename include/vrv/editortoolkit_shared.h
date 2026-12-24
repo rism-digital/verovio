@@ -14,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 //--------------------------------------------------------------------------------
 
@@ -48,7 +49,9 @@ public:
     bool ParseEditorAction(const std::string &json_editorAction, bool commitOnly = false);
 
 protected:
-    enum SelectCustom : int8_t { SELECT_NONE = 0, SELECT_NOTE, SELECT_STAFF, SELECT_TEXT_PARENT };
+    enum SelectCustom : int8_t { SELECT_NONE = 0, PARENT_CHORD, PARENT_MEASURE, FIRST_DESCENDANT_TEXT, SELECT_LAYER };
+
+    enum class SelectMode : int8_t { NONE = 0, LAYER };
 
     struct State {
         std::string data;
@@ -117,6 +120,9 @@ protected:
     void SetEditStatus();
     void ReloadEditStatus(const std::string &statusStr, bool insertMode);
     void ResetSelect();
+    void ResetSelectMode();
+    bool SelectLayer();
+    void RefreshLayerSelection();
     void ResetDragOrigin();
     void PrepareUndo(bool ignoreInsertMode = false);
     std::string GetCurrentState();
@@ -170,7 +176,7 @@ protected:
     bool UpdateScoreDef(ScoreDefUpdate update);
 
     ScoreDef *ResolveScoreDef(std::string elementId);
-    Staff *ResolveScoreDefStaff();
+    Staff *ResolveScoreDefStaff(Layer *&layer);
     void FinalizeScoreDefUpdate();
 
     void ContextForObject(const Object *object, nlohmann::json &element, bool recursive = false);
@@ -209,6 +215,11 @@ protected:
     EditorTreeObject *m_scoreContext;
     EditorTreeObject *m_sectionContext;
     EditorTreeObject *m_currentContext;
+
+    SelectMode m_selectMode = SelectMode::NONE;
+    int m_selectionStaffN = VRV_UNSET;
+    int m_selectionLayerN = VRV_UNSET;
+    std::vector<std::string> m_selectionSet;
 
     std::optional<Point> m_dragElementOrigin;
     std::optional<int> m_dragCursorPitchOrigin;

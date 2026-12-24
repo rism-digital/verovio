@@ -634,23 +634,30 @@ bool EditorToolkitShared::ParseSelectAction(
     const nlohmann::json &param, std::string &elementId, bool &secondary, SelectCustom &custom)
 {
     custom = SELECT_NONE;
+    secondary = false;
+
+    // Layer mode uses the current primary selection and needs no new element ID.
+    if (param.contains("custom") && param.at("custom") == "layer") {
+        custom = SELECT_LAYER;
+        return (!param.contains("secondary") || param.at("secondary") == false)
+            && (!param.contains("elementId") || param.at("elementId").is_string());
+    }
 
     if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
     elementId = param.at("elementId").get<std::string>();
-    secondary = false;
     if (param.contains("secondary") && param.at("secondary").is_boolean()) {
         secondary = param.at("secondary").get<bool>();
     }
     else if (param.contains("custom") && param.at("custom").is_string()) {
-        const auto customStr = param.at("custom").get<std::string>();
-        if (customStr == "note") {
-            custom = SELECT_NOTE;
+        const std::string customStr = param.at("custom").get<std::string>();
+        if (customStr == "parentChord") {
+            custom = PARENT_CHORD;
         }
-        else if (customStr == "staff") {
-            custom = SELECT_STAFF;
+        else if (customStr == "parentMeasure") {
+            custom = PARENT_MEASURE;
         }
-        else if (customStr == "textParent") {
-            custom = SELECT_TEXT_PARENT;
+        else if (customStr == "firstDescendantText") {
+            custom = FIRST_DESCENDANT_TEXT;
         }
     }
     return true;
@@ -859,7 +866,13 @@ void EditorToolkitShared::SetEditStatus()
         selection["id"] = m_selectionId;
         selection["element"] = ObjectFactory::GetInstance().GetClassName(m_selectionClassId);
         if (!m_selectionSecondaryId.empty()) selection["secondaryId"] = m_selectionSecondaryId;
-        m_editStatus["selection"] = selection;
+        if (m_selectMode == SelectMode::LAYER) {
+            m_editStatus["selectMode"] = "layer";
+            selection["staffN"] = m_selectionStaffN;
+            selection["layerN"] = m_selectionLayerN;
+            selection["set"] = m_selectionSet;
+        }
+        m_editStatus["selection"] = std::move(selection);
     }
     if (this->InsertMode()) {
         nlohmann::json insertion = nlohmann::json::object();
@@ -882,7 +895,58 @@ void EditorToolkitShared::SetEditStatus()
 void EditorToolkitShared::ResetSelect()
 {
     EditorToolkit::ResetSelect();
+    this->ResetSelectMode();
     this->ResetDragOrigin();
+}
+
+void EditorToolkitShared::ResetSelectMode()
+{
+    m_selectMode = SelectMode::NONE;
+    m_selectionStaffN = VRV_UNSET;
+    m_selectionLayerN = VRV_UNSET;
+    m_selectionSet.clear();
+}
+
+bool EditorToolkitShared::SelectLayer()
+{
+    if (m_selectionId.empty()) return false;
+    const Object *element = this->GetElement(m_selectionId, false);
+    if (!element || !element->IsLayerElement()) return false;
+
+    // Use the encoded layer and staff even when the element is drawn on another staff.
+    const Layer *layer = vrv_cast<const Layer *>(element->GetFirstAncestor(LAYER));
+    if (!layer || !layer->HasN()) return false;
+    const Staff *staff = vrv_cast<const Staff *>(layer->GetFirstAncestor(STAFF));
+    if (!staff || !staff->HasN()) return false;
+
+    ListOfObjects layers;
+    ClassIdComparison comparison(LAYER);
+    FindAllByComparisonFunctor findAllByComparison(&comparison, &layers);
+    findAllByComparison.SetContinueDepthSearchForMatches(false);
+    Filters filters;
+    AttNIntegerComparison matchStaff(STAFF, staff->GetN());
+    AttNIntegerComparison matchLayer(LAYER, layer->GetN());
+    filters.Add(&matchStaff);
+    filters.Add(&matchLayer);
+    findAllByComparison.SetFilters(&filters);
+    m_doc->Process(findAllByComparison);
+
+    m_selectionSecondaryId = "";
+    m_selectMode = SelectMode::LAYER;
+    m_selectionStaffN = staff->GetN();
+    m_selectionLayerN = layer->GetN();
+    m_selectionSet.clear();
+    m_selectionSet.reserve(layers.size());
+    for (const Object *match : layers) {
+        m_selectionSet.push_back(match->GetID());
+    }
+    return true;
+}
+
+void EditorToolkitShared::RefreshLayerSelection()
+{
+    if (m_selectMode != SelectMode::LAYER) return;
+    if (!this->SelectLayer()) this->ResetSelectMode();
 }
 
 void EditorToolkitShared::ResetDragOrigin()
@@ -918,6 +982,9 @@ void EditorToolkitShared::ReloadEditStatus(const std::string &statusStr, bool in
         }
         else {
             m_selectionSecondaryId.clear();
+        }
+        if (status.contains("selectMode") && status.at("selectMode") == "layer") {
+            this->SelectLayer();
         }
     }
 
@@ -1113,6 +1180,7 @@ bool EditorToolkitShared::SetCursor(std::string &elementId, Cursor::InputMode in
 
     // Get the accid from the layer key signature
     if (m_cursor) {
+        this->ResetSelectMode();
         m_cursor->SetInputMode(inputMode);
         m_cursor->SetAutoBeam(autoBeam);
         if (chordMode && m_cursor->GetPosition() && m_cursor->GetPosition()->IsAnyOf(std::array{ NOTE, CHORD })) {
@@ -1651,9 +1719,12 @@ const Object *EditorToolkitShared::GetElementInScoreDef(std::string &elementId) 
 
 bool EditorToolkitShared::Select(std::string &elementId, bool secondary, SelectCustom custom)
 {
-    if (this->InsertMode()) return true;
+    if (this->InsertMode()) return (custom != SELECT_LAYER);
 
-    if (secondary) {
+    if (custom == SELECT_LAYER) {
+        if (!this->SelectLayer()) return false;
+    }
+    else if (secondary) {
         m_selectionSecondaryId = "";
         if (!m_selectionId.empty() && Object::IsLayerElement(m_selectionClassId)) {
             Object *element = this->GetElement(elementId);
@@ -1661,7 +1732,7 @@ bool EditorToolkitShared::Select(std::string &elementId, bool secondary, SelectC
             m_selectionSecondaryId = elementId;
         }
     }
-    else if (custom == SELECT_NOTE) {
+    else if (custom == PARENT_CHORD) {
         m_selectionSecondaryId = "";
         if (!m_selectionId.empty()) {
             Object *element = this->GetElement(elementId);
@@ -1674,7 +1745,7 @@ bool EditorToolkitShared::Select(std::string &elementId, bool secondary, SelectC
             }
         }
     }
-    else if (custom == SELECT_STAFF) {
+    else if (custom == PARENT_MEASURE) {
         m_selectionSecondaryId = "";
         if (!m_selectionId.empty()) {
             Object *element = this->GetElement(elementId);
@@ -1686,7 +1757,7 @@ bool EditorToolkitShared::Select(std::string &elementId, bool secondary, SelectC
             }
         }
     }
-    else if (custom == SELECT_TEXT_PARENT) {
+    else if (custom == FIRST_DESCENDANT_TEXT) {
         m_selectionSecondaryId = "";
         if (!m_selectionId.empty()) {
             Object *element = this->GetElement(elementId);
@@ -1712,6 +1783,9 @@ bool EditorToolkitShared::Select(std::string &elementId, bool secondary, SelectC
         m_selectionClassId = element->GetClassId();
     }
 
+    if ((m_selectMode == SelectMode::LAYER) && (custom != SELECT_LAYER)) {
+        this->ResetSelectMode();
+    }
     this->SetEditStatus();
 
     return true;
@@ -1812,6 +1886,7 @@ bool EditorToolkitShared::Set(std::string &elementId, const std::string &attribu
     // Restiction on some actions
     this->PostEditRestriction(element);
 
+    if (attribute == "n") this->RefreshLayerSelection();
     this->SetEditStatus();
 
     return success;
@@ -2315,22 +2390,28 @@ ScoreDef *EditorToolkitShared::ResolveScoreDef(std::string scoreDefId)
     return vrv_cast<ScoreDef *>(scoreDef);
 }
 
-Staff *EditorToolkitShared::ResolveScoreDefStaff()
+Staff *EditorToolkitShared::ResolveScoreDefStaff(Layer *&layer)
 {
+    layer = NULL;
     std::string selectionId = m_selectionId;
     Object *selection = selectionId.empty() ? NULL : this->ResolveElement(selectionId);
+    if (selection && (m_selectMode == SelectMode::LAYER)) {
+        selection = selection->GetFirstAncestor(LAYER);
+    }
     if (!selection || (!selection->Is(STAFF) && !selection->Is(LAYER))) {
         LogError("A staff or layer must be selected");
         return NULL;
     }
     if (selection->Is(STAFF)) return vrv_cast<Staff *>(selection);
 
-    return vrv_cast<Staff *>(selection->GetFirstAncestor(STAFF));
+    layer = vrv_cast<Layer *>(selection);
+    return vrv_cast<Staff *>(layer->GetFirstAncestor(STAFF));
 }
 
 void EditorToolkitShared::FinalizeScoreDefUpdate()
 {
     this->ClearContext();
+    this->RefreshLayerSelection();
     this->SetEditStatus();
 }
 
@@ -2474,7 +2555,8 @@ bool EditorToolkitShared::SetScoreDefStaffGrp(std::string &scoreDefId, const nlo
 
 bool EditorToolkitShared::UpdateScoreDef(ScoreDefUpdate update)
 {
-    Staff *staff = this->ResolveScoreDefStaff();
+    Layer *layer = NULL;
+    Staff *staff = this->ResolveScoreDefStaff(layer);
     if (!staff) return false;
 
     if (update == INSERT_ABOVE || update == INSERT_BELOW) {
@@ -2507,12 +2589,10 @@ bool EditorToolkitShared::UpdateScoreDef(ScoreDefUpdate update)
         this->ResetSelect();
     }
     else if (update == DELETE_LAYER) {
-        Object *selection = m_selectionId.empty() ? NULL : this->ResolveElement(m_selectionId);
-        if (!selection || !selection->Is(LAYER)) {
+        if (!layer) {
             LogError("A layer must be selected");
             return false;
         }
-        Layer *layer = vrv_cast<Layer *>(selection);
         DeleteLayerFunctor deleteLayerFunctor(staff->GetN(), layer->GetN());
         m_doc->Process(deleteLayerFunctor);
         this->ResetSelect();

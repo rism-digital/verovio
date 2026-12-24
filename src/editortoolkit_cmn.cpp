@@ -526,6 +526,10 @@ bool EditorToolkitCMN::InsertMeasure(std::string &elementId, int number, bool in
     }
 
     this->ClearContext();
+    if (m_selectMode == SelectMode::LAYER) {
+        this->RefreshLayerSelection();
+        this->SetEditStatus();
+    }
 
     return true;
 }

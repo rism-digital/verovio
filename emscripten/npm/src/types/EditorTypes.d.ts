@@ -194,11 +194,9 @@ export interface ResetCursorContainerAction {
 }
 export interface SelectAction {
     action: "select";
-    param: {
-        elementId: string;
-        secondary?: boolean;
-        custom?: "note" | "textParent";
-    }
+    param:
+        | { elementId: string; secondary?: boolean; custom?: "parentChord" | "parentMeasure" | "firstDescendantText" }
+        | { elementId?: string; secondary?: false; custom: "layer" };
 }
 export interface SetAction {
     action: "set";
@@ -354,6 +352,14 @@ type EditorStatusInsertion = {
     accid: string;
     accidImplicit: boolean;
 }
+type EditorStatusLayerSelection = {
+    id: string;
+    element: string;
+    secondaryId?: undefined;
+    staffN: number;
+    layerN: number;
+    set: string[];
+}
 type EditorStatusInfo = {
     chainedId: string;
     canUndo: boolean;
@@ -362,12 +368,10 @@ type EditorStatusInfo = {
     canPaste: boolean;
     isMensuralMusicOnly: boolean;
     invalidLayout?: boolean;
-    selection?: {
-        id: string;
-        element: string;
-        secondaryId?: string;
-    }
 } & (
+    | { selectMode: "layer"; selection: EditorStatusLayerSelection }
+    | { selectMode?: undefined; selection?: { id: string; element: string; secondaryId?: string } }
+) & (
     | { insertMode: true; insertion: EditorStatusInsertion; }
     | { insertMode: false; insertion?: undefined; }
 )
