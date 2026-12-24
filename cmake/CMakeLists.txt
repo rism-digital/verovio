@@ -83,7 +83,6 @@ include_directories(
     ../external/miniz-cpp
     ../external/pugixml/src
     ../external/tuning-library/include
-    ../external/harfbuzz/src
     ../external/woff2/include
     ../external/woff2/src
     ../external/brotli/c/include
@@ -222,6 +221,45 @@ endif()
 list(REMOVE_DUPLICATES verovio_public_definitions)
 add_compile_definitions(${verovio_public_definitions})
 
+option(USE_SYSTEM_HARFBUZZ "Use installed HarfBuzz" OFF)
+
+if (USE_SYSTEM_HARFBUZZ)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(HarfBuzz REQUIRED IMPORTED_TARGET harfbuzz>=11.2)
+    list(APPEND verovio_private_libs PkgConfig::HarfBuzz)
+    list(APPEND verovio_private_requires harfbuzz)
+else()
+    include_directories(../external/harfbuzz/src)
+    list(APPEND verovio_external_SRC ../external/harfbuzz/src/verovio-harfbuzz.cc)
+
+    set_source_files_properties(../external/harfbuzz/src/verovio-harfbuzz.cc PROPERTIES
+        COMPILE_DEFINITIONS "HB_LEAN;HB_MINI;HB_OPTIMIZE_SIZE_MORE;HB_CONFIG_OVERRIDE_H=\"verovio-hb-config.h\""
+    )
+
+    if(NOT MSVC)
+        # -Oz is supported by Clang and GCC >= 12 only, fall back to -Os otherwise
+        include(CheckCXXCompilerFlag)
+        check_cxx_compiler_flag("-Oz" VRV_CXX_HAS_OZ)
+        if(VRV_CXX_HAS_OZ)
+            set(VRV_HARFBUZZ_OPT "-Oz;-Wno-format-pedantic")
+        else()
+            set(VRV_HARFBUZZ_OPT "-Os;-Wno-format-pedantic")
+        endif()
+        set_source_files_properties(../external/harfbuzz/src/verovio-harfbuzz.cc
+            PROPERTIES COMPILE_OPTIONS "${VRV_HARFBUZZ_OPT}")
+    endif()
+
+    if(EMSCRIPTEN)
+        # HarfBuzz promotes its own warnings from inside hb.hh, overriding command
+        # line controls on newer Clang. Keep the exception local to HarfBuzz.
+        set_property(SOURCE ../external/harfbuzz/src/verovio-harfbuzz.cc
+            APPEND PROPERTY COMPILE_DEFINITIONS
+            "HB_NO_PRAGMA_GCC_DIAGNOSTIC_ERROR;HB_NO_PRAGMA_GCC_DIAGNOSTIC_WARNING")
+        set_property(SOURCE ../external/harfbuzz/src/verovio-harfbuzz.cc
+            APPEND PROPERTY COMPILE_OPTIONS "-Wno-unused-template;-Wno-format-pedantic")
+    endif()
+endif()
+
 file(GLOB verovio_SRC "../src/*.cpp")
 file(GLOB libmei_dist_SRC "../libmei/dist/*.cpp")
 file(GLOB libmei_addons_SRC "../libmei/addons/*.cpp")
@@ -247,50 +285,22 @@ set(all_SRC
     ${libmei_dist_SRC}
     ${libmei_addons_SRC}
     ${hum_SRC}
+    ${verovio_external_SRC}
     ${crc_SRC}
     ${midi_SRC}
     ../external/pugixml/src/pugixml.cpp
-    ../external/harfbuzz/src/verovio-harfbuzz.cc
     ../external/woff2/src/verovio-woff2.cc
     ../external/brotli/c/verovio-brotli.c
 )
 
 add_compile_definitions(BROTLI_STATIC)
 
-set_source_files_properties(../external/harfbuzz/src/verovio-harfbuzz.cc PROPERTIES
-    COMPILE_DEFINITIONS "HB_LEAN;HB_MINI;HB_OPTIMIZE_SIZE_MORE;HB_CONFIG_OVERRIDE_H=\"verovio-hb-config.h\""
-)
-
-set_source_files_properties(
-    ../external/woff2/src/verovio-woff2.cc
-    ../external/brotli/c/verovio-brotli.c
-)
-
 if(NOT MSVC)
-    # -Oz is supported by Clang and GCC >= 12 only, fall back to -Os otherwise
-    include(CheckCXXCompilerFlag)
-    check_cxx_compiler_flag("-Oz" VRV_CXX_HAS_OZ)
-    if(VRV_CXX_HAS_OZ)
-        set(VRV_HARFBUZZ_OPT "-Oz;-Wno-format-pedantic")
-    else()
-        set(VRV_HARFBUZZ_OPT "-Os;-Wno-format-pedantic")
-    endif()
-    set_source_files_properties(../external/harfbuzz/src/verovio-harfbuzz.cc PROPERTIES COMPILE_OPTIONS "${VRV_HARFBUZZ_OPT}")
     set_source_files_properties(
         ../external/woff2/src/verovio-woff2.cc
         ../external/brotli/c/verovio-brotli.c
         PROPERTIES COMPILE_OPTIONS "-Os"
     )
-endif()
-
-if(EMSCRIPTEN)
-    # HarfBuzz promotes its own warnings from inside hb.hh, overriding command
-    # line controls on newer Clang. Keep the exception local to HarfBuzz.
-    set_property(SOURCE ../external/harfbuzz/src/verovio-harfbuzz.cc
-        APPEND PROPERTY COMPILE_DEFINITIONS
-        "HB_NO_PRAGMA_GCC_DIAGNOSTIC_ERROR;HB_NO_PRAGMA_GCC_DIAGNOSTIC_WARNING")
-    set_property(SOURCE ../external/harfbuzz/src/verovio-harfbuzz.cc
-        APPEND PROPERTY COMPILE_OPTIONS "-Wno-unused-template;-Wno-format-pedantic")
 endif()
 
 ##################
@@ -324,6 +334,10 @@ if (BUILD_AS_LIBRARY OR BUILD_AS_ANDROID_LIBRARY)
     foreach(flag IN LISTS verovio_public_definitions)
         string(APPEND VEROVIO_PC_DEFINES " -D${flag}")
     endforeach()
+    # Only static consumers need to resolve the engine's private libraries.
+    if (NOT BUILD_SHARED_LIBS)
+        list(JOIN verovio_private_requires " " VEROVIO_PC_REQUIRES_PRIVATE)
+    endif()
     configure_file(verovio.pc.in verovio.pc @ONLY)
 
 ###########
@@ -355,11 +369,15 @@ else()
 
 endif()
 
+if (verovio_private_libs)
+    target_link_libraries(verovio PRIVATE ${verovio_private_libs})
+endif()
+
 if (BUILD_AS_ANDROID_LIBRARY)
     find_library(log-lib log)
     # Setting for the linker to align segments at 16 KB (0x4000)
     set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-z,max-page-size=0x4000")
-    target_link_libraries(verovio ${log-lib})
+    target_link_libraries(verovio PRIVATE ${log-lib})
 endif()
 
 if (BUILD_AS_PYTHON)
