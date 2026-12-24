@@ -60,6 +60,7 @@ They are independent and default to OFF.
 | USE_SYSTEM_WOFF2 | libwoff2dec, which supplies its own Brotli dependency |
 | USE_SYSTEM_PUGIXML | pugixml |
 | USE_SYSTEM_JSON | nlohmann_json |
+| USE_SYSTEM_MIDIFILE | midifile |
 
 For locale-independent number parsing, use a pugixml build with
 `PUGIXML_CHARCONV_FLOAT` where the standard library supports it.

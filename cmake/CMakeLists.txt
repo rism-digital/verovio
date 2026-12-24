@@ -70,7 +70,6 @@ include_directories(
     ../libmei/dist
     ../libmei/addons
     ../external/crc
-    ../external/midifile/include
     ../external/miniz-cpp
     ../external/tuning-library/include
 )
@@ -210,6 +209,7 @@ add_compile_definitions(${verovio_public_definitions})
 
 option(USE_SYSTEM_HARFBUZZ "Use installed HarfBuzz" OFF)
 option(USE_SYSTEM_JSON "Use installed nlohmann/json" OFF)
+option(USE_SYSTEM_MIDIFILE "Use installed midifile" OFF)
 option(USE_SYSTEM_PUGIXML "Use installed pugixml" OFF)
 option(USE_SYSTEM_WOFF2 "Use installed WOFF2 and its Brotli decoder" OFF)
 
@@ -301,16 +301,25 @@ else()
     include_directories(../external/json)
 endif()
 
+if (USE_SYSTEM_MIDIFILE)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(MidiFile REQUIRED IMPORTED_TARGET midifile)
+    list(APPEND verovio_public_libs PkgConfig::MidiFile)
+    list(APPEND verovio_public_requires midifile)
+else()
+    include_directories(../external/midifile/include)
+    file(GLOB MidiFile_HEADERS "../external/midifile/include/*.h")
+    file(GLOB midi_SRC "../external/midifile/src/*.cpp")
+endif()
+
 file(GLOB verovio_SRC "../src/*.cpp")
 file(GLOB libmei_dist_SRC "../libmei/dist/*.cpp")
 file(GLOB libmei_addons_SRC "../libmei/addons/*.cpp")
-file(GLOB midi_SRC "../external/midifile/src/*.cpp")
 file(GLOB crc_SRC "../external/crc/*.cpp")
 
 # Headers of the external libraries that are included by the Verovio headers
 file(GLOB external_HEADERS
     "../external/crc/*.h"
-    "../external/midifile/include/*.h"
     "../external/miniz-cpp/*.hpp"
     "../external/tuning-library/include/*.h"
 )
@@ -354,7 +363,7 @@ if (BUILD_AS_LIBRARY OR BUILD_AS_ANDROID_LIBRARY)
     endif()
     # list all headers to be copied for all installation
     file(GLOB_RECURSE all_HEADERS "../include/*/*.h*" "../libmei/*/*.h*" "../tools/c_wrapper.h")
-    list(APPEND all_HEADERS ${external_HEADERS} ${pugixml_HEADERS} ${json_HEADER})
+    list(APPEND all_HEADERS ${external_HEADERS} ${MidiFile_HEADERS} ${pugixml_HEADERS} ${json_HEADER})
 
     set(VEROVIO_PC_DEFINES "")
     foreach(flag IN LISTS verovio_public_definitions)
