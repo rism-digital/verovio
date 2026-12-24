@@ -70,7 +70,6 @@ include_directories(
     ../libmei/dist
     ../libmei/addons
     ../external/crc
-    ../external/miniz-cpp
 )
 
 if(WIN32)
@@ -209,6 +208,7 @@ add_compile_definitions(${verovio_public_definitions})
 option(USE_SYSTEM_HARFBUZZ "Use installed HarfBuzz" OFF)
 option(USE_SYSTEM_JSON "Use installed nlohmann/json" OFF)
 option(USE_SYSTEM_MIDIFILE "Use installed midifile" OFF)
+option(USE_SYSTEM_MINIZ_CPP "Use installed miniz-cpp" OFF)
 option(USE_SYSTEM_PUGIXML "Use installed pugixml" OFF)
 option(USE_SYSTEM_TUNING_LIBRARY "Use installed tuning-library" OFF)
 option(USE_SYSTEM_WOFF2 "Use installed WOFF2 and its Brotli decoder" OFF)
@@ -322,6 +322,16 @@ else()
     file(GLOB Tuning_HEADERS "../external/tuning-library/include/*.h")
 endif()
 
+if (USE_SYSTEM_MINIZ_CPP)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(MinizCpp REQUIRED IMPORTED_TARGET miniz-cpp)
+    list(APPEND verovio_private_libs PkgConfig::MinizCpp)
+    list(APPEND verovio_private_requires miniz-cpp)
+else()
+    include_directories(../external/miniz-cpp)
+    file(GLOB MinizCpp_HEADERS "../external/miniz-cpp/*.hpp")
+endif()
+
 file(GLOB verovio_SRC "../src/*.cpp")
 file(GLOB libmei_dist_SRC "../libmei/dist/*.cpp")
 file(GLOB libmei_addons_SRC "../libmei/addons/*.cpp")
@@ -330,7 +340,6 @@ file(GLOB crc_SRC "../external/crc/*.cpp")
 # Headers of the external libraries that are included by the Verovio headers
 file(GLOB external_HEADERS
     "../external/crc/*.h"
-    "../external/miniz-cpp/*.hpp"
 )
 
 # Add header files to custom target, otherwise they are not shown in some IDEs (e.g. QtCreator)
@@ -372,7 +381,7 @@ if (BUILD_AS_LIBRARY OR BUILD_AS_ANDROID_LIBRARY)
     endif()
     # list all headers to be copied for all installation
     file(GLOB_RECURSE all_HEADERS "../include/*/*.h*" "../libmei/*/*.h*" "../tools/c_wrapper.h")
-    list(APPEND all_HEADERS ${external_HEADERS} ${Tuning_HEADERS} ${MidiFile_HEADERS} ${pugixml_HEADERS} ${json_HEADER})
+    list(APPEND all_HEADERS ${external_HEADERS} ${MinizCpp_HEADERS} ${Tuning_HEADERS} ${MidiFile_HEADERS} ${pugixml_HEADERS} ${json_HEADER})
 
     set(VEROVIO_PC_DEFINES "")
     foreach(flag IN LISTS verovio_public_definitions)

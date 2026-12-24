@@ -62,6 +62,7 @@ They are independent and default to OFF.
 | USE_SYSTEM_TUNING_LIBRARY | tuning-library |
 | USE_SYSTEM_JSON | nlohmann_json |
 | USE_SYSTEM_MIDIFILE | midifile |
+| USE_SYSTEM_MINIZ_CPP | miniz-cpp, including its miniz dependency |
 
 For locale-independent number parsing, use a pugixml build with
 `PUGIXML_CHARCONV_FLOAT` where the standard library supports it.
