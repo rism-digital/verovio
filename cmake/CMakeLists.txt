@@ -37,6 +37,7 @@ option(MUSICXML_DEFAULT_HUMDRUM "Enable MusicXML to Humdrum by default"        O
 option(NO_EDIT_SUPPORT          "Disable editor code"                          OFF)
 option(NO_RUNTIME               "Disable runtime clock support"                ON)
 option(BUILD_AS_LIBRARY         "Build Verovio as library"                     OFF)
+option(BUILD_SHARED_LIBS        "Build shared libraries"                        ON)
 option(BUILD_AS_ANDROID_LIBRARY "Build Verovio as library for Android"         OFF)
 option(USE_PAE_OLD_PARSER       "Use old PAE parser"                           OFF)
 
@@ -280,15 +281,18 @@ if(EMSCRIPTEN)
 endif()
 
 ##################
-# Shared library #
+# Native library #
 ##################
 
 if (BUILD_AS_LIBRARY OR BUILD_AS_ANDROID_LIBRARY)
-    message(STATUS "***** Building Verovio as shared library *****")
-    if(WIN32)
-		add_definitions(-DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS)
+    if (BUILD_AS_ANDROID_LIBRARY)
+        add_library(verovio SHARED ../tools/c_wrapper.cpp ${all_SRC})
+    else()
+        add_library(verovio ../tools/c_wrapper.cpp ${all_SRC})
     endif()
-    add_library(verovio SHARED "../tools/c_wrapper.cpp" ${all_SRC})
+    if (WIN32 AND BUILD_SHARED_LIBS)
+        set_target_properties(verovio PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+    endif()
     # list all headers to be copied for all installation
     file(GLOB_RECURSE all_HEADERS "../include/*/*.h*" "../libmei/*/*.h*" "../tools/c_wrapper.h")
     list(APPEND all_HEADERS ${external_HEADERS})
