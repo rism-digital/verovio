@@ -293,6 +293,10 @@ if (BUILD_AS_LIBRARY OR BUILD_AS_ANDROID_LIBRARY)
     if (WIN32 AND BUILD_SHARED_LIBS)
         set_target_properties(verovio PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
     endif()
+    if (BUILD_SHARED_LIBS AND NOT BUILD_AS_ANDROID_LIBRARY)
+        # Do not assume ABI compatibility between different releases.
+        set_target_properties(verovio PROPERTIES VERSION ${PROJECT_VERSION})
+    endif()
     # list all headers to be copied for all installation
     file(GLOB_RECURSE all_HEADERS "../include/*/*.h*" "../libmei/*/*.h*" "../tools/c_wrapper.h")
     list(APPEND all_HEADERS ${external_HEADERS})
