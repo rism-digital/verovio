@@ -65,7 +65,6 @@ add_compile_definitions(RESOURCE_DIR="${CMAKE_INSTALL_FULL_DATADIR}/verovio")
 
 include_directories(
     ../include
-    ../include/hum
     ../include/vrv
     ../libmei/dist
     ../libmei/addons
@@ -188,7 +187,6 @@ endif()
 if(NO_HUMDRUM_SUPPORT)
     list(APPEND verovio_public_definitions NO_HUMDRUM_SUPPORT)
 else()
-    file(GLOB hum_SRC "../src/hum/*.cpp")
     if (MUSICXML_DEFAULT_HUMDRUM)
         add_definitions(-DMUSICXML_DEFAULT_HUMDRUM)
     endif()
@@ -206,12 +204,27 @@ list(REMOVE_DUPLICATES verovio_public_definitions)
 add_compile_definitions(${verovio_public_definitions})
 
 option(USE_SYSTEM_HARFBUZZ "Use installed HarfBuzz" OFF)
+option(USE_SYSTEM_HUMLIB "Use installed humlib" OFF)
 option(USE_SYSTEM_JSON "Use installed nlohmann/json" OFF)
 option(USE_SYSTEM_MIDIFILE "Use installed midifile" OFF)
 option(USE_SYSTEM_MINIZ_CPP "Use installed miniz-cpp" OFF)
 option(USE_SYSTEM_PUGIXML "Use installed pugixml" OFF)
 option(USE_SYSTEM_TUNING_LIBRARY "Use installed tuning-library" OFF)
 option(USE_SYSTEM_WOFF2 "Use installed WOFF2 and its Brotli decoder" OFF)
+
+if (NOT NO_HUMDRUM_SUPPORT)
+    if (USE_SYSTEM_HUMLIB)
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(Humlib REQUIRED IMPORTED_TARGET humlib)
+        list(APPEND verovio_public_libs PkgConfig::Humlib)
+        list(APPEND verovio_public_requires humlib)
+        # Both libraries expose pugixml types in their headers.
+        set(USE_SYSTEM_PUGIXML ON)
+    else()
+        include_directories(../include/hum)
+        file(GLOB hum_SRC "../src/hum/*.cpp")
+    endif()
+endif()
 
 if (USE_SYSTEM_HARFBUZZ)
     find_package(PkgConfig REQUIRED)
@@ -381,6 +394,9 @@ if (BUILD_AS_LIBRARY OR BUILD_AS_ANDROID_LIBRARY)
     endif()
     # list all headers to be copied for all installation
     file(GLOB_RECURSE all_HEADERS "../include/*/*.h*" "../libmei/*/*.h*" "../tools/c_wrapper.h")
+    if (USE_SYSTEM_HUMLIB AND NOT NO_HUMDRUM_SUPPORT)
+        list(FILTER all_HEADERS EXCLUDE REGEX "/include/hum/")
+    endif()
     list(APPEND all_HEADERS ${external_HEADERS} ${MinizCpp_HEADERS} ${Tuning_HEADERS} ${MidiFile_HEADERS} ${pugixml_HEADERS} ${json_HEADER})
 
     set(VEROVIO_PC_DEFINES "")

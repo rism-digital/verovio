@@ -52,11 +52,12 @@ Configure the final data directory before building so that the library
 can locate its fonts. Use `DESTDIR` to stage an install.
 
 The following options select installed dependencies via pkg-config.
-They are independent and default to OFF.
+They default to OFF. Installed humlib also selects installed pugixml.
 
 | CMake option | Required pkg-config module |
 | --- | --- |
 | USE_SYSTEM_HARFBUZZ | harfbuzz >= 11.2 |
+| USE_SYSTEM_HUMLIB | humlib and pugixml when Humdrum support is enabled |
 | USE_SYSTEM_WOFF2 | libwoff2dec, which supplies its own Brotli dependency |
 | USE_SYSTEM_PUGIXML | pugixml |
 | USE_SYSTEM_TUNING_LIBRARY | tuning-library |
