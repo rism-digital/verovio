@@ -107,12 +107,13 @@ bool EditorToolkitShared::ApplyEditorAction(const nlohmann::json &json, bool com
     // Action without parameter
     if (action == "commit") {
         if (m_actionSet) {
-            // A trailing commit must not hide a failed edit that should be tried on the children.
             m_actionSet->commitPending = true;
-            return !commitOnly;
         }
-        this->Commit();
-        return true;
+        else {
+            this->Commit();
+        }
+        // A trailing commit must not turn a rejected edit into a successful chain.
+        return !commitOnly;
     }
 
     // Undo and redo - also without parameter
@@ -175,26 +176,25 @@ bool EditorToolkitShared::ApplyEditorAction(const nlohmann::json &json, bool com
         }
         LogWarning("Could not parse the context action");
     }
-    // Clipboard actions
-    if (action == "copy") {
+    else if (action == "copy") {
         std::string elementId;
         if (this->ParseCopyAction(param.value(), elementId)) return this->Copy(elementId);
     }
     else if (action == "cut") {
         std::string elementId;
-        if (this->ParseCutAction(param.value(), elementId)) {
-            this->PrepareUndo();
-            return this->Cut(elementId);
-        }
+        if (this->ParseCutAction(param.value(), elementId)) return this->Cut(elementId);
     }
     else if (action == "delete") {
         std::string elementId;
         DeleteNavigation navigation;
         if (this->ParseDeleteAction(param.value(), elementId, navigation)) {
-            this->PrepareUndo();
             return (this->Delete(elementId, navigation));
         }
         LogWarning("Could not parse the delete action");
+    }
+    else if (action == "deleteContent") {
+        std::string elementId;
+        if (this->ParseElementId(param.value(), elementId)) return this->DeleteContent(elementId);
     }
     else if (action == "drag") {
         DragPhase phase;
@@ -338,7 +338,7 @@ bool EditorToolkitShared::ApplyEditorAction(const nlohmann::json &json, bool com
     }
     else if (action == "paste") {
         std::string elementId;
-        if (this->ParsePasteAction(param.value(), elementId)) {
+        if (this->ParseElementId(param.value(), elementId)) {
             this->PrepareUndo();
             return this->Paste(elementId);
         }
@@ -492,12 +492,19 @@ bool EditorToolkitShared::ParseCutAction(const nlohmann::json &param, std::strin
     return true;
 }
 
+bool EditorToolkitShared::ParseElementId(const nlohmann::json &param, std::string &elementId)
+{
+    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
+    elementId = param.at("elementId").get<std::string>();
+
+    return true;
+}
+
 bool EditorToolkitShared::ParseDeleteAction(
     const nlohmann::json &param, std::string &elementId, DeleteNavigation &navigation)
 {
     navigation = DELETE_FORWARD;
-    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
-    elementId = param.at("elementId").get<std::string>();
+    if (!this->ParseElementId(param, elementId)) return false;
     if (param.contains("backspace") && param.at("backspace").is_boolean())
         navigation = (param.at("backspace").get<bool>() ? DELETE_BACKSPACE : DELETE_FORWARD);
     return true;
@@ -594,14 +601,6 @@ bool EditorToolkitShared::ParseNavigate(const nlohmann::json &param, std::string
     elementId = param.at("elementId").get<std::string>();
     if (!(param.contains("direction") && param.at("direction").is_number())) return false;
     direction = param.at("direction").get<double>();
-    return true;
-}
-
-bool EditorToolkitShared::ParsePasteAction(const nlohmann::json &param, std::string &elementId)
-{
-    if (!(param.contains("elementId") && param.at("elementId").is_string())) return false;
-    elementId = param.at("elementId").get<std::string>();
-
     return true;
 }
 
@@ -1504,17 +1503,15 @@ bool EditorToolkitShared::Copy(std::string &elementId)
     if (!this->CanCopyOrCut()) return false;
 
     Object *object = this->ResolveElement(elementId);
-    if (!object) return false;
-    // Cut must not delete an element that the clipboard cannot store.
-    if (m_actionSet && !m_clipboard.CanCopy(object)) return false;
-
-    return m_clipboard.Copy(object);
+    return object && m_clipboard.Copy(object);
 }
 
 bool EditorToolkitShared::Cut(std::string &elementId)
 {
-    if (!this->Copy(elementId)) return false;
+    if (this->InsertMode() || !this->Copy(elementId)) return false;
 
+    const Object *element = this->GetElement(elementId);
+    if (element && element->IsAnyOf(std::array{ LAYER, STAFF, MEASURE })) return this->DeleteContent(elementId);
     return this->Delete(elementId, DELETE_NO_NAVIGATON);
 }
 
@@ -1527,7 +1524,8 @@ bool EditorToolkitShared::Paste(std::string &elementId)
 
     if (m_clipboard.Paste(object)) {
         this->ResetSelect();
-        m_chainedId = object->GetID();
+        // Paste replaces the staff but preserves the target ID.
+        m_chainedId = elementId;
         this->Select(m_chainedId, false, SelectCustom::SELECT_NONE);
         this->ClearContext();
         this->SetEditStatus();
@@ -1543,10 +1541,18 @@ bool EditorToolkitShared::Delete(std::string &elementId, DeleteNavigation naviga
     if (this->InsertMode()) return true;
 
     Object *element = this->ResolveElement(elementId);
-
     if (!element) return false;
+    if (!element->IsLayerElement() && !element->IsControlElement() && !element->Is(MEASURE)) return false;
 
-    if (navigation != DELETE_NO_NAVIGATON) {
+    this->PrepareUndo();
+    if (element->Is(MEASURE)) {
+        const Measure *measure = vrv_cast<const Measure *>(element);
+        const bool forward = navigation == DELETE_FORWARD;
+        const Measure *next = forward ? this->GetNextMeasure(measure) : this->GetPreviousMeasure(measure);
+        if (!next) next = forward ? this->GetPreviousMeasure(measure) : this->GetNextMeasure(measure);
+        m_chainedId = next ? next->GetID() : "";
+    }
+    else if (navigation != DELETE_NO_NAVIGATON) {
         int direction = (navigation == DELETE_BACKSPACE) ? 37 : 39;
         this->Navigate(elementId, direction);
         if (m_chainedId.empty() && element->GetParent()) m_chainedId = element->GetParent()->GetID();
@@ -1554,17 +1560,7 @@ bool EditorToolkitShared::Delete(std::string &elementId, DeleteNavigation naviga
 
     std::set<std::string> postProcessObjects;
     this->PostProcessDeleteObjects(element, postProcessObjects);
-
-    // Find referring objects
-    std::set<std::string> referringIds;
-    SetOfConstObjects visited;
-    referringIds.insert(element->GetID());
-    const MapOfReferringIds *index = (m_actionSet && m_actionSet->deleteOnly) ? &m_actionSet->referringIds : NULL;
-    m_doc->CollectReferringObjects(element, referringIds, visited, index);
-    for (auto id : referringIds) {
-        Object *referring = m_doc->FindDescendantByID(id);
-        if (referring && referring->GetParent()) referring->GetParent()->DeleteChild(referring);
-    }
+    this->DeleteObjects({ element });
 
     for (auto id : postProcessObjects) {
         this->PostProcessDelete(id);
@@ -1582,6 +1578,126 @@ bool EditorToolkitShared::Delete(std::string &elementId, DeleteNavigation naviga
     this->ClearContext();
     this->SetEditStatus();
     return true;
+}
+
+bool EditorToolkitShared::DeleteContent(std::string &elementId)
+{
+    if (this->InsertMode()) return false;
+
+    const Object *container = this->ResolveElement(elementId);
+    if (!container || !container->IsAnyOf(std::array{ LAYER, STAFF, MEASURE })) return false;
+    const Measure *measure
+        = vrv_cast<const Measure *>(container->Is(MEASURE) ? container : container->GetFirstAncestor(MEASURE));
+    if (!measure) return false;
+    const Layer *layer = container->Is(LAYER) ? vrv_cast<const Layer *>(container) : NULL;
+    const Staff *staff = NULL;
+    if (!container->Is(MEASURE)) {
+        staff = vrv_cast<const Staff *>(layer ? layer->GetFirstAncestor(STAFF) : container);
+        if (!staff) return false;
+    }
+
+    ArrayOfConstObjects targets;
+    if (layer) {
+        this->DeleteContentLayer(layer, targets);
+    }
+    else if (staff) {
+        this->DeleteContentStaff(staff, targets);
+    }
+    else {
+        this->DeleteContentMeasure(measure, targets);
+    }
+    this->DeleteContentControls(measure, staff, layer, targets);
+
+    if (!targets.empty()) {
+        this->PrepareUndo();
+        this->DeleteObjects(targets);
+        this->ClearContext();
+
+        // The caller may have targeted a container by ID while one of its notes was selected.
+        if (!m_selectionId.empty() && !this->GetElement(m_selectionId, false)) {
+            return this->Select(elementId, false, SELECT_NONE);
+        }
+        if (!m_selectionSecondaryId.empty() && !this->GetElement(m_selectionSecondaryId, false)) {
+            m_selectionSecondaryId.clear();
+        }
+        if (m_selectMode == SelectMode::DRAG) {
+            std::erase_if(m_selectionSet, [this](const std::string &id) { return !this->GetElement(id, false); });
+        }
+    }
+    this->SetEditStatus();
+    return true;
+}
+
+void EditorToolkitShared::DeleteContentMeasure(const Measure *measure, ArrayOfConstObjects &targets) const
+{
+    for (const Object *staff : measure->FindAllDescendantsByType(STAFF, false, 1)) {
+        this->DeleteContentStaff(vrv_cast<const Staff *>(staff), targets);
+    }
+}
+
+void EditorToolkitShared::DeleteContentStaff(const Staff *staff, ArrayOfConstObjects &targets) const
+{
+    for (const Object *layer : staff->FindAllDescendantsByType(LAYER, false, 1)) {
+        this->DeleteContentLayer(vrv_cast<const Layer *>(layer), targets);
+    }
+}
+
+void EditorToolkitShared::DeleteContentLayer(const Layer *layer, ArrayOfConstObjects &targets) const
+{
+    // Depth one includes editorial wrappers but stops at the outermost layer elements.
+    ListOfConstObjects objects;
+    AddToFlatListFunctor addToFlatList(&objects);
+    layer->Process(addToFlatList, 1, true);
+    for (const Object *object : objects) {
+        if (object->IsLayerElement()) targets.push_back(object);
+    }
+}
+
+void EditorToolkitShared::DeleteContentControls(
+    const Measure *measure, const Staff *staff, const Layer *layer, ArrayOfConstObjects &targets) const
+{
+    // Controls live under the measure. Check them once for the original selection.
+    ListOfConstObjects objects;
+    AddToFlatListFunctor addToFlatList(&objects);
+    measure->Process(addToFlatList, 1, true);
+    const bool singleStaff = staff && (measure->GetStaffCount() == 1);
+    for (const Object *object : objects) {
+        if (!object->IsControlElement() || !this->IsContextElement(object)) continue;
+
+        // DeleteObjects collects ID-based controls with their anchors, even across measures.
+        if (staff) {
+            const TimePointInterface *timePoint = object->GetTimePointInterface();
+            if (!timePoint || timePoint->HasStartid()) continue;
+            const bool onStaff = timePoint->HasStaff() ? timePoint->IsOnStaff(staff->GetN()) : singleStaff;
+            if (!onStaff) continue;
+            if (layer && !object->HasAttribute("layer", std::to_string(layer->GetN()))) continue;
+        }
+        targets.push_back(object);
+    }
+}
+
+void EditorToolkitShared::DeleteObjects(const ArrayOfConstObjects &objects)
+{
+    if (objects.empty()) return;
+
+    // Resolve all references before removing anything. A single index covers the entire container.
+    MapOfReferringIds referringIds;
+    const MapOfReferringIds *index = (m_actionSet && m_actionSet->deleteOnly) ? &m_actionSet->referringIds : NULL;
+    if (!index && ((objects.size() > 1) || objects.front()->Is(MEASURE))) {
+        FindAllReferencedObjectsFunctor findReferences(referringIds);
+        m_doc->Process(findReferences);
+        index = &referringIds;
+    }
+    std::set<std::string> ids;
+    SetOfConstObjects visited;
+    for (const Object *object : objects) {
+        ids.insert(object->GetID());
+        m_doc->CollectReferringObjects(object, ids, visited, index);
+    }
+    for (const std::string &id : ids) {
+        Object *object = m_doc->FindDescendantByID(id);
+        if (object && object->GetParent()) object->GetParent()->DeleteChild(object);
+    }
 }
 
 void EditorToolkitShared::PostProcessDeleteObjects(const Object *element, std::set<std::string> &toPostProcess)

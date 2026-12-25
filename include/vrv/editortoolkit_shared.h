@@ -111,6 +111,7 @@ protected:
     bool ParseCopyAction(const nlohmann::json &param, std::string &elementId);
     bool ParseContextAction(const nlohmann::json &param, std::string &elementId, bool &scores, bool &sections);
     bool ParseCutAction(const nlohmann::json &param, std::string &elementId);
+    bool ParseElementId(const nlohmann::json &param, std::string &elementId);
     bool ParseDeleteAction(const nlohmann::json &param, std::string &elementId, DeleteNavigation &navigation);
     bool ParseDragAction(const nlohmann::json &param, DragPhase &phase, int &startX, int &startY, int &dx, int &dy);
     bool ParseDragCoordinates(const nlohmann::json &param, DragPhase &phase, double &x, double &y);
@@ -121,7 +122,6 @@ protected:
     bool ParseInsertControlAction(
         const nlohmann::json &param, std::string &elementName, std::string &startId, std::string &endId);
     bool ParseNavigate(const nlohmann::json &param, std::string &elementId, int &direction);
-    bool ParsePasteAction(const nlohmann::json &param, std::string &elementId);
     bool ParseGetScoreDefAction(const nlohmann::json &param, std::string &scoreDefId);
     bool ParseGetScoreDefKeySigAction(const nlohmann::json &param, std::string &scoreDefId);
     bool ParseGetScoreDefMeterSigAction(const nlohmann::json &param, std::string &scoreDefId);
@@ -177,6 +177,7 @@ protected:
     bool Copy(std::string &elementId);
     bool Cut(std::string &elementId);
     bool Delete(std::string &elementId, DeleteNavigation navigation);
+    bool DeleteContent(std::string &elementId);
     bool Drag(DragPhase phase, int startX, int startY, int dx, int dy);
     bool DragCursor(DragPhase phase, int drawingDeltaY);
     bool DragElement(DragPhase phase, int drawingDeltaY);
@@ -220,6 +221,12 @@ protected:
 
     ArrayOfConstObjects GetScoreBasedChildrenFor(const Object *object);
 
+    void DeleteContentMeasure(const Measure *measure, ArrayOfConstObjects &targets) const;
+    void DeleteContentStaff(const Staff *staff, ArrayOfConstObjects &targets) const;
+    void DeleteContentLayer(const Layer *layer, ArrayOfConstObjects &targets) const;
+    void DeleteContentControls(
+        const Measure *measure, const Staff *staff, const Layer *layer, ArrayOfConstObjects &targets) const;
+    void DeleteObjects(const ArrayOfConstObjects &objects);
     void PostProcessDeleteObjects(const Object *element, std::set<std::string> &toPostProcess);
     void PostProcessDelete(const std::string &elementId);
 

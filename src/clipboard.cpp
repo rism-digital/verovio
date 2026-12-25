@@ -64,6 +64,8 @@ bool Clipboard::Copy(const Object *selection)
     assert(m_doc);
     assert(selection);
 
+    // A failed copy must leave the clipboard intact and must never authorize a cut.
+    if (!this->CanCopy(selection)) return false;
     this->ClearClipboard();
 
     if (selection->Is(STAFF)) {
@@ -94,10 +96,10 @@ bool Clipboard::Paste(Object *selection)
         Object *copy = clipboard->Clone();
         copy->CloneReset();
         selection->CopyAttributesTo(copy);
+        copy->SwapID(selection);
 
         selection->GetParent()->ReplaceChild(selection, copy);
         delete selection;
-        selection = copy;
     }
 
     return true;
