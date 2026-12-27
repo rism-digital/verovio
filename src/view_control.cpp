@@ -2617,8 +2617,6 @@ void View::DrawPedal(DeviceContext *dc, Pedal *pedal, Measure *measure, System *
     // just as without a dir attribute
     if (!pedal->HasDir()) return;
 
-    dc->StartGraphic(pedal, "", pedal->GetID());
-
     const data_PEDALSTYLE style = pedal->GetDrawingStyle();
 
     bool drawSymbol = (style != PEDALSTYLE_line);
@@ -2629,57 +2627,61 @@ void View::DrawPedal(DeviceContext *dc, Pedal *pedal, Measure *measure, System *
         }
     }
 
-    // Draw a symbol, if it's not a line
-    if (drawSymbol) {
+    // Without a symbol there is nothing to draw here and no floating positioner is set. The graphic is resumed (and its
+    // bounding box added) when drawing the line - See View::DrawPedalLine
+    if (!drawSymbol) {
+        dc->CreateGraphicPlaceholder(pedal, "", pedal->GetID(), this);
+        return;
+    }
 
-        bool bounceStar = true;
-        if (style == PEDALSTYLE_altpedstar) bounceStar = false;
+    dc->StartGraphic(pedal, "", pedal->GetID());
 
-        int drawingX = pedal->GetStart()->GetDrawingX() + pedal->GetStart()->GetDrawingRadius(m_doc);
+    bool bounceStar = true;
+    if (style == PEDALSTYLE_altpedstar) bounceStar = false;
 
-        data_HORIZONTALALIGNMENT alignment = HORIZONTALALIGNMENT_center;
-        // center the pedal only with @startid
-        if (pedal->GetStart()->Is(TIMESTAMP_ATTR)) {
-            if (pedal->GetStart()->GetAlignment()->GetTime()
-                == measure->m_measureAligner.GetRightBarLineAlignment()->GetTime()) {
-                alignment = HORIZONTALALIGNMENT_right;
-            }
-            else {
-                alignment = HORIZONTALALIGNMENT_left;
-            }
+    int drawingX = pedal->GetStart()->GetDrawingX() + pedal->GetStart()->GetDrawingRadius(m_doc);
+
+    data_HORIZONTALALIGNMENT alignment = HORIZONTALALIGNMENT_center;
+    // center the pedal only with @startid
+    if (pedal->GetStart()->Is(TIMESTAMP_ATTR)) {
+        if (pedal->GetStart()->GetAlignment()->GetTime()
+            == measure->m_measureAligner.GetRightBarLineAlignment()->GetTime()) {
+            alignment = HORIZONTALALIGNMENT_right;
         }
-
-        std::vector<Staff *> staffList = pedal->GetTstampStaves(measure, pedal);
-
-        int code = SMUFL_E655_keyboardPedalUp;
-        std::u32string str;
-        if (bounceStar && (pedal->GetDir() == pedalLog_DIR_bounce)) {
-            str.push_back(code);
-            // Get the staff size of the first staff
-            const int staffSize
-                = (staffList.begin() != staffList.end()) ? (*staffList.begin())->m_drawingStaffSize : 100;
-            drawingX -= m_doc->GetGlyphWidth(SMUFL_E655_keyboardPedalUp, staffSize, false);
+        else {
+            alignment = HORIZONTALALIGNMENT_left;
         }
-        if (pedal->GetDir() != pedalLog_DIR_up) {
-            code = pedal->GetPedalGlyph();
-        }
+    }
+
+    std::vector<Staff *> staffList = pedal->GetTstampStaves(measure, pedal);
+
+    int code = SMUFL_E655_keyboardPedalUp;
+    std::u32string str;
+    if (bounceStar && (pedal->GetDir() == pedalLog_DIR_bounce)) {
         str.push_back(code);
+        // Get the staff size of the first staff
+        const int staffSize = (staffList.begin() != staffList.end()) ? (*staffList.begin())->m_drawingStaffSize : 100;
+        drawingX -= m_doc->GetGlyphWidth(SMUFL_E655_keyboardPedalUp, staffSize, false);
+    }
+    if (pedal->GetDir() != pedalLog_DIR_up) {
+        code = pedal->GetPedalGlyph();
+    }
+    str.push_back(code);
 
-        for (Staff *staff : staffList) {
-            if (!system->SetCurrentFloatingPositioner(staff->GetN(), pedal, pedal->GetStart(), staff)) {
-                continue;
-            }
-            const int staffSize = staff->m_drawingStaffSize;
-            int x = drawingX;
-            int y = pedal->GetDrawingY();
-
-            this->SetOffsetStaffSize(pedal, staffSize);
-            this->CalcOffset(dc, x, y);
-
-            dc->SetFont(m_doc->GetDrawingSmuflFont(staffSize, false));
-            this->DrawSmuflString(dc, x, y, str, alignment, staffSize);
-            dc->ResetFont();
+    for (Staff *staff : staffList) {
+        if (!system->SetCurrentFloatingPositioner(staff->GetN(), pedal, pedal->GetStart(), staff)) {
+            continue;
         }
+        const int staffSize = staff->m_drawingStaffSize;
+        int x = drawingX;
+        int y = pedal->GetDrawingY();
+
+        this->SetOffsetStaffSize(pedal, staffSize);
+        this->CalcOffset(dc, x, y);
+
+        dc->SetFont(m_doc->GetDrawingSmuflFont(staffSize, false));
+        this->DrawSmuflString(dc, x, y, str, alignment, staffSize);
+        dc->ResetFont();
     }
 
     dc->EndGraphic(pedal, this);
