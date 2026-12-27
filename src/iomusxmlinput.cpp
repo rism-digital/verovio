@@ -3100,7 +3100,7 @@ void MusicXmlInput::ReadMusicXmlNote(
 
     short int tremSlashNum = -1;
 
-    const bool readBeamsAndTuplets = ReadMusicXmlBeamsAndTuplets(node, layer, isChord);
+    const bool readBeamsAndTuplets = ReadMusicXmlBeamsAndTuplets(node, layer, isChord, isTablature);
 
     // beam start
     bool beamStart = node.select_node("beam[@number='1'][text()='begin']");
@@ -4419,19 +4419,22 @@ void MusicXmlInput::ReadMusicXmlSound(pugi::xml_node node, Measure *measure, Sec
     }
 }
 
-bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Layer *layer, bool isChord)
+bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(
+    const pugi::xml_node &node, Layer *layer, bool isChord, bool isTablature)
 {
     if (isChord) return true;
 
     const pugi::xml_node beamStart = node.select_node("beam[@number='1' and text()='begin']").node();
     const pugi::xpath_node_set tupletStarts = node.select_nodes("notations/tuplet[@type='start']");
+    // A beamSpan with a tabGrp cannot be drawn
+    const bool isCrossing = beamStart && !isTablature && this->IsBeamCrossingTuplet(node, layer);
     if (tupletStarts.empty()) {
         if (!beamStart) return true;
         const pugi::xml_node beamEnd
             = node.select_node("./following-sibling::note[beam[@number='1' and text()='end']]").node();
         const pugi::xml_node staff = node.child("staff");
         const pugi::xml_node endStaff = beamEnd.child("staff");
-        if (!beamEnd || (staff && endStaff && staff.text().as_int() != endStaff.text().as_int())) {
+        if (!beamEnd || isCrossing || (staff && endStaff && staff.text().as_int() != endStaff.text().as_int())) {
             return false; // Let the caller read this as a beamSpan.
         }
         this->ReadMusicXmlBeamStart(node, beamStart, layer);
@@ -4452,7 +4455,7 @@ bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Laye
     for (const pugi::xpath_node &start : tupletStarts) {
         groups.push_back({ start.node(), start.node().attribute("number").as_int(1), noEnd });
     }
-    if (beamStart) groups.push_back({ beamStart, 0, noEnd });
+    if (beamStart && !isCrossing) groups.push_back({ beamStart, 0, noEnd });
 
     const int staffNumber = node.child("staff").text().as_int(1);
     const int voiceNumber = node.child("voice").text().as_int(1);
@@ -4482,7 +4485,7 @@ bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Laye
     std::stable_sort(groups.begin(), groups.end(), [](const GroupStart &a, const GroupStart &b) {
         return (a.end != b.end) ? (a.end > b.end) : (a.number < b.number);
     });
-    bool inlineBeam = true;
+    bool inlineBeam = !isCrossing;
     for (const GroupStart &group : groups) {
         if (group.number != 0) {
             this->ReadMusicXmlTupletStart(node, group.element, layer);
@@ -4495,6 +4498,57 @@ bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Laye
         }
     }
     return inlineBeam;
+}
+
+/// Checks if the primary beam starting at the node shares only a part of its notes with a tuplet, so that neither can
+/// contain the other: the tuplet either started before the beam and stops within it, or starts within it and goes on.
+bool MusicXmlInput::IsBeamCrossingTuplet(const pugi::xml_node &node, Layer *layer) const
+{
+    // Beams starting on a rest cannot be read as a beamSpan
+    if (node.child("grace") || node.child("rest")) {
+        return false;
+    }
+
+    std::set<int> openBefore; // The numbers of the tuplets that start before the beam
+    if (m_elementStackMap.contains(layer)) {
+        for (const LayerElement *element : m_elementStackMap.at(layer)) {
+            if (m_openTupletNumbers.contains(element)) openBefore.insert(m_openTupletNumbers.at(element));
+        }
+    }
+    std::set<int> startedWithin; // The numbers of the tuplets that start after the first note of the beam
+
+    const std::string voice = node.child("voice").text().as_string("1");
+    bool isCrossing = false;
+    bool isBeamEnd = false;
+    // The notes after a backup are in another layer
+    for (pugi::xml_node note = node; note && !IsElement(note, "backup"); note = note.next_sibling()) {
+        if (!IsElement(note, "note")) continue;
+        if (note.child("voice").text().as_string("1") != voice) continue;
+
+        if (!note.child("chord")) {
+            // The tuplets can also stop on another note of the last chord
+            if (isBeamEnd) break;
+            // A beamSpan would also beam the grace notes within it
+            if (note.child("grace")) return false;
+            if (note != node) {
+                // Without an end of its own, the beam cannot be read as a beamSpan
+                if (note.select_node("beam[@number='1' and text()='begin']")) return false;
+                for (const pugi::xpath_node &start : note.select_nodes("notations/tuplet[@type='start']")) {
+                    startedWithin.insert(start.node().attribute("number").as_int(1));
+                }
+            }
+            isBeamEnd = note.select_node("beam[@number='1' and text()='end']");
+        }
+        for (const pugi::xpath_node &stop : note.select_nodes("notations/tuplet[@type='stop']")) {
+            const int number = stop.node().attribute("number").as_int(1);
+            if (startedWithin.erase(number)) continue;
+            // A tuplet that starts before the beam can contain it only if both end together
+            if (openBefore.erase(number) && !isBeamEnd) {
+                isCrossing = true;
+            }
+        }
+    }
+    return isBeamEnd && (isCrossing || !startedWithin.empty());
 }
 
 void MusicXmlInput::ReadMusicXmlTupletStart(const pugi::xml_node &node, const pugi::xml_node &tupletStart, Layer *layer)
