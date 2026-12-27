@@ -1542,11 +1542,14 @@ bool EditorToolkitShared::Delete(std::string &elementId, DeleteNavigation naviga
 
     Object *element = this->ResolveElement(elementId);
     if (!element) return false;
-    if (!element->IsLayerElement() && !element->IsControlElement() && !element->Is(MEASURE)) return false;
+    const Measure *measure = element->Is(MEASURE) ? vrv_cast<const Measure *>(element) : NULL;
+    if (!measure && !element->IsLayerElement() && !element->IsControlElement()) return false;
+    if (measure && measure->IsFirstInSystem() && measure->IsLastInSystem()) {
+        if (m_doc->FindAllDescendantsByType(MEASURE, false).size() < 2) return false;
+    }
 
     this->PrepareUndo();
-    if (element->Is(MEASURE)) {
-        const Measure *measure = vrv_cast<const Measure *>(element);
+    if (measure) {
         const bool forward = navigation == DELETE_FORWARD;
         const Measure *next = forward ? this->GetNextMeasure(measure) : this->GetPreviousMeasure(measure);
         if (!next) next = forward ? this->GetPreviousMeasure(measure) : this->GetNextMeasure(measure);
