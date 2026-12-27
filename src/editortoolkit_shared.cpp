@@ -194,7 +194,11 @@ bool EditorToolkitShared::ApplyEditorAction(const nlohmann::json &json, bool com
     }
     else if (action == "deleteContent") {
         std::string elementId;
-        if (this->ParseElementId(param.value(), elementId)) return this->DeleteContent(elementId);
+        std::vector<ClassId> classIds;
+        if (this->ParseDeleteContentAction(param.value(), elementId, classIds)) {
+            return this->DeleteContent(elementId, classIds);
+        }
+        LogWarning("Could not parse the deleteContent action");
     }
     else if (action == "drag") {
         DragPhase phase;
@@ -507,6 +511,26 @@ bool EditorToolkitShared::ParseDeleteAction(
     if (!this->ParseElementId(param, elementId)) return false;
     if (param.contains("backspace") && param.at("backspace").is_boolean())
         navigation = (param.at("backspace").get<bool>() ? DELETE_BACKSPACE : DELETE_FORWARD);
+    return true;
+}
+
+bool EditorToolkitShared::ParseDeleteContentAction(
+    const nlohmann::json &param, std::string &elementId, std::vector<ClassId> &classIds)
+{
+    if (!this->ParseElementId(param, elementId)) return false;
+    if (!param.contains("elementNames")) return true;
+
+    // Only an omitted filter may clear the entire container.
+    const nlohmann::json &elementNames = param.at("elementNames");
+    if (!elementNames.is_array() || elementNames.empty()) return false;
+    for (const nlohmann::json &name : elementNames) {
+        if (!name.is_string()) return false;
+        const ClassId classId = ObjectFactory::GetInstance().GetClassId(name.get<std::string>());
+        if (!Object::IsLayerElement(classId) && !Object::IsControlElement(classId) && !Object::IsTextElement(classId)) {
+            return false;
+        }
+        classIds.push_back(classId);
+    }
     return true;
 }
 
@@ -1218,19 +1242,21 @@ bool EditorToolkitShared::PrepareSelectionAction(nlohmann::json &json, ActionSet
         }
         return true;
     }
+    // Only filtered deleteContent can be applied to individual selected elements.
+    const bool isDelete = (action == "delete") || ((action == "deleteContent") && param.contains("elementNames"));
     // A mixed chain may create or change references between deletions.
-    if (action != "delete") actionSet.deleteOnly = false;
+    if (!isDelete) actionSet.deleteOnly = false;
     if (action == "drag") {
         actionSet.usesSelection = true;
         return true;
     }
 
     // Only repeat edits on the selection. Commands such as select, undo and score updates run once.
-    static const std::array<const char *, 11> edits = { "copy", "cut", "delete", "insert", "insertControl",
-        "insertNote", "insertRest", "keyDown", "paste", "set", "updatePitch" };
-    if (std::find(edits.begin(), edits.end(), action) == edits.end()) return false;
+    static const std::array<const char *, 10> edits = { "copy", "cut", "insert", "insertControl", "insertNote",
+        "insertRest", "keyDown", "paste", "set", "updatePitch" };
+    if (!isDelete && (std::find(edits.begin(), edits.end(), action) == edits.end())) return false;
     // Deleting a target or replacing a staff can invalidate layer pointers anywhere in the chain.
-    if ((action == "cut") || (action == "delete") || (action == "paste")) {
+    if ((action == "cut") || isDelete || (action == "paste")) {
         actionSet.useLayerLookup = false;
     }
     const char *key = (action == "insertControl") ? "startId" : "elementId";
@@ -1583,33 +1609,29 @@ bool EditorToolkitShared::Delete(std::string &elementId, DeleteNavigation naviga
     return true;
 }
 
-bool EditorToolkitShared::DeleteContent(std::string &elementId)
+bool EditorToolkitShared::DeleteContent(std::string &elementId, const std::vector<ClassId> &classIds)
 {
     if (this->InsertMode()) return false;
 
     const Object *container = this->ResolveElement(elementId);
-    if (!container || !container->IsAnyOf(std::array{ LAYER, STAFF, MEASURE })) return false;
-    const Measure *measure
-        = vrv_cast<const Measure *>(container->Is(MEASURE) ? container : container->GetFirstAncestor(MEASURE));
-    if (!measure) return false;
-    const Layer *layer = container->Is(LAYER) ? vrv_cast<const Layer *>(container) : NULL;
-    const Staff *staff = NULL;
-    if (!container->Is(MEASURE)) {
-        staff = vrv_cast<const Staff *>(layer ? layer->GetFirstAncestor(STAFF) : container);
-        if (!staff) return false;
-    }
+    if (!container) return false;
 
     ArrayOfConstObjects targets;
-    if (layer) {
-        this->DeleteContentLayer(layer, targets);
-    }
-    else if (staff) {
-        this->DeleteContentStaff(staff, targets);
+    if (classIds.empty()) {
+        if (!this->DeleteContentContainer(container, targets)) return false;
     }
     else {
-        this->DeleteContentMeasure(measure, targets);
+        // Skip the target itself and stop at each match, since deletion removes its subtree.
+        ClassIdsComparison matches(classIds);
+        ListOfConstObjects descendants;
+        FindAllConstByComparisonFunctor findMatches(&matches, &descendants);
+        findMatches.SetContinueDepthSearchForMatches(false);
+        container->Process(findMatches, UNLIMITED_DEPTH, true);
+        for (const Object *object : descendants) {
+            // An articulation or accidental can also be encoded as an attribute.
+            if (object->IsAttribute() || this->IsContextElement(object)) targets.push_back(object);
+        }
     }
-    this->DeleteContentControls(measure, staff, layer, targets);
 
     if (!targets.empty()) {
         this->PrepareUndo();
@@ -1628,6 +1650,32 @@ bool EditorToolkitShared::DeleteContent(std::string &elementId)
         }
     }
     this->SetEditStatus();
+    return true;
+}
+
+bool EditorToolkitShared::DeleteContentContainer(const Object *container, ArrayOfConstObjects &targets) const
+{
+    if (!container->IsAnyOf(std::array{ LAYER, STAFF, MEASURE })) return false;
+    const Measure *measure
+        = vrv_cast<const Measure *>(container->Is(MEASURE) ? container : container->GetFirstAncestor(MEASURE));
+    if (!measure) return false;
+    const Layer *layer = container->Is(LAYER) ? vrv_cast<const Layer *>(container) : NULL;
+    const Staff *staff = NULL;
+    if (!container->Is(MEASURE)) {
+        staff = vrv_cast<const Staff *>(layer ? layer->GetFirstAncestor(STAFF) : container);
+        if (!staff) return false;
+    }
+
+    if (layer) {
+        this->DeleteContentLayer(layer, targets);
+    }
+    else if (staff) {
+        this->DeleteContentStaff(staff, targets);
+    }
+    else {
+        this->DeleteContentMeasure(measure, targets);
+    }
+    this->DeleteContentControls(measure, staff, layer, targets);
     return true;
 }
 

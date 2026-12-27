@@ -28,6 +28,14 @@ export interface DeleteAction {
         backspace?: boolean;
     };
 }
+export interface DeleteContentAction {
+    action: "deleteContent";
+    param: {
+        elementId: string;
+        /** Supply a non-empty list of MEI names to delete matching descendants only. */
+        elementNames?: string[];
+    };
+}
 export interface CutAction {
     action: "cut";
     param: {
@@ -293,6 +301,7 @@ export type EditorAction =
     | ContextAction
     | CutAction
     | DeleteAction
+    | DeleteContentAction
     | EditActionDrag
     | GetScoreDefAction
     | GetScoreDefKeySigAction

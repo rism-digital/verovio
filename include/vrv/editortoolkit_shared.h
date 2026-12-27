@@ -113,6 +113,7 @@ protected:
     bool ParseCutAction(const nlohmann::json &param, std::string &elementId);
     bool ParseElementId(const nlohmann::json &param, std::string &elementId);
     bool ParseDeleteAction(const nlohmann::json &param, std::string &elementId, DeleteNavigation &navigation);
+    bool ParseDeleteContentAction(const nlohmann::json &param, std::string &elementId, std::vector<ClassId> &classIds);
     bool ParseDragAction(const nlohmann::json &param, DragPhase &phase, int &startX, int &startY, int &dx, int &dy);
     bool ParseDragCoordinates(const nlohmann::json &param, DragPhase &phase, double &x, double &y);
     bool ParseKeyDownAction(
@@ -177,7 +178,7 @@ protected:
     bool Copy(std::string &elementId);
     bool Cut(std::string &elementId);
     bool Delete(std::string &elementId, DeleteNavigation navigation);
-    bool DeleteContent(std::string &elementId);
+    bool DeleteContent(std::string &elementId, const std::vector<ClassId> &classIds = {});
     bool Drag(DragPhase phase, int startX, int startY, int dx, int dy);
     bool DragCursor(DragPhase phase, int drawingDeltaY);
     bool DragElement(DragPhase phase, int drawingDeltaY);
@@ -221,6 +222,7 @@ protected:
 
     ArrayOfConstObjects GetScoreBasedChildrenFor(const Object *object);
 
+    bool DeleteContentContainer(const Object *container, ArrayOfConstObjects &targets) const;
     void DeleteContentMeasure(const Measure *measure, ArrayOfConstObjects &targets) const;
     void DeleteContentStaff(const Staff *staff, ArrayOfConstObjects &targets) const;
     void DeleteContentLayer(const Layer *layer, ArrayOfConstObjects &targets) const;
