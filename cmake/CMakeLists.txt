@@ -270,6 +270,10 @@ if(EMSCRIPTEN)
         "HB_NO_PRAGMA_GCC_DIAGNOSTIC_ERROR;HB_NO_PRAGMA_GCC_DIAGNOSTIC_WARNING")
     set_property(SOURCE ../external/harfbuzz/src/verovio-harfbuzz.cc
         APPEND PROPERTY COMPILE_OPTIONS "-Wno-unused-template;-Wno-format-pedantic")
+    set_property(SOURCE ../src/vrv.cpp
+        APPEND PROPERTY COMPILE_OPTIONS "-Wno-dollar-in-identifier-extension")
+    set_property(SOURCE ../external/pugixml/src/pugixml.cpp
+        APPEND PROPERTY COMPILE_OPTIONS "-Wno-unsequenced-volatile")
 endif()
 
 ##################

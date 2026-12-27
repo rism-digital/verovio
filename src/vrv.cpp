@@ -95,11 +95,11 @@ void LogString(std::string message, LogLevel level)
     else {
 #ifdef __EMSCRIPTEN__
         switch (level) {
-            case LOG_DEBUG: EM_ASM_ARGS({ console.debug(UTF8ToString($0)); }, message.c_str()); break;
-            case LOG_ERROR: EM_ASM_ARGS({ console.error(UTF8ToString($0)); }, message.c_str()); break;
-            case LOG_WARNING: EM_ASM_ARGS({ console.warn(UTF8ToString($0)); }, message.c_str()); break;
-            case LOG_INFO: EM_ASM_ARGS({ console.info(UTF8ToString($0)); }, message.c_str()); break;
-            default: EM_ASM_ARGS({ console.log(UTF8ToString($0)); }, message.c_str()); break;
+            case LOG_DEBUG: EM_ASM({ console.debug(UTF8ToString($0)); }, message.c_str()); break;
+            case LOG_ERROR: EM_ASM({ console.error(UTF8ToString($0)); }, message.c_str()); break;
+            case LOG_WARNING: EM_ASM({ console.warn(UTF8ToString($0)); }, message.c_str()); break;
+            case LOG_INFO: EM_ASM({ console.info(UTF8ToString($0)); }, message.c_str()); break;
+            default: EM_ASM({ console.log(UTF8ToString($0)); }, message.c_str()); break;
         }
 #elif defined ANDROID
         switch (level) {
