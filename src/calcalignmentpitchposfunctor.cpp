@@ -309,6 +309,7 @@ FunctorCode CalcAlignmentPitchPosFunctor::VisitLayerElement(LayerElement *layerE
             Layer *layer = vrv_cast<Layer *>(layerElement->GetFirstAncestor(LAYER));
             if (rest) {
                 loc = rest->GetOptimalLayerLocation(staff, layer, loc);
+                loc = rest->GetClosestFreeLocation(layer, loc);
             }
         }
         if (rest) {
