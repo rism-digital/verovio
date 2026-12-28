@@ -2320,7 +2320,6 @@ int View::GetSylYRel(int verseN, Staff *staff, data_STAFFREL place, int voltaN)
 
     int verseHeight = height - descender;
     verseHeight *= m_doc->GetOptions()->m_lyricHeightFactor.GetValue();
-    int margin = m_doc->GetBottomMargin(SYL) * m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
 
     // Verses sharing the lyric lines below the previous staff are positioned from that staff
     int yOffset = 0;
@@ -2330,6 +2329,10 @@ int View::GetSylYRel(int verseN, Staff *staff, data_STAFFREL place, int voltaN)
         alignment = sharedAlignment;
         place = STAFFREL_below;
     }
+
+    // Use the margin with which AdjustFloatingPositionersFunctor::VisitStaffAlignment reserves the space on that side
+    const double marginFactor = (place == STAFFREL_above) ? m_doc->GetTopMargin(SYL) : m_doc->GetBottomMargin(SYL);
+    const int margin = marginFactor * m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
 
     // above the staff
     if (place == STAFFREL_above) {

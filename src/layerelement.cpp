@@ -691,17 +691,19 @@ Fraction LayerElement::GetAlignmentDuration(
             if (params.proport->HasNumbase()) numbase *= params.proport->GetCumulatedNumbase();
         }
 
-        const Tuplet *tuplet = vrv_cast<const Tuplet *>(this->GetFirstAncestor(TUPLET, MAX_TUPLET_DEPTH));
-        if (tuplet) {
-            ListOfConstObjects objects;
+        const Object *tupletAncestor = this->GetFirstAncestor(TUPLET, MAX_TUPLET_DEPTH);
+        if (tupletAncestor) {
             ClassIdsComparison ids({ CHORD, NOTE, REST, SPACE });
-            tuplet->FindAllDescendantsByComparison(&objects, &ids);
-            if (objects.size() > 0) {
-                num = tuplet->GetNum();
-                numbase = tuplet->GetNumbase();
-                // Adjust VRV_UNSET and 0 - which is not valid in MEI anyway
-                num = std::max(1, num);
-                numbase = std::max(1, numbase);
+            if (tupletAncestor->FindDescendantByComparison(&ids)) {
+                // Each tuplet contributes its local ratio without changing the displayed number.
+                Fraction ratio(1);
+                for (const Object *ancestor = tupletAncestor; ancestor;
+                    ancestor = ancestor->GetFirstAncestor(TUPLET, MAX_TUPLET_DEPTH)) {
+                    const Tuplet *tuplet = vrv_cast<const Tuplet *>(ancestor);
+                    ratio = ratio * Fraction(std::max(1, tuplet->GetNum()), std::max(1, tuplet->GetNumbase()));
+                }
+                num = ratio.GetNumerator();
+                numbase = ratio.GetDenominator();
             }
         }
         const DurationInterface *duration = this->GetDurationInterface();

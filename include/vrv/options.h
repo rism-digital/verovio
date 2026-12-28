@@ -815,6 +815,7 @@ public:
     OptionDbl m_bottomMarginHarm;
     OptionDbl m_bottomMarginOctave;
     OptionDbl m_bottomMarginPgHead;
+    OptionDbl m_bottomMarginSyl;
     //
     OptionDbl m_leftMarginAccid;
     OptionDbl m_leftMarginBarLine;
@@ -855,6 +856,7 @@ public:
     OptionDbl m_topMarginArtic;
     OptionDbl m_topMarginHarm;
     OptionDbl m_topMarginPgFooter;
+    OptionDbl m_topMarginSyl;
 
     /**
      * Midi
