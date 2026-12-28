@@ -960,14 +960,21 @@ void EditorToolkitShared::ResetSelectMode()
     m_dragSelection.reset();
 }
 
+Layer *EditorToolkitShared::ResolveLayer(Object *element) const
+{
+    if (!element) return NULL;
+    if (element->Is(LAYER)) return vrv_cast<Layer *>(element);
+    if (element->Is(STAFF)) return vrv_cast<Layer *>(element->FindDescendantByType(LAYER));
+
+    // Use the encoded layer even when the element is drawn on another staff.
+    if (element->IsLayerElement()) return vrv_cast<Layer *>(element->GetFirstAncestor(LAYER));
+    return NULL;
+}
+
 bool EditorToolkitShared::SelectLayer()
 {
     if (m_selectionId.empty()) return false;
-    const Object *element = this->GetElement(m_selectionId, false);
-    if (!element || !element->IsLayerElement()) return false;
-
-    // Use the encoded layer and staff even when the element is drawn on another staff.
-    const Layer *layer = vrv_cast<const Layer *>(element->GetFirstAncestor(LAYER));
+    const Layer *layer = this->ResolveLayer(this->GetElement(m_selectionId, false));
     if (!layer || !layer->HasN()) return false;
     const Staff *staff = vrv_cast<const Staff *>(layer->GetFirstAncestor(STAFF));
     if (!staff || !staff->HasN()) return false;
@@ -1421,24 +1428,12 @@ bool EditorToolkitShared::Chain(const nlohmann::json &actions)
 
 bool EditorToolkitShared::SetCursor(std::string &elementId, Cursor::InputMode inputMode, bool chordMode, bool autoBeam)
 {
-    Layer *layer = NULL;
-    LayerElement *position = NULL;
     Object *element = this->ResolveElement(elementId);
     if (!element) return false;
     this->ResetDragOrigin();
-    bool updateAccid = false;
-    if (element->Is(STAFF)) {
-        updateAccid = true;
-        layer = vrv_cast<Layer *>(element->FindDescendantByType(LAYER));
-    }
-    else if (element->Is(LAYER)) {
-        updateAccid = true;
-        layer = vrv_cast<Layer *>(element);
-    }
-    else if (element->IsLayerElement()) {
-        layer = vrv_cast<Layer *>(element->GetFirstAncestor(LAYER));
-        position = vrv_cast<LayerElement *>(element);
-    }
+
+    Layer *layer = this->ResolveLayer(element);
+    LayerElement *position = element->IsLayerElement() ? vrv_cast<LayerElement *>(element) : NULL;
     CursorFunctor cursorFunctor(layer, position);
     m_doc->Process(cursorFunctor);
     m_cursor = cursorFunctor.GetCursor();
@@ -1452,7 +1447,7 @@ bool EditorToolkitShared::SetCursor(std::string &elementId, Cursor::InputMode in
             m_cursor->SetRestMode(false);
             m_cursor->SetChordMode(Cursor::ChordMode::EDIT_EXISTING);
         }
-        if (updateAccid) {
+        if (!position) {
             std::string placeholder;
             this->UpdatePitch(
                 placeholder, m_cursor->GetPname(), m_cursor->GetOct(), ACCIDENTAL_WRITTEN_NONE, VRV_UNSET);
@@ -2880,9 +2875,7 @@ Staff *EditorToolkitShared::ResolveScoreDefStaff(Layer *&layer)
     layer = NULL;
     std::string selectionId = m_selectionId;
     Object *selection = selectionId.empty() ? NULL : this->ResolveElement(selectionId);
-    if (selection && (m_selectMode == SelectMode::LAYER)) {
-        selection = selection->GetFirstAncestor(LAYER);
-    }
+    if (m_selectMode == SelectMode::LAYER) selection = this->ResolveLayer(selection);
     if (!selection || (!selection->Is(STAFF) && !selection->Is(LAYER))) {
         LogError("A staff or layer must be selected");
         return NULL;

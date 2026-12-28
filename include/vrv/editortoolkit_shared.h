@@ -152,6 +152,7 @@ protected:
     void ReloadEditStatus(const std::string &statusStr, bool insertMode);
     void ResetSelect();
     void ResetSelectMode();
+    Layer *ResolveLayer(Object *element) const;
     bool SelectLayer();
     void RefreshLayerSelection();
     void StartDragSelection(const Page *page, Point origin);
