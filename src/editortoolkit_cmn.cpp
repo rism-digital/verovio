@@ -640,7 +640,7 @@ bool EditorToolkitCMN::InsertNote(std::string &elementId, data_PITCHNAME pname, 
     if (this->InsertMode()) {
         this->MoveCursor(note);
         if (chordMode) {
-            m_cursor->AdjustPitchByOffset(4);
+            if (m_cursor->GetInputMode() != Cursor::MOUSE) m_cursor->AdjustPitchByOffset(4);
             std::string placeholder = m_cursor->GetID();
             this->UpdatePitch(
                 placeholder, m_cursor->GetPname(), m_cursor->GetOct(), ACCIDENTAL_WRITTEN_NONE, VRV_UNSET);
