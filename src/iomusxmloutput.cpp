@@ -61,6 +61,7 @@
 #include "mordent.h"
 #include "multirest.h"
 #include "note.h"
+#include "options.h"
 #include "rend.h"
 #include "scoredef.h"
 #include "slur.h"
@@ -70,6 +71,7 @@
 #include "syl.h"
 #include "tempo.h"
 #include "text.h"
+#include "tie.h"
 #include "timeinterface.h"
 #include "transposition.h"
 #include "trill.h"
@@ -92,6 +94,30 @@ namespace musicxmloutput {
 
     enum class MusicXmlBeamValue : std::uint8_t { None, Begin, Continue, End, ForwardHook, BackwardHook };
 
+    class MusicXmlIdWriter {
+    public:
+        explicit MusicXmlIdWriter(bool enabled, std::set<std::string> &usedIds) : m_enabled(enabled), m_usedIds(usedIds)
+        {
+        }
+
+        void Write(pugi::xml_node node, const Object *object)
+        {
+            if (!m_enabled || !node || !object) return;
+            this->Write(node, object->GetID());
+        }
+
+        void Write(pugi::xml_node node, const std::string &id)
+        {
+            if (!m_enabled || !node || id.empty()) return;
+            if (!m_usedIds.insert(id).second) return;
+            node.append_attribute("id") = id.c_str();
+        }
+
+    private:
+        bool m_enabled;
+        std::set<std::string> &m_usedIds;
+    };
+
     struct MusicXmlEvent {
         const LayerElement *element;
         Fraction duration;
@@ -104,6 +130,7 @@ namespace musicxmloutput {
         std::array<MusicXmlBeamValue, maxMusicXmlBeamLevels> beams{};
         int startTick = 0;
         int endTick = 0;
+        const Beam *beamStart = NULL;
     };
 
     struct MusicXmlSlurEndpoint {
@@ -124,8 +151,8 @@ namespace musicxmloutput {
     };
 
     struct MusicXmlNoteControls {
-        bool tieStart = false;
-        bool tieStop = false;
+        const Tie *tieStart = NULL;
+        const Tie *tieStop = NULL;
         std::vector<MusicXmlSlurEndpoint> slurs;
         std::vector<const ControlElement *> pauses;
         std::vector<MusicXmlOrnament> ornaments;
@@ -181,12 +208,18 @@ namespace musicxmloutput {
         std::map<int, MusicXmlVoiceDef> voices;
     };
 
+    struct MusicXmlDynamic {
+        const Dynam *dynamic;
+        std::string text;
+    };
+
     struct MusicXmlWords {
         const Dir *directive;
         std::string text;
     };
 
     struct MusicXmlTempo {
+        const Tempo *tempo = NULL;
         std::string text;
         std::string language;
         const char *beatUnit = NULL;
@@ -202,13 +235,13 @@ namespace musicxmloutput {
     struct MusicXmlDirection {
         MusicXmlDirectionKind GetKind() const
         {
-            if (std::holds_alternative<std::string>(marking)) return MusicXmlDirectionKind::Dynamic;
+            if (std::holds_alternative<MusicXmlDynamic>(marking)) return MusicXmlDirectionKind::Dynamic;
             if (std::holds_alternative<MusicXmlWords>(marking)) return MusicXmlDirectionKind::Words;
             if (std::holds_alternative<const Hairpin *>(marking)) return MusicXmlDirectionKind::Wedge;
             return MusicXmlDirectionKind::Tempo;
         }
 
-        std::variant<std::string, MusicXmlWords, const Hairpin *, MusicXmlTempo> marking;
+        std::variant<MusicXmlDynamic, MusicXmlWords, const Hairpin *, MusicXmlTempo> marking;
         data_STAFFREL placement;
         int staff;
         Fraction offset;
@@ -380,11 +413,11 @@ namespace musicxmloutput {
                 && GetMusicXmlAccidental(Att::AccidentalGesturalToWritten(accid->GetAccidGes())));
     }
 
-    bool AddMusicXmlTie(const TimeSpanningInterface &span, MusicXmlNoteControlMap &controls)
+    bool AddMusicXmlTie(const Tie &tie, MusicXmlNoteControlMap &controls)
     {
-        if (!span.HasStartid() || !span.HasEndid()) return false;
-        const Note *start = dynamic_cast<const Note *>(span.GetStart());
-        const Note *end = dynamic_cast<const Note *>(span.GetEnd());
+        if (!tie.HasStartid() || !tie.HasEndid()) return false;
+        const Note *start = dynamic_cast<const Note *>(tie.GetStart());
+        const Note *end = dynamic_cast<const Note *>(tie.GetEnd());
         if (!start || !end || !start->IsEnharmonicWith(end) || !Object::IsPreOrdered(start, end)) {
             return false;
         }
@@ -404,8 +437,8 @@ namespace musicxmloutput {
             || (endControls != controls.end() && endControls->second.tieStop)) {
             return false;
         }
-        controls[start].tieStart = true;
-        controls[end].tieStop = true;
+        controls[start].tieStart = &tie;
+        controls[end].tieStop = &tie;
         return true;
     }
 
@@ -572,7 +605,7 @@ namespace musicxmloutput {
         int breaksec;
     };
 
-    bool PlanMusicXmlBeam(std::vector<MusicXmlEvent> &events, size_t first, bool nested)
+    bool PlanMusicXmlBeam(std::vector<MusicXmlEvent> &events, size_t first, bool nested, const Beam *beam)
     {
         const bool allGrace = std::all_of(events.cbegin() + first, events.cend(),
             [](const MusicXmlEvent &event) { return event.grace != GRACE_NONE; });
@@ -619,6 +652,7 @@ namespace musicxmloutput {
             positions.push_back({ i, written - DURATION_4, duration->GetBreaksec() });
         }
         events.at(members.front()).beams.front() = MusicXmlBeamValue::Begin;
+        events.at(members.front()).beamStart = beam;
         events.at(members.back()).beams.front() = MusicXmlBeamValue::End;
 
         for (size_t i = 0; i < positions.size(); ++i) {
@@ -711,7 +745,7 @@ namespace musicxmloutput {
         }
         if (first == voice.events.size()) return false;
         if (graceGroup) return true;
-        if (beam) return PlanMusicXmlBeam(voice.events, first, inBeam);
+        if (beam) return PlanMusicXmlBeam(voice.events, first, inBeam, beam);
         while (first < voice.events.size() && voice.events.at(first).grace != GRACE_NONE) ++first;
         if (first == voice.events.size()) return false;
         size_t last = voice.events.size() - 1;
@@ -1469,13 +1503,13 @@ namespace musicxmloutput {
                 LogWarning("MusicXML output could not locate dynam '{}'", dynam->GetID());
                 continue;
             }
-            const bool collected
-                = CollectMusicXmlDirectionTargets(*start, dynam->GetTstampStaves(measures.at(start->measure), dynam),
-                    staffPositions, parts, divisions, [&](const MusicXmlDirectionTarget &target, int &) {
-                        AddMusicXmlDirection(parts.at(target.part), start->measure,
-                            { text, dynam->GetPlace(), target.GetStaffNumber(), target.offset });
-                        return true;
-                    });
+            const bool collected = CollectMusicXmlDirectionTargets(*start,
+                dynam->GetTstampStaves(measures.at(start->measure), dynam), staffPositions, parts, divisions,
+                [&](const MusicXmlDirectionTarget &target, int &) {
+                    AddMusicXmlDirection(parts.at(target.part), start->measure,
+                        { MusicXmlDynamic{ dynam, text }, dynam->GetPlace(), target.GetStaffNumber(), target.offset });
+                    return true;
+                });
             if (!collected) {
                 LogWarning(
                     "MusicXML output could not place dynam '{}' on a staff at a supported offset", dynam->GetID());
@@ -1659,6 +1693,7 @@ namespace musicxmloutput {
         for (const std::pair<size_t, const Tempo *> &entry : tempos) {
             const Tempo *tempo = entry.second;
             MusicXmlTempo marking;
+            marking.tempo = tempo;
             marking.language = tempo->GetLang();
             if (tempo->HasMidiBpm()) marking.bpm = MusicXmlTempoDecimal(tempo->GetMidiBpm());
 
@@ -1874,8 +1909,8 @@ namespace musicxmloutput {
                 switch (control->GetClassId()) {
                     case TIE: {
                         // PrepareData resolves the ID references to the exact notes, including tones within chords.
-                        const TimeSpanningInterface *span = control->GetTimeSpanningInterface();
-                        if (!span || !AddMusicXmlTie(*span, controls)) {
+                        const Tie *tie = vrv_cast<const Tie *>(control);
+                        if (!AddMusicXmlTie(*tie, controls)) {
                             LogWarning("MusicXML output omits unsupported tie '{}'", control->GetID());
                         }
                         break;
@@ -1927,28 +1962,31 @@ namespace musicxmloutput {
         return labelled ? labelled->GetLabel() : "";
     }
 
-    void WriteMusicXmlDynamic(pugi::xml_node type, const std::string &text)
+    void WriteMusicXmlDynamic(pugi::xml_node type, const MusicXmlDynamic &marking, MusicXmlIdWriter &idWriter)
     {
         static const std::set<std::string> symbols{ "p", "pp", "ppp", "pppp", "ppppp", "pppppp", "f", "ff", "fff",
             "ffff", "fffff", "ffffff", "mp", "mf", "sf", "sfp", "sfpp", "fp", "rf", "rfz", "sfz", "sffz", "fz", "n",
             "pf", "sfzp" };
 
         pugi::xml_node dynamics = type.append_child("dynamics");
-        if (symbols.contains(text)) {
-            dynamics.append_child(text.c_str());
+        idWriter.Write(dynamics, marking.dynamic);
+        if (symbols.contains(marking.text)) {
+            dynamics.append_child(marking.text.c_str());
         }
         else {
-            dynamics.append_child("other-dynamics").text().set(text.c_str());
+            dynamics.append_child("other-dynamics").text().set(marking.text.c_str());
         }
     }
 
-    void WriteMusicXmlWedge(pugi::xml_node type, const Hairpin *hairpin, int number, bool start)
+    void WriteMusicXmlWedge(
+        pugi::xml_node type, const Hairpin *hairpin, int number, bool start, MusicXmlIdWriter &idWriter)
     {
         const bool crescendo = hairpin->GetForm() == hairpinLog_FORM_cres;
         pugi::xml_node wedge = type.append_child("wedge");
         wedge.append_attribute("type") = start ? (crescendo ? "crescendo" : "diminuendo") : "stop";
         wedge.append_attribute("number") = number;
         if (start) {
+            idWriter.Write(wedge, hairpin);
             if (hairpin->HasLform()) {
                 wedge.append_attribute("line-type")
                     = hairpin->AttLineRendBase::LineformToStr(hairpin->GetLform()).c_str();
@@ -1973,10 +2011,12 @@ namespace musicxmloutput {
         }
     }
 
-    void WriteMusicXmlWords(pugi::xml_node direction, const MusicXmlWords &marking, int number, bool stop)
+    void WriteMusicXmlWords(
+        pugi::xml_node direction, const MusicXmlWords &marking, int number, bool stop, MusicXmlIdWriter &idWriter)
     {
         if (!stop) {
             pugi::xml_node words = direction.append_child("direction-type").append_child("words");
+            idWriter.Write(words, marking.directive);
             words.text().set(marking.text.c_str());
             if (marking.directive->HasLang()) words.append_attribute("xml:lang") = marking.directive->GetLang().c_str();
         }
@@ -1994,18 +2034,21 @@ namespace musicxmloutput {
         }
     }
 
-    void WriteMusicXmlTempo(pugi::xml_node direction, const MusicXmlTempo &marking)
+    void WriteMusicXmlTempo(pugi::xml_node direction, const MusicXmlTempo &marking, MusicXmlIdWriter &idWriter)
     {
-        if (!marking.text.empty()) {
+        const bool hasWords = !marking.text.empty();
+        if (hasWords) {
             pugi::xml_node words = direction.append_child("direction-type").append_child("words");
+            if (!marking.beatUnit) idWriter.Write(words, marking.tempo);
             words.text().set(marking.text.c_str());
             // The importer supplies Italian as the default language for tempo words.
             if (!marking.language.empty() && marking.language != "it") {
                 words.append_attribute("xml:lang") = marking.language.c_str();
             }
         }
-        if (!marking.beatUnit && !marking.text.empty()) return;
+        if (!marking.beatUnit && hasWords) return;
         pugi::xml_node metronome = direction.append_child("direction-type").append_child("metronome");
+        if (!hasWords) idWriter.Write(metronome, marking.tempo);
         if (!marking.beatUnit) metronome.append_attribute("print-object") = "no";
         if (marking.parentheses) metronome.append_attribute("parentheses") = "yes";
         metronome.append_child("beat-unit").text().set(marking.beatUnit ? marking.beatUnit : "quarter");
@@ -2015,24 +2058,27 @@ namespace musicxmloutput {
             .set(marking.beatUnit ? marking.perMinute.c_str() : marking.bpm.c_str());
     }
 
-    void WriteMusicXmlDirection(pugi::xml_node measure, const MusicXmlDirection &direction, int divisions)
+    void WriteMusicXmlDirection(
+        pugi::xml_node measure, const MusicXmlDirection &direction, int divisions, MusicXmlIdWriter &idWriter)
     {
         pugi::xml_node node = measure.append_child("direction");
         if (direction.placement == STAFFREL_above) node.append_attribute("placement") = "above";
         if (direction.placement == STAFFREL_below) node.append_attribute("placement") = "below";
         const MusicXmlTempo *tempo = std::get_if<MusicXmlTempo>(&direction.marking);
-        if (const std::string *text = std::get_if<std::string>(&direction.marking)) {
-            WriteMusicXmlDynamic(node.append_child("direction-type"), *text);
+        if (const MusicXmlDynamic *dynamic = std::get_if<MusicXmlDynamic>(&direction.marking)) {
+            WriteMusicXmlDynamic(node.append_child("direction-type"), *dynamic, idWriter);
         }
         else if (const MusicXmlWords *words = std::get_if<MusicXmlWords>(&direction.marking)) {
-            WriteMusicXmlWords(node, *words, direction.number, direction.endpoint == MusicXmlDirectionEndpoint::Stop);
+            WriteMusicXmlWords(
+                node, *words, direction.number, direction.endpoint == MusicXmlDirectionEndpoint::Stop, idWriter);
         }
         else if (tempo) {
-            WriteMusicXmlTempo(node, *tempo);
+            if (!tempo->text.empty() && tempo->beatUnit) idWriter.Write(node, tempo->tempo);
+            WriteMusicXmlTempo(node, *tempo, idWriter);
         }
         else {
             WriteMusicXmlWedge(node.append_child("direction-type"), std::get<const Hairpin *>(direction.marking),
-                direction.number, direction.endpoint == MusicXmlDirectionEndpoint::Start);
+                direction.number, direction.endpoint == MusicXmlDirectionEndpoint::Start, idWriter);
         }
         const int offset = GetMusicXmlTicks(direction.offset, divisions);
         if (offset) {
@@ -2044,18 +2090,21 @@ namespace musicxmloutput {
         if (tempo && !tempo->bpm.empty()) node.append_child("sound").append_attribute("tempo") = tempo->bpm.c_str();
     }
 
-    void WriteMusicXmlKey(pugi::xml_node attributes, const KeySig &key, int staff = 0)
+    void WriteMusicXmlKey(pugi::xml_node attributes, const KeySig &key, MusicXmlIdWriter &idWriter, int staff = 0)
     {
         pugi::xml_node node = attributes.append_child("key");
+        idWriter.Write(node, &key);
         if (staff) node.append_attribute("number") = staff;
         if (key.GetVisible() == BOOLEAN_false) node.append_attribute("print-object") = "no";
         node.append_child("fifths").text().set(key.GetFifthsInt());
         if (key.HasMode()) node.append_child("mode").text().set(key.AttKeySigAnl::ModeToStr(key.GetMode()).c_str());
     }
 
-    void WriteMusicXmlTime(pugi::xml_node attributes, const MeterSig &meter, const MusicXmlMeter &values, int staff = 0)
+    void WriteMusicXmlTime(pugi::xml_node attributes, const MeterSig &meter, const MusicXmlMeter &values,
+        MusicXmlIdWriter &idWriter, int staff = 0)
     {
         pugi::xml_node time = attributes.append_child("time");
+        idWriter.Write(time, &meter);
         if (staff) time.append_attribute("number") = staff;
         if (meter.GetSym() == METERSIGN_common) {
             time.append_attribute("symbol") = "common";
@@ -2071,9 +2120,11 @@ namespace musicxmloutput {
         time.append_child("beat-type").text().set(values.unit);
     }
 
-    void WriteMusicXmlClef(pugi::xml_node attributes, const Clef &clef, int staff, bool afterBarline = false)
+    void WriteMusicXmlClef(
+        pugi::xml_node attributes, const Clef &clef, int staff, MusicXmlIdWriter &idWriter, bool afterBarline = false)
     {
         pugi::xml_node node = attributes.append_child("clef");
+        idWriter.Write(node, &clef);
         if (staff) node.append_attribute("number") = staff;
         if (afterBarline) node.append_attribute("after-barline") = "yes";
         if (clef.GetVisible() == BOOLEAN_false) node.append_attribute("print-object") = "no";
@@ -2093,14 +2144,15 @@ namespace musicxmloutput {
     }
 
     pugi::xml_node WriteMusicXmlAttributes(pugi::xml_node measure, const ScoreDef *scoreDef, const MusicXmlPart &part,
-        const MusicXmlMeasureSignatures &change, size_t index, int divisions, bool separateInitialClefs)
+        const MusicXmlMeasureSignatures &change, size_t index, int divisions, bool separateInitialClefs,
+        MusicXmlIdWriter &idWriter)
     {
         if (index) {
             if (!change.key && !change.time) return {};
             pugi::xml_node attributes = measure.append_child("attributes");
-            if (change.key) WriteMusicXmlKey(attributes, *change.key);
+            if (change.key) WriteMusicXmlKey(attributes, *change.key, idWriter);
             if (change.time) {
-                WriteMusicXmlTime(attributes, *change.time, GetMusicXmlMeasureMeter(part, index, 0));
+                WriteMusicXmlTime(attributes, *change.time, GetMusicXmlMeasureMeter(part, index, 0), idWriter);
             }
             return attributes;
         }
@@ -2112,7 +2164,7 @@ namespace musicxmloutput {
             const KeySig *key
                 = change.key ? change.key : GetInitialAttribute<KeySig>(scoreDef, part.staves.at(i).definition, KEYSIG);
             if (key) {
-                WriteMusicXmlKey(attributes, *key, multipleStaves ? static_cast<int>(i) + 1 : 0);
+                WriteMusicXmlKey(attributes, *key, idWriter, multipleStaves ? static_cast<int>(i) + 1 : 0);
             }
         }
         for (size_t i = 0; i < part.staves.size(); ++i) {
@@ -2120,7 +2172,7 @@ namespace musicxmloutput {
                 ? change.time
                 : GetInitialAttribute<MeterSig>(scoreDef, part.staves.at(i).definition, METERSIG);
             if (meter) {
-                WriteMusicXmlTime(attributes, *meter, GetMusicXmlMeasureMeter(part, index, i),
+                WriteMusicXmlTime(attributes, *meter, GetMusicXmlMeasureMeter(part, index, i), idWriter,
                     multipleStaves ? static_cast<int>(i) + 1 : 0);
             }
         }
@@ -2132,15 +2184,17 @@ namespace musicxmloutput {
             ++staffNumber;
             if (staff.clef && staff.clef->HasShape()) {
                 if (!clefs) clefs = measure.append_child("attributes");
-                WriteMusicXmlClef(clefs, *staff.clef, multipleStaves ? staffNumber : 0);
+                WriteMusicXmlClef(clefs, *staff.clef, multipleStaves ? staffNumber : 0, idWriter);
             }
         }
         return attributes;
     }
 
-    void WriteMusicXmlMultiRest(pugi::xml_node attributes, const MultiRest &multiRest)
+    void WriteMusicXmlMultiRest(pugi::xml_node attributes, const MultiRest &multiRest, MusicXmlIdWriter &idWriter)
     {
-        pugi::xml_node rest = attributes.append_child("measure-style").append_child("multiple-rest");
+        pugi::xml_node style = attributes.append_child("measure-style");
+        idWriter.Write(style, &multiRest);
+        pugi::xml_node rest = style.append_child("multiple-rest");
         rest.text().set(multiRest.GetNum());
         if (multiRest.HasBlock())
             rest.append_attribute("use-symbols") = multiRest.GetBlock() == BOOLEAN_true ? "no" : "yes";
@@ -2160,11 +2214,16 @@ namespace musicxmloutput {
         return number + "." + std::to_string(offset);
     }
 
-    void WriteMusicXmlTieEndpoints(pugi::xml_node parent, const char *tag, const MusicXmlNoteControls &controls)
+    void WriteMusicXmlTieEndpoints(
+        pugi::xml_node parent, const char *tag, const MusicXmlNoteControls &controls, MusicXmlIdWriter *idWriter = NULL)
     {
         // At the middle of a chain, close the current tie before opening the next.
         if (controls.tieStop) parent.append_child(tag).append_attribute("type") = "stop";
-        if (controls.tieStart) parent.append_child(tag).append_attribute("type") = "start";
+        if (controls.tieStart) {
+            pugi::xml_node node = parent.append_child(tag);
+            if (idWriter) idWriter->Write(node, controls.tieStart);
+            node.append_attribute("type") = "start";
+        }
     }
 
     void WriteMusicXmlColor(pugi::xml_node node, const AttColor &element)
@@ -2204,7 +2263,7 @@ namespace musicxmloutput {
         return "normal";
     }
 
-    void WriteMusicXmlFermata(pugi::xml_node parent, const Fermata &fermata)
+    void WriteMusicXmlFermata(pugi::xml_node parent, const Fermata &fermata, MusicXmlIdWriter &idWriter)
     {
         const char32_t glyph = fermata.GetFermataGlyph();
         const data_VERTICALALIGNMENT alignment = Fermata::GetVerticalAlignment(glyph);
@@ -2213,6 +2272,7 @@ namespace musicxmloutput {
                 && (fermata.GetForm() == fermataVis_FORM_inv
                     || (!fermata.HasForm() && fermata.GetPlace() == STAFFREL_below)));
         pugi::xml_node node = parent.append_child("fermata");
+        idWriter.Write(node, &fermata);
         node.append_attribute("type") = inverted ? "inverted" : "upright";
         node.text().set(GetMusicXmlFermataShape(fermata, glyph));
         WriteMusicXmlColor(node, fermata);
@@ -2279,14 +2339,14 @@ namespace musicxmloutput {
     }
 
     void WriteMusicXmlBarline(pugi::xml_node measure, const MusicXmlBarline &barline,
-        const std::vector<const Fermata *> &fermatas, const char *location)
+        const std::vector<const Fermata *> &fermatas, const char *location, MusicXmlIdWriter &idWriter)
     {
         if (!barline.style && fermatas.empty()) return;
         pugi::xml_node node = measure.append_child("barline");
         node.append_attribute("location") = location;
         if (barline.style) node.append_child("bar-style").text().set(barline.style);
         for (const Fermata *fermata : fermatas) {
-            WriteMusicXmlFermata(node, *fermata);
+            WriteMusicXmlFermata(node, *fermata, idWriter);
         }
         if (barline.repeat) node.append_child("repeat").append_attribute("direction") = barline.repeat;
     }
@@ -2365,7 +2425,7 @@ namespace musicxmloutput {
         WriteMusicXmlColor(node, ornament);
     }
 
-    void WriteMusicXmlOrnament(pugi::xml_node notations, const MusicXmlOrnament &marking)
+    void WriteMusicXmlOrnament(pugi::xml_node notations, const MusicXmlOrnament &marking, MusicXmlIdWriter &idWriter)
     {
         const ControlElement &ornament = *marking.element;
         const Trill *trill = dynamic_cast<const Trill *>(&ornament);
@@ -2380,6 +2440,7 @@ namespace musicxmloutput {
             return;
         }
         pugi::xml_node ornaments = notations.append_child("ornaments");
+        idWriter.Write(ornaments, &ornament);
         pugi::xml_node symbol;
         if (trill) {
             symbol = lineOnly ? WriteMusicXmlWavyLine(ornaments, "start", marking.lineNumber)
@@ -2414,15 +2475,16 @@ namespace musicxmloutput {
         }
     }
 
-    void WriteMusicXmlNotations(pugi::xml_node note, const MusicXmlNoteControls &controls)
+    void WriteMusicXmlNotations(pugi::xml_node note, const MusicXmlNoteControls &controls, MusicXmlIdWriter &idWriter)
     {
         pugi::xml_node notations = note.append_child("notations");
-        WriteMusicXmlTieEndpoints(notations, "tied", controls);
+        WriteMusicXmlTieEndpoints(notations, "tied", controls, &idWriter);
         for (const MusicXmlSlurEndpoint &endpoint : controls.slurs) {
             pugi::xml_node slur = notations.append_child("slur");
             slur.append_attribute("type") = endpoint.start ? "start" : "stop";
             slur.append_attribute("number") = endpoint.number;
             if (!endpoint.start) continue;
+            idWriter.Write(slur, endpoint.slur);
             const curvature_CURVEDIR curvedir = endpoint.slur->GetCurvedir();
             if (curvedir == curvature_CURVEDIR_above) slur.append_attribute("placement") = "above";
             if (curvedir == curvature_CURVEDIR_below) slur.append_attribute("placement") = "below";
@@ -2433,21 +2495,26 @@ namespace musicxmloutput {
         }
         for (const ControlElement *pause : controls.pauses) {
             if (pause->Is(FERMATA)) {
-                WriteMusicXmlFermata(notations, *vrv_cast<const Fermata *>(pause));
+                WriteMusicXmlFermata(notations, *vrv_cast<const Fermata *>(pause), idWriter);
             }
         }
         pugi::xml_node articulations;
+        int pauseCount = 0;
+        const ControlElement *singlePause = NULL;
         for (const ControlElement *pause : controls.pauses) {
             if (!pause->Is(FERMATA)) {
                 if (!articulations) articulations = notations.append_child("articulations");
                 WriteMusicXmlPauseArticulation(articulations, *pause);
+                singlePause = pause;
+                ++pauseCount;
             }
         }
+        if (pauseCount == 1) idWriter.Write(articulations, singlePause);
         // Use the same order as the importer when several kinds of ornaments share a note.
         for (ClassId kind : { MORDENT, TRILL, TURN }) {
             const std::vector<MusicXmlOrnament>::const_iterator ornament = std::find_if(controls.ornaments.begin(),
                 controls.ornaments.end(), [kind](const MusicXmlOrnament &mark) { return mark.element->Is(kind); });
-            if (ornament != controls.ornaments.end()) WriteMusicXmlOrnament(notations, *ornament);
+            if (ornament != controls.ornaments.end()) WriteMusicXmlOrnament(notations, *ornament, idWriter);
         }
         if (controls.trillStop) {
             WriteMusicXmlWavyLine(notations.append_child("ornaments"), "stop", controls.trillStop);
@@ -2455,11 +2522,12 @@ namespace musicxmloutput {
         if (!notations.first_child()) note.remove_child(notations);
     }
 
-    void WriteMusicXmlTuplet(pugi::xml_node notations, const MusicXmlEvent &event)
+    void WriteMusicXmlTuplet(pugi::xml_node notations, const MusicXmlEvent &event, MusicXmlIdWriter &idWriter)
     {
         const Tuplet *tuplet = event.tuplet;
         if (event.tupletStart) {
             pugi::xml_node start = notations.append_child("tuplet");
+            idWriter.Write(start, tuplet);
             start.append_attribute("type") = "start";
             if (tuplet->HasBracketVisible()) {
                 start.append_attribute("bracket") = tuplet->GetBracketVisible() == BOOLEAN_true ? "yes" : "no";
@@ -2530,7 +2598,7 @@ namespace musicxmloutput {
         if (weight == FONTWEIGHT_normal) text.append_attribute("font-weight") = "normal";
     }
 
-    void WriteMusicXmlLyrics(pugi::xml_node note, const MusicXmlNoteControls &controls)
+    void WriteMusicXmlLyrics(pugi::xml_node note, const MusicXmlNoteControls &controls, MusicXmlIdWriter &idWriter)
     {
         for (const std::pair<const int, MusicXmlLyric> &entry : controls.lyrics) {
             const MusicXmlLyric &plan = entry.second;
@@ -2538,6 +2606,7 @@ namespace musicxmloutput {
             lyric.append_attribute("number") = entry.first;
             const Verse *verse = plan.verse;
             if (verse) {
+                idWriter.Write(lyric, verse);
                 if (verse->HasLabel()) lyric.append_attribute("name") = verse->GetLabel().c_str();
                 if (verse->GetPlace() == STAFFREL_above) lyric.append_attribute("placement") = "above";
                 if (verse->GetPlace() == STAFFREL_below) lyric.append_attribute("placement") = "below";
@@ -2571,9 +2640,16 @@ namespace musicxmloutput {
     }
 
     void WriteMusicXmlNote(pugi::xml_node measure, const MusicXmlEvent &event, const Note *note, bool chordTone,
-        int duration, const MusicXmlVoice &voice, const MusicXmlNoteControlMap &noteControls)
+        int duration, const MusicXmlVoice &voice, const MusicXmlNoteControlMap &noteControls,
+        MusicXmlIdWriter &idWriter)
     {
         pugi::xml_node node = measure.append_child("note");
+        if (note) {
+            idWriter.Write(node, note);
+        }
+        else if (event.element && !event.element->Is(MULTIREST)) {
+            idWriter.Write(node, event.element);
+        }
         const MusicXmlNoteControlMap::const_iterator control = noteControls.find(note ? note : event.element);
         const Accid *accid = NULL;
         if (event.grace != GRACE_NONE) {
@@ -2635,45 +2711,46 @@ namespace musicxmloutput {
                 if (value == MusicXmlBeamValue::None) break;
                 pugi::xml_node beam = node.append_child("beam");
                 beam.append_attribute("number") = ++number;
+                if (number == 1 && value == MusicXmlBeamValue::Begin) idWriter.Write(beam, event.beamStart);
                 beam.text().set(values[static_cast<int>(value)]);
             }
         }
         if (control != noteControls.end()) {
-            WriteMusicXmlNotations(node, control->second);
+            WriteMusicXmlNotations(node, control->second, idWriter);
         }
         if (!chordTone && (event.tupletStart || event.tupletStop)) {
             pugi::xml_node notations = node.child("notations");
             if (!notations) notations = node.append_child("notations");
-            WriteMusicXmlTuplet(notations, event);
+            WriteMusicXmlTuplet(notations, event, idWriter);
         }
         if (note) {
             const MusicXmlNoteControlMap::const_iterator lyrics = noteControls.find(chordTone ? note : event.element);
-            if (lyrics != noteControls.end()) WriteMusicXmlLyrics(node, lyrics->second);
+            if (lyrics != noteControls.end()) WriteMusicXmlLyrics(node, lyrics->second, idWriter);
         }
     }
 
-    void WriteMusicXmlVoice(
-        pugi::xml_node measure, const MusicXmlVoice &voice, int tickScale, const MusicXmlNoteControlMap &noteControls)
+    void WriteMusicXmlVoice(pugi::xml_node measure, const MusicXmlVoice &voice, int tickScale,
+        const MusicXmlNoteControlMap &noteControls, MusicXmlIdWriter &idWriter)
     {
         size_t clefIndex = 0;
         for (size_t i = 0;; ++i) {
             while (clefIndex < voice.clefs.size() && voice.clefs.at(clefIndex).beforeEvent == i) {
                 const int tick = i < voice.events.size() ? voice.events.at(i).startTick : voice.durationTicks;
-                WriteMusicXmlClef(
-                    measure.append_child("attributes"), *voice.clefs.at(clefIndex).clef, voice.staff, tick == 0);
+                WriteMusicXmlClef(measure.append_child("attributes"), *voice.clefs.at(clefIndex).clef, voice.staff,
+                    idWriter, tick == 0);
                 ++clefIndex;
             }
             if (i == voice.events.size()) break;
             const MusicXmlEvent &event = voice.events.at(i);
             const int duration = (event.endTick - event.startTick) * tickScale;
             ForEachMusicXmlNote(event, [&](const Note *note, bool chordTone) {
-                WriteMusicXmlNote(measure, event, note, chordTone, duration, voice, noteControls);
+                WriteMusicXmlNote(measure, event, note, chordTone, duration, voice, noteControls, idWriter);
             });
         }
     }
 
     void WriteMusicXmlMeasureVoices(pugi::xml_node measure, const MusicXmlMeasure &planned, int tickScale,
-        const MusicXmlNoteControlMap &noteControls)
+        const MusicXmlNoteControlMap &noteControls, MusicXmlIdWriter &idWriter)
     {
         int cursor = 0;
         bool firstVoice = true;
@@ -2684,7 +2761,7 @@ namespace musicxmloutput {
                 cursor = 1;
             }
             if (cursor) measure.append_child("backup").append_child("duration").text().set(cursor);
-            WriteMusicXmlVoice(measure, voice, tickScale, noteControls);
+            WriteMusicXmlVoice(measure, voice, tickScale, noteControls, idWriter);
             cursor = voice.durationTicks * tickScale;
             firstVoice = false;
         }
@@ -2845,6 +2922,8 @@ std::string MusicXmlOutput::Export()
     musicxmloutput::CollectMusicXmlControls(measures, parts, divisions, noteControls);
     const int tickScale = divisions / rhythmDivisions;
 
+    musicxmloutput::MusicXmlIdWriter idWriter(!doc->GetOptions()->m_removeIds.GetValue(), ids);
+
     pugi::xml_document xml;
     pugi::xml_node root = xml.append_child("score-partwise");
     root.append_attribute("version") = "4.0";
@@ -2888,6 +2967,7 @@ std::string MusicXmlOutput::Export()
                 return "";
             }
             pugi::xml_node measureNode = partNode.append_child("measure");
+            if (firstPart) idWriter.Write(measureNode, measure);
             measureNode.append_attribute("number")
                 = musicxmloutput::GetMusicXmlMeasureNumber(*measure, logicalNumber, 0).c_str();
             const std::map<size_t, musicxmloutput::MusicXmlBarlineFermatas>::const_iterator partFermatas
@@ -2896,36 +2976,36 @@ std::string MusicXmlOutput::Export()
                 = partFermatas != part.barlineFermatas.end() ? partFermatas->second : noFermatas;
             const musicxmloutput::MusicXmlMeasureBarlines &barlines = measureBarlines[i];
             if (!multiRest || firstPart) {
-                musicxmloutput::WriteMusicXmlBarline(measureNode, barlines.left, fermatas.left, "left");
+                musicxmloutput::WriteMusicXmlBarline(measureNode, barlines.left, fermatas.left, "left", idWriter);
             }
             pugi::xml_node attributes = musicxmloutput::WriteMusicXmlAttributes(
-                measureNode, scoreDef, part, signatures[i], i, divisions, multiRest && !firstPart);
+                measureNode, scoreDef, part, signatures[i], i, divisions, multiRest && !firstPart, idWriter);
             if (multiRest && !firstPart) {
                 // In later parts the importer already knows the span and expects its marker in the first element.
                 if (!attributes) attributes = measureNode.append_child("attributes");
-                musicxmloutput::WriteMusicXmlMultiRest(attributes, *multiRest);
-                musicxmloutput::WriteMusicXmlBarline(measureNode, barlines.left, fermatas.left, "left");
+                musicxmloutput::WriteMusicXmlMultiRest(attributes, *multiRest, idWriter);
+                musicxmloutput::WriteMusicXmlBarline(measureNode, barlines.left, fermatas.left, "left", idWriter);
             }
             // Directions are written at cursor zero, so their offsets are relative to the start of the measure.
             if (!part.directions.empty()) {
                 for (const musicxmloutput::MusicXmlDirection &direction : part.directions.at(i)) {
-                    musicxmloutput::WriteMusicXmlDirection(measureNode, direction, divisions);
+                    musicxmloutput::WriteMusicXmlDirection(measureNode, direction, divisions, idWriter);
                 }
             }
             if (multiRest && firstPart) {
-                musicxmloutput::WriteMusicXmlMultiRest(measureNode.append_child("attributes"), *multiRest);
+                musicxmloutput::WriteMusicXmlMultiRest(measureNode.append_child("attributes"), *multiRest, idWriter);
             }
-            musicxmloutput::WriteMusicXmlMeasureVoices(measureNode, planned, tickScale, noteControls);
+            musicxmloutput::WriteMusicXmlMeasureVoices(measureNode, planned, tickScale, noteControls, idWriter);
             pugi::xml_node finalMeasure = measureNode;
             const int count = multiRest ? multiRest->GetNum() : 1;
             for (int offset = 1; offset < count; ++offset) {
                 finalMeasure = partNode.append_child("measure");
                 finalMeasure.append_attribute("number")
                     = musicxmloutput::GetMusicXmlMeasureNumber(*measure, logicalNumber, offset).c_str();
-                musicxmloutput::WriteMusicXmlMeasureVoices(finalMeasure, planned, tickScale, noteControls);
+                musicxmloutput::WriteMusicXmlMeasureVoices(finalMeasure, planned, tickScale, noteControls, idWriter);
             }
             logicalNumber += count;
-            musicxmloutput::WriteMusicXmlBarline(finalMeasure, barlines.right, fermatas.right, "right");
+            musicxmloutput::WriteMusicXmlBarline(finalMeasure, barlines.right, fermatas.right, "right", idWriter);
             if (firstPart) {
                 const MNum *mNum = vrv_cast<const MNum *>(measure->GetFirst(MNUM));
                 const Fraction expectedDuration = musicxmloutput::GetMusicXmlMeasureMeter(part, i, 0).GetDuration();
