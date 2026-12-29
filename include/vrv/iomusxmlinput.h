@@ -536,6 +536,7 @@ private:
     ///@{
     void OpenTie(Note *note, Tie *tie, int layerNum);
     void CloseTie(Note *note, int layerNum);
+    void OpenBeamSpan(Measure *measure, Staff *staff, Layer *layer, LayerElement *element);
     void CloseBeamSpan(Staff *staff, Layer *layer, LayerElement *element);
     void MatchTies(bool matchLayers);
     bool MatchTieNotes(const Note *start, const Note *end) const;

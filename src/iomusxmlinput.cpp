@@ -659,6 +659,14 @@ bool MusicXmlInput::MatchTieNotes(const Note *start, const Note *end) const
     return start->IsEnharmonicWith(end);
 }
 
+void MusicXmlInput::OpenBeamSpan(Measure *measure, Staff *staff, Layer *layer, LayerElement *element)
+{
+    BeamSpan *beamSpan = new BeamSpan();
+    beamSpan->SetStartid("#" + element->GetID());
+    m_controlElements.push_back({ m_measureCounts.at(measure), beamSpan });
+    m_beamspanStack.push_back({ beamSpan, { staff->GetN(), layer->GetN() } });
+}
+
 void MusicXmlInput::CloseBeamSpan(Staff *staff, Layer *layer, LayerElement *element)
 {
     for (auto riter = m_beamspanStack.rbegin(); riter != m_beamspanStack.rend(); ++riter) {
@@ -3260,6 +3268,9 @@ void MusicXmlInput::ReadMusicXmlNote(
                 this->AddLayerElement(layer, rest, duration);
             }
         }
+
+        // beamspan
+        if (!readBeamsAndTuplets && !isTablature) this->OpenBeamSpan(measure, staff, layer, element);
     }
     else {
         note = new Note();
@@ -3530,12 +3541,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         }
 
         // beamspan
-        if (!readBeamsAndTuplets) {
-            BeamSpan *meiBeamSpan = new BeamSpan();
-            meiBeamSpan->SetStartid("#" + element->GetID());
-            m_controlElements.push_back({ m_measureCounts.at(measure), meiBeamSpan });
-            m_beamspanStack.push_back({ meiBeamSpan, { staff->GetN(), layer->GetN() } });
-        }
+        if (!readBeamsAndTuplets) this->OpenBeamSpan(measure, staff, layer, element);
 
         // verse / syl
         // In MusicXML, the last note of an extender is marked with <extend type="stop"/>. In MEI, an extender is ended
@@ -4504,11 +4510,6 @@ bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(
 /// contain the other: the tuplet either started before the beam and stops within it, or starts within it and goes on.
 bool MusicXmlInput::IsBeamCrossingTuplet(const pugi::xml_node &node, Layer *layer) const
 {
-    // Beams starting on a rest cannot be read as a beamSpan
-    if (node.child("grace") || node.child("rest")) {
-        return false;
-    }
-
     std::set<int> openBefore; // The numbers of the tuplets that start before the beam
     if (m_elementStackMap.contains(layer)) {
         for (const LayerElement *element : m_elementStackMap.at(layer)) {
