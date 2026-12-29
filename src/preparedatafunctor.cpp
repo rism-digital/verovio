@@ -2098,7 +2098,7 @@ ArrayOfObjects PrepareBeamSpanElementsFunctor::GetBeamSpanElementList(
     BeamSpan *beamSpan, Layer *layer, const Staff *staff) const
 {
     // find all elements between startId and endId of the beamSpan
-    ClassIdsComparison classIds({ NOTE, CHORD });
+    ClassIdsComparison classIds({ NOTE, CHORD, REST });
     ListOfObjects objects;
     layer->FindAllDescendantsBetween(&objects, &classIds, beamSpan->GetStart(), beamSpan->GetEnd(), true, 3);
     // To make sure that notes from tuplets and btrems are included, lookup for decendants is done up to depth of 3.
@@ -2131,7 +2131,7 @@ ArrayOfObjects PrepareBeamSpanElementsFunctor::GetBeamSpanElementList(
         if (!nextStaffLayer) break;
 
         // find all elements between startId and endId of the beamSpan
-        ClassIdsComparison classIds({ NOTE, CHORD });
+        ClassIdsComparison classIds({ NOTE, CHORD, REST });
         ListOfObjects nextLayerObjects;
         // pass NULL as starting element to add all elements until end is reached
         if (endMeasure == nextMeasure) {
