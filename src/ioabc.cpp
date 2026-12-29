@@ -148,7 +148,8 @@ void ABCInput::ParseABC(std::istream &infile)
         else if (abcLine.at(0) == '%')
             // skipping comments and stylesheet directives
             continue;
-        else if ((abcLine.length() >= 3) && (abcLine.at(1) == ':') && (abcLine.at(0) != '|')) {
+        else if ((abcLine.length() >= 3) && (abcLine.at(1) == ':') && (abcLine.at(0) != '|')
+            && (abcLine.at(0) != ':')) {
             if (abcLine.at(0) != 'K') {
                 this->ReadInformationField(abcLine.at(0), abcLine.substr(2));
             }
@@ -191,8 +192,18 @@ void ABCInput::ParseABC(std::istream &infile)
 int ABCInput::SetBarLine(const std::string &musicCode, int i)
 {
     data_BARRENDITION barLine = BARRENDITION_NONE;
-    if (i >= 1 && musicCode.at(i - 1) == ':')
+    if (musicCode.at(i) == ':') {
+        barLine = BARRENDITION_rptboth;
+        ++i;
+    }
+    else if (i >= 1 && musicCode.at(i - 1) == ':') {
         barLine = BARRENDITION_rptend;
+        // ":|:" is the same as "::"
+        if (musicCode.compare(i + 1, 1, ":") == 0) {
+            barLine = BARRENDITION_rptboth;
+            ++i;
+        }
+    }
     else if (i + 1 < (int)musicCode.length()) {
         switch (musicCode.at(i + 1)) {
             case ':':
@@ -1756,8 +1767,10 @@ void ABCInput::ReadMusicCode(const std::string &musicCode, Section *section)
             sysBreak = false;
         }
 
-        // barLine
-        else if (musicCode.at(i) == '|') {
+        // barLine, including "::" but not the colons of "|::" and "::|"
+        else if (musicCode.at(i) == '|'
+            || (musicCode.compare(i, 2, "::") == 0 && (i == 0 || musicCode.at(i - 1) != ':')
+                && musicCode.find_first_of(":|", i + 2) != static_cast<size_t>(i + 2))) {
             // add stacked elements to layer
             this->AddLayerElement();
             i = SetBarLine(musicCode, i);
