@@ -419,6 +419,11 @@ private:
     void ProcessClefChangeQueue(Section *section);
 
     /**
+     * Add the key changes of each staff to the scoreDef before the corresponding measure
+     */
+    void ProcessKeyChanges(Section *section);
+
+    /**
      * Find the measure created for a given measure count (document position within the part).
      * Measure numbers are not unique, so control elements and clef changes resolve their
      * measure by count instead.
@@ -763,6 +768,8 @@ private:
     std::map<std::string, std::vector<musicxml::Accidental>> m_alterAccids;
     /* the pitches altered by the current key signature, by staff number */
     std::map<int, std::set<data_PITCHNAME>> m_keyAlteredPitches;
+    /* key changes after the first measure, by measure index and staff @n */
+    std::map<int, std::map<int, KeySig *>> m_keyChanges;
     /* A flag indicating we had a clef change */
     int m_clefChanged = 0;
 

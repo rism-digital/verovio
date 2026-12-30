@@ -265,6 +265,58 @@ void MusicXmlInput::ProcessClefChangeQueue(Section *section)
     }
 }
 
+void MusicXmlInput::ProcessKeyChanges(Section *section)
+{
+    assert(section);
+
+    for (auto &[measureIndex, keySigs] : m_keyChanges) {
+        Measure *measure = this->FindMeasureByCount(measureIndex);
+        if (!measure) {
+            for (auto &[staffN, keySig] : keySigs) delete keySig;
+            continue;
+        }
+        // add the key signatures to the scoreDef just before the measure (e.g., with a time change), or to a new one
+        ScoreDef *scoreDef = NULL;
+        Object *previous = section->GetPrevious(measure);
+        if (!previous || !previous->Is(SCOREDEF)) {
+            scoreDef = new ScoreDef();
+            section->InsertBefore(measure, scoreDef);
+        }
+        else {
+            scoreDef = vrv_cast<ScoreDef *>(previous);
+        }
+        // the same key on all the staves remains a key signature of the scoreDef
+        KeySig *firstKeySig = keySigs.begin()->second;
+        bool isSameKey = (static_cast<int>(keySigs.size()) == measure->GetChildCount(STAFF));
+        if (isSameKey && (keySigs.size() > 1)) {
+            for (auto &[staffN, keySig] : keySigs) {
+                if ((keySig->GetSig() != firstKeySig->GetSig()) || (keySig->GetMode() != firstKeySig->GetMode())
+                    || (keySig->GetVisible() != firstKeySig->GetVisible())
+                    || (keySig->GetCancelaccid() != firstKeySig->GetCancelaccid()) || keySig->GetChildCount()) {
+                    isSameKey = false;
+                    break;
+                }
+            }
+        }
+        if (isSameKey) {
+            scoreDef->AddChild(firstKeySig);
+            for (auto &[staffN, keySig] : keySigs) {
+                if (keySig != firstKeySig) delete keySig;
+            }
+            continue;
+        }
+        StaffGrp *staffGrp = new StaffGrp();
+        for (auto &[staffN, keySig] : keySigs) {
+            StaffDef *staffDef = new StaffDef();
+            staffDef->SetN(staffN);
+            staffDef->AddChild(keySig);
+            staffGrp->AddChild(staffDef);
+        }
+        scoreDef->AddChild(staffGrp);
+    }
+    m_keyChanges.clear();
+}
+
 void MusicXmlInput::AddClefs(Measure *measure, const musicxml::ClefChange &clefChange)
 {
     // For both measure and staff make sure that corresponding staff/layer is actually a child of it
@@ -1174,6 +1226,7 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
     // here we could check that there is only one staffGrp left in m_staffGrpStack
 
     this->ProcessClefChangeQueue(section);
+    this->ProcessKeyChanges(section);
 
     Measure *measure = NULL;
     int measureCount = -1;
@@ -2192,6 +2245,10 @@ void MusicXmlInput::ReadMusicXmlAttributes(pugi::xml_node node, Section *section
     }
 
     // keep track of the pitches altered by key changes, a key without number applies to all staves
+    // a key change after the first measure applies only to the staves of its part (e.g., transposing instruments or
+    // percussion keep their own key): keep the first one of each staff and add it to the scoreDef before the measure
+    // once all the parts are read (see ProcessKeyChanges)
+    const int measureIndex = m_measureCounts.at(measure);
     for (pugi::xml_node keyNode : node.children("key")) {
         const int keyStaffNum = keyNode.attribute("number").as_int();
         for (int i = 0; i < measure->GetChildCount(STAFF); ++i) {
@@ -2199,14 +2256,17 @@ void MusicXmlInput::ReadMusicXmlAttributes(pugi::xml_node node, Section *section
             Staff *staff = vrv_cast<Staff *>(measure->GetChild(i, STAFF));
             assert(staff);
             m_keyAlteredPitches[staff->GetN()] = ConvertKeyAlteredPitches(keyNode);
+            if ((measureIndex > 0) && !m_keyChanges[measureIndex].contains(staff->GetN())) {
+                m_keyChanges[measureIndex][staff->GetN()] = ConvertKey(keyNode);
+            }
         }
     }
 
     // key and time change
-    pugi::xml_node key = node.child("key");
+    pugi::xml_node key = (measureIndex > 0) ? pugi::xml_node() : node.child("key");
     pugi::xml_node time = node.child("time");
 
-    // for now only read first key change in first part and update scoreDef
+    // for now only read the first time change (and the initial key) in first part and update scoreDef
     if ((key || time || divisionChange) && node.select_node("ancestor::part[not(preceding-sibling::part)]")
         && !node.select_node("preceding-sibling::attributes/key")) {
         ScoreDef *scoreDef = GetOrCreateLastScoreDef(section);
