@@ -2063,6 +2063,18 @@ FunctorCode PrepareBeamSpanElementsFunctor::VisitBeamSpan(BeamSpan *beamSpan)
     ArrayOfObjects beamedElements
         = beamSpan->HasPlist() ? beamSpan->GetRefs() : this->GetBeamSpanElementList(beamSpan, layer, staff);
 
+    beamedElements.erase(
+        std::remove_if(beamedElements.begin(), beamedElements.end(), [&](Object *object) {
+            LayerElement *layerElement = vrv_cast<LayerElement *>(object);
+            if (!layerElement || !layerElement->GetDurationInterface()) {
+                LogWarning("beamSpan '{}' references unsupported element '{}'", beamSpan->GetID(),
+                    object->GetID());
+                return true;
+            }
+            return false;
+        }),
+        beamedElements.end());
+
     beamSpan->SetBeamedElements(beamedElements);
 
     if (beamedElements.empty()) return FUNCTOR_SIBLINGS;
