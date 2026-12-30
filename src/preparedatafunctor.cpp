@@ -2063,6 +2063,11 @@ FunctorCode PrepareBeamSpanElementsFunctor::VisitBeamSpan(BeamSpan *beamSpan)
     ArrayOfObjects beamedElements
         = beamSpan->HasPlist() ? beamSpan->GetRefs() : this->GetBeamSpanElementList(beamSpan, layer, staff);
 
+    beamedElements.erase(
+        std::remove_if(beamedElements.begin(), beamedElements.end(),
+            [&](Object *object) { return (!object->IsLayerElement() || !object->HasInterface(INTERFACE_DURATION)); }),
+        beamedElements.end());
+
     beamSpan->SetBeamedElements(beamedElements);
 
     if (beamedElements.empty()) return FUNCTOR_SIBLINGS;
