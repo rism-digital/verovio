@@ -276,10 +276,14 @@ void MusicXmlInput::ProcessKeyChanges(Section *section)
             continue;
         }
         // add the key signatures to the scoreDef just before the measure (e.g., with a time change), or to a new one
-        ScoreDef *scoreDef = vrv_cast<ScoreDef *>(section->GetPrevious(measure));
-        if (!scoreDef || !scoreDef->Is(SCOREDEF)) {
+        ScoreDef *scoreDef = NULL;
+        Object *previous = section->GetPrevious(measure);
+        if (!previous || !previous->Is(SCOREDEF)) {
             scoreDef = new ScoreDef();
             section->InsertBefore(measure, scoreDef);
+        }
+        else {
+            scoreDef = vrv_cast<ScoreDef *>(previous);
         }
         // the same key on all the staves remains a key signature of the scoreDef
         KeySig *firstKeySig = keySigs.begin()->second;
