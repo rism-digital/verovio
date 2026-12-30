@@ -2065,14 +2065,7 @@ FunctorCode PrepareBeamSpanElementsFunctor::VisitBeamSpan(BeamSpan *beamSpan)
 
     beamedElements.erase(
         std::remove_if(beamedElements.begin(), beamedElements.end(),
-            [&](Object *object) {
-                LayerElement *layerElement = vrv_cast<LayerElement *>(object);
-                if (!layerElement || !layerElement->GetDurationInterface()) {
-                    LogWarning("beamSpan '{}' references unsupported element '{}'", beamSpan->GetID(), object->GetID());
-                    return true;
-                }
-                return false;
-            }),
+            [&](Object *object) { return (!object->IsLayerElement() || !object->HasInterface(INTERFACE_DURATION)); }),
         beamedElements.end());
 
     beamSpan->SetBeamedElements(beamedElements);
