@@ -21,6 +21,9 @@ Read the relevant implementation and these references before making changes:
 
 Use the checked-in configuration and code for exact paths and commands; the reference book can describe older layouts.
 Contributions normally target `develop`. Do not open issues, publish reviews, or create PRs unless asked.
+Verovio does not try to fix data on import. Pull requests that address handling of malformed files will likely be refused.
+This includes MusicXML files that can be valid but have a semantic structure musically not meaningful or not likely to
+appear in real examples. 
 
 ## Code map
 
