@@ -2,37 +2,30 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
-			"label": "prepare_build",
+			"label": "cmake: configure",
 			"type": "shell",
-			"command": "mkdir -p ${workspaceFolder}/build",
+			"command": "cmake",
+			"args": [
+				"-S",
+				"${workspaceFolder}/cmake",
+				"-B",
+				"${workspaceFolder}/build/cli",
+				"-DCMAKE_BUILD_TYPE=Debug"
+			],
 			"problemMatcher": []
 		},
 		{
-			"label": "cmake",
+			"label": "cmake: build",
 			"type": "shell",
-			"options": {
-				"cwd": "${workspaceRoot}/build"
-			},
-			"dependsOn": [
-				"prepare_build"
-			],
 			"command": "cmake",
 			"args": [
-				"${workspaceRoot}/cmake"
-			]
-		},
-		{
-			"label": "make",
-			"type": "shell",
-			"command": "make",
-			"args": [
-				"--jobs=8"
+				"--build",
+				"${workspaceFolder}/build/cli",
+				"--parallel",
+				"2"
 			],
-			"options": {
-				"cwd": "${workspaceRoot}/build"
-			},
 			"dependsOn": [
-				"cmake"
+				"cmake: configure"
 			],
 			"problemMatcher": [
 				"$gcc"
@@ -41,6 +34,6 @@
 				"kind": "build",
 				"isDefault": true
 			}
-		},
+		}
 	]
 }
