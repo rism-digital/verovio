@@ -406,7 +406,8 @@ private:
     void ReadMusicXmlNote(pugi::xml_node, Measure *measure, const short int staffOffset, Section *section);
     void ReadMusicXmlPrint(pugi::xml_node, Section *section);
     void ReadMusicXmlSound(pugi::xml_node, Measure *measure, Section *section);
-    bool ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Layer *layer, bool isChord);
+    bool ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Layer *layer, bool isChord, bool isTablature);
+    bool IsBeamCrossingTuplet(const pugi::xml_node &node, Layer *layer) const;
     void ReadMusicXmlTupletStart(const pugi::xml_node &node, const pugi::xml_node &tupletStart, Layer *layer);
     void ReadMusicXmlBeamStart(const pugi::xml_node &node, const pugi::xml_node &beamStart, Layer *layer);
     void ReadMusicXMLMeterSig(const pugi::xml_node &node, Object *parent);
@@ -540,6 +541,7 @@ private:
     ///@{
     void OpenTie(Note *note, Tie *tie, int layerNum);
     void CloseTie(Note *note, int layerNum);
+    void OpenBeamSpan(Measure *measure, Staff *staff, Layer *layer, LayerElement *element);
     void CloseBeamSpan(Staff *staff, Layer *layer, LayerElement *element);
     void MatchTies(bool matchLayers);
     bool MatchTieNotes(const Note *start, const Note *end) const;
