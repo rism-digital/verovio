@@ -111,7 +111,7 @@ void Doc::Reset()
     this->ResetToSerialization();
 
     m_isCastOff = false;
-    m_castOffIDCounter.reset();
+    m_castOffIDRanges.clear();
 }
 
 void Doc::ResetToSerialization()
@@ -885,16 +885,7 @@ void Doc::CastOffDocBase(bool useSb, bool usePb, bool smart)
         unCastOffPage->LayOutHorizontallyWithCache();
     }
 
-    // With deterministic IDs, give what the cast-off creates the same IDs each time
-    if (m_options->m_xmlIdChecksum.GetValue() || (m_options->m_xmlIdSeed.GetValue() != 0)) {
-        if (m_castOffIDCounter) {
-            Object::SetIDCounter(*m_castOffIDCounter);
-        }
-        else {
-            m_castOffIDCounter = Object::GetIDCounter();
-        }
-    }
-
+    LayoutIDScope layoutIDs(m_castOffIDRanges, this->HasDeterministicIDs());
     Page *castOffSinglePage = new Page();
 
     System *leftoverSystem = NULL;
@@ -1030,6 +1021,7 @@ void Doc::CastOffEncodingDoc()
     pages->DetachChild(0);
     assert(unCastOffPage && !unCastOffPage->GetParent());
 
+    LayoutIDScope layoutIDs(m_castOffIDRanges, this->HasDeterministicIDs());
     Page *castOffFirstPage = new Page();
     pages->AddChild(castOffFirstPage);
 

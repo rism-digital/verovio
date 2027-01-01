@@ -580,6 +580,11 @@ public:
     ///@}
 
 private:
+    bool HasDeterministicIDs() const
+    {
+        return m_options->m_xmlIdChecksum.GetValue() || (m_options->m_xmlIdSeed.GetValue() != 0);
+    }
+
     /**
      * Calculates the music font size according to the m_interlDefin reference value.
      */
@@ -695,9 +700,9 @@ private:
     bool m_isCastOff;
 
     /**
-     * The ID counter at the first cast-off, which each later cast-off starts from (deterministic IDs only)
+     * Counter ranges reserved for deterministic cast-off IDs.
      */
-    std::optional<uint32_t> m_castOffIDCounter;
+    std::vector<IDRange> m_castOffIDRanges;
 
     /**
      * A flag indicating the focus status (unset, set, used)

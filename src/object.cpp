@@ -67,6 +67,7 @@ namespace vrv {
 
 thread_local unsigned long Object::s_objectCounter = 0;
 thread_local uint32_t Object::s_xmlIDCounter = 0;
+thread_local Object::LayoutIDScope *Object::s_layoutIDScope = NULL;
 
 Object::Object() : BoundingBox()
 {
@@ -848,11 +849,44 @@ int Object::DeleteChildrenByComparison(Comparison *comparison)
     return count;
 }
 
+Object::LayoutIDScope::LayoutIDScope(std::vector<IDRange> &ranges, bool deterministic)
+    : m_previous(s_layoutIDScope), m_ranges(ranges)
+{
+    s_layoutIDScope = deterministic ? this : NULL;
+}
+
+Object::LayoutIDScope::~LayoutIDScope()
+{
+    s_layoutIDScope = m_previous;
+}
+
+uint32_t Object::LayoutIDScope::NextCounter()
+{
+    if (m_rangeIndex < m_ranges.size()) {
+        const IDRange &range = m_ranges[m_rangeIndex];
+        const uint32_t counter = range.first + m_offset;
+        if (++m_offset == range.count) {
+            ++m_rangeIndex;
+            m_offset = 0;
+        }
+        return counter;
+    }
+
+    // Start a new range if edits or other operations have used IDs since the last cast-off.
+    if (m_ranges.empty() || (m_ranges.back().first + m_ranges.back().count != s_xmlIDCounter)) {
+        m_ranges.push_back({ s_xmlIDCounter, 0 });
+        // Only replay this range on subsequent cast-offs.
+        m_rangeIndex = m_ranges.size();
+    }
+    ++m_ranges.back().count;
+    return s_xmlIDCounter++;
+}
+
 void Object::GenerateID()
 {
-    // A random letter from a-z
-    char letter = 'a' + (s_xmlIDCounter % 26);
-    m_id = letter + Object::GenerateHashID();
+    const uint32_t counter = s_layoutIDScope ? s_layoutIDScope->NextCounter() : s_xmlIDCounter++;
+    const char letter = 'a' + (counter % 26);
+    m_id = letter + Object::EncodeIDCounter(counter);
 }
 
 void Object::ResetID()
@@ -1318,9 +1352,13 @@ void Object::SeedID(uint32_t seed)
 
 std::string Object::GenerateHashID()
 {
-    uint32_t nr = Object::Hash(++s_xmlIDCounter);
+    return Object::EncodeIDCounter(s_xmlIDCounter++);
+}
 
-    return BaseEncodeInt(nr, 36);
+std::string Object::EncodeIDCounter(uint32_t counter)
+{
+    // Historically the letter uses the counter before incrementing and the hash uses the next value.
+    return BaseEncodeInt(Object::Hash(counter + 1), 36);
 }
 
 uint32_t Object::Hash(uint32_t number, bool reverse)

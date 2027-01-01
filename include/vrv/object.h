@@ -17,6 +17,7 @@
 #include <shared_mutex>
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 //----------------------------------------------------------------------------
 
@@ -786,7 +787,7 @@ public:
     static void SeedID(uint32_t seed = 0);
 
     /**
-     * @name Get and set the counter the next ID is generated from
+     * @name Get and set the counter for new IDs
      */
     ///@{
     static uint32_t GetIDCounter() { return s_xmlIDCounter; }
@@ -803,6 +804,32 @@ public:
      * Return true if left appears before right in preorder traversal
      */
     static bool IsPreOrdered(const Object *left, const Object *right);
+
+protected:
+    struct IDRange {
+        uint32_t first;
+        uint32_t count;
+    };
+
+    /**
+     * Replay only the IDs allocated by previous cast-offs of this document.
+     * New IDs always come from the shared counter.
+     */
+    class LayoutIDScope {
+    public:
+        LayoutIDScope(std::vector<IDRange> &ranges, bool deterministic);
+        ~LayoutIDScope();
+        LayoutIDScope(const LayoutIDScope &) = delete;
+        LayoutIDScope &operator=(const LayoutIDScope &) = delete;
+
+        uint32_t NextCounter();
+
+    private:
+        LayoutIDScope *m_previous;
+        std::vector<IDRange> &m_ranges;
+        size_t m_rangeIndex = 0;
+        uint32_t m_offset = 0;
+    };
 
 private:
     /**
@@ -822,6 +849,8 @@ private:
     bool SkipChildren(bool visibleOnly) const;
     bool FiltersApply(const Filters *filters, Object *object) const;
     ///@}
+
+    static std::string EncodeIDCounter(uint32_t counter);
 
 public:
     /**
@@ -929,6 +958,7 @@ private:
      * XML id counter
      */
     static thread_local uint32_t s_xmlIDCounter;
+    static thread_local LayoutIDScope *s_layoutIDScope;
 };
 
 //----------------------------------------------------------------------------
