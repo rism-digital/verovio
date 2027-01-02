@@ -2063,6 +2063,9 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
             const int multiRestLength = multiRestNode.text().as_int();
             const std::string symbols = multiRestNode.attribute("use-symbols").as_string();
             MultiRest *multiRest = new MultiRest;
+            if (multiRestNode.parent().attribute("id")) {
+                multiRest->SetID(multiRestNode.parent().attribute("id").as_string());
+            }
             if (symbols == "no") {
                 // default by MusicXML specification
                 multiRest->SetBlock(BOOLEAN_true);
@@ -2579,6 +2582,9 @@ void MusicXmlInput::ReadMusicXmlDirection(
         else {
             Dir *dir = new Dir();
             if (words.size() == 1) {
+                if (words.first().node().attribute("id")) {
+                    dir->SetID(words.first().node().attribute("id").as_string());
+                }
                 dir->SetLang(words.first().node().attribute("xml:lang").as_string());
             }
             dir->SetPlace(place(
@@ -2651,6 +2657,9 @@ void MusicXmlInput::ReadMusicXmlDirection(
         dynamics.sort();
 
         Dynam *dynam = new Dynam();
+        if (dynamics.size() == 1 && dynamics.first().node().attribute("id")) {
+            dynam->SetID(dynamics.first().node().attribute("id").as_string());
+        }
         dynam->SetPlace(place(
             node.select_node(containsWords ? "direction-type/*[self::dynamics or self::words][@default-y]"
                                            : "direction-type/dynamics[@default-y]")
@@ -2956,6 +2965,16 @@ void MusicXmlInput::ReadMusicXmlDirection(
     // Tempo
     if (containsTempo) {
         Tempo *tempo = new Tempo();
+        const pugi::xpath_node allMetronome = node.select_node("direction-type/metronome");
+        if (!directionId.empty()) {
+            tempo->SetID(directionId);
+        }
+        else if (!allMetronome && (words.size() == 1) && words.first().node().attribute("id")) {
+            tempo->SetID(words.first().node().attribute("id").as_string());
+        }
+        else if (allMetronome && allMetronome.node().attribute("id") && words.empty()) {
+            tempo->SetID(allMetronome.node().attribute("id").as_string());
+        }
         if (!words.empty()) {
             const std::string lang = words.first().node().attribute("xml:lang")
                 ? words.first().node().attribute("xml:lang").as_string()
@@ -3637,6 +3656,7 @@ void MusicXmlInput::ReadMusicXmlNote(
             if (extendStop) m_pendingExtenderStops[{ staff->GetN(), layer->GetN() }].insert(lyricNumber);
             if (!lyric.child("text")) continue;
             Verse *verse = new Verse();
+            if (lyric.attribute("id")) verse->SetID(lyric.attribute("id").as_string());
             verse->SetColor(lyric.attribute("color").as_string());
             verse->SetPlace(this->InferPlace(lyric, lyric, staff->GetN()));
             verse->SetLabel(lyric.attribute("name").as_string());
@@ -3926,6 +3946,10 @@ void MusicXmlInput::ReadMusicXmlNote(
             breath->AttPlacementRelStaff::StrToStaffrel(xmlBreath.node().attribute("placement").as_string()));
         breath->SetColor(xmlBreath.node().attribute("color").as_string());
         breath->SetTstamp((double)(m_durTotal + duration) * (double)m_meterUnit / (double)(4 * m_ppq) + 0.9);
+        const pugi::xml_node articulations = xmlBreath.node().parent();
+        if (articulations.attribute("id") && !xmlBreath.node().previous_sibling() && !xmlBreath.node().next_sibling()) {
+            breath->SetID(articulations.attribute("id").as_string());
+        }
     }
 
     // caesura
@@ -3938,6 +3962,11 @@ void MusicXmlInput::ReadMusicXmlNote(
             caesura->AttPlacementRelStaff::StrToStaffrel(xmlCaesura.node().attribute("placement").as_string()));
         caesura->SetColor(xmlCaesura.node().attribute("color").as_string());
         caesura->SetTstamp((double)(m_durTotal + duration) * (double)m_meterUnit / (double)(4 * m_ppq) + 0.9);
+        const pugi::xml_node articulations = xmlCaesura.node().parent();
+        if (articulations.attribute("id") && !xmlCaesura.node().previous_sibling()
+            && !xmlCaesura.node().next_sibling()) {
+            caesura->SetID(articulations.attribute("id").as_string());
+        }
     }
 
     // add duration to measure time
@@ -4008,10 +4037,15 @@ void MusicXmlInput::ReadMusicXmlNote(
         }
     }
 
+    // Keep track of assigned <ornaments> IDs so a container with multiple symbols never duplicates an xml:id.
+    std::set<std::string> assignedOrnamentIds;
+
     // mordents
     pugi::xpath_node xmlMordent = notations.node().select_node("ornaments/*[contains(name(), 'mordent')]");
     if (xmlMordent) {
         Mordent *mordent = new Mordent();
+        const std::string ornamentId = xmlMordent.node().parent().attribute("id").as_string();
+        if (!ornamentId.empty() && assignedOrnamentIds.insert(ornamentId).second) mordent->SetID(ornamentId);
         m_controlElements.push_back({ m_measureCounts.at(measure), mordent });
         mordent->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         mordent->SetStartid(m_ID);
@@ -4065,6 +4099,8 @@ void MusicXmlInput::ReadMusicXmlNote(
         = notations.node().select_node("ornaments/*[contains(name(), 'schleifer') or contains(name(), 'haydn')]");
     if (xmlExtOrnament) {
         Mordent *mordent = new Mordent();
+        const std::string ornamentId = xmlExtOrnament.node().parent().attribute("id").as_string();
+        if (!ornamentId.empty() && assignedOrnamentIds.insert(ornamentId).second) mordent->SetID(ornamentId);
         m_controlElements.push_back({ m_measureCounts.at(measure), mordent });
         mordent->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         mordent->SetStartid(m_ID);
@@ -4083,6 +4119,9 @@ void MusicXmlInput::ReadMusicXmlNote(
     pugi::xpath_node xmlTrillLine = notations.node().select_node("ornaments/wavy-line[@type='start']");
     if (xmlTrill || xmlTrillLine) {
         Trill *trill = new Trill();
+        const pugi::xml_node trillNode = xmlTrill ? xmlTrill.node() : xmlTrillLine.node();
+        const std::string ornamentId = trillNode.parent().attribute("id").as_string();
+        if (!ornamentId.empty() && assignedOrnamentIds.insert(ornamentId).second) trill->SetID(ornamentId);
         m_controlElements.push_back({ m_measureCounts.at(measure), trill });
         trill->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         trill->SetStartid(m_ID);
@@ -4134,6 +4173,8 @@ void MusicXmlInput::ReadMusicXmlNote(
     pugi::xpath_node xmlTurn = notations.node().select_node("ornaments/*[contains(name(), 'turn')]");
     if (xmlTurn) {
         Turn *turn = new Turn();
+        const std::string ornamentId = xmlTurn.node().parent().attribute("id").as_string();
+        if (!ornamentId.empty() && assignedOrnamentIds.insert(ornamentId).second) turn->SetID(ornamentId);
         m_controlElements.push_back({ m_measureCounts.at(measure), turn });
         turn->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         turn->SetStartid(m_ID);
@@ -4619,6 +4660,7 @@ void MusicXmlInput::ReadMusicXmlTupletStart(const pugi::xml_node &node, const pu
     if (!tupletStart) return;
 
     Tuplet *tuplet = new Tuplet();
+    if (tupletStart.attribute("id")) tuplet->SetID(tupletStart.attribute("id").as_string());
     this->AddLayerElement(layer, tuplet);
     m_elementStackMap.at(layer).push_back(tuplet);
     m_openTupletNumbers.emplace(tuplet, tupletStart.attribute("number").as_int(1));

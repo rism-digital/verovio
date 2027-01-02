@@ -106,7 +106,7 @@ def run_musicxml_export_tests(toolkit, fixtures, output_dir, shortlist, schema_p
         schema = etree.XMLSchema(etree.parse(schema_path, etree.XMLParser(no_network=True)))
 
     toolkit.resetOptions()
-    toolkit.setOptions({"breaks": "none", "adjustPageHeight": True})
+    toolkit.setOptions({"breaks": "none", "adjustPageHeight": True, "removeIds": True})
     try:
         for source in selected:
             print(f"Evaluating MusicXML export fixture {source.name}")
