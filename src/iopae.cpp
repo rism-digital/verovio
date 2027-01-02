@@ -4222,6 +4222,7 @@ bool PAEInput::ConvertTuplet()
                 continue;
             }
             isNumPart = false;
+            tupletNumStr.clear();
             tuplet = new Tuplet();
             tuplet->SetNumbase(2);
             token->m_object = tuplet;
@@ -4237,6 +4238,7 @@ bool PAEInput::ConvertTuplet()
             token->m_object = tuplet;
             token->m_char = pae::CONTAINER_END;
             tuplet->SetNum(GetNum(tupletNumStr));
+            tupletNumStr.clear();
             isNumPart = false;
             tuplet = NULL;
         }
@@ -4257,6 +4259,7 @@ bool PAEInput::ConvertTuplet()
                 if (m_pedanticMode) return false;
                 token = m_pae.insert(token, pae::Token(pae::CONTAINER_END, pae::UNKOWN_POS, tuplet));
                 tuplet->SetNum(GetNum(tupletNumStr));
+                tupletNumStr.clear();
                 isNumPart = false;
                 tuplet = NULL;
             }
