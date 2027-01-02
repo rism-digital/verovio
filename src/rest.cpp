@@ -19,6 +19,7 @@
 #include "elementpart.h"
 #include "fermata.h"
 #include "findlayerelementsfunctor.h"
+#include "glyph.h"
 #include "layer.h"
 #include "smufl.h"
 #include "staff.h"
@@ -355,15 +356,16 @@ bool Rest::DetermineRestPosition(const Staff *staff, const Layer *layer, bool &i
 
     const LayerElement *firstElement = NULL;
     std::set<int> layers;
+    bool hasNotes = false;
     for (const Object *element : elements) {
         const LayerElement *layerElement = vrv_cast<const LayerElement *>(element);
         layers.insert(layerElement->GetAlignmentLayerN());
         if (!firstElement) firstElement = layerElement;
+        if (layerElement->IsAnyOf(std::array{ CHORD, NOTE })) hasNotes = true;
     }
 
     if (!firstElement) return false;
 
-    // handle rest positioning for 2 layers. 3 layers and more are much more complex to solve
     if (layers.size() == 1) {
         if (m_crossStaff) {
             isTopLayer = staff->GetN() < m_crossStaff->GetN();
@@ -381,7 +383,87 @@ bool Rest::DetermineRestPosition(const Staff *staff, const Layer *layer, bool &i
         }
         return true;
     }
+
+    // With more layers, only a rest in the top one has a side of its own. If all layers have rests, they stay in the
+    // middle and share one. Layers from another staff have a negative number and can't be compared.
+    isTopLayer = hasNotes && !m_crossStaff && (*layers.begin() > 0) && (layer->GetN() < *layers.begin());
+    return isTopLayer;
+}
+
+std::pair<double, double> Rest::GetVerticalExtent(int location) const
+{
+    const Resources *resources = this->GetDocResources();
+    const Glyph *glyph = resources ? resources->GetGlyph(this->GetRestGlyph()) : NULL;
+    if (!glyph) return { location, location };
+
+    int x, y, width, height;
+    glyph->GetBoundingBox(x, y, width, height);
+    // A staff is one em high, which is 8 locations
+    const double locationsPerUnit = 8.0 / glyph->GetUnitsPerEm();
+    return { location + y * locationsPerUnit, location + (y + height) * locationsPerUnit };
+}
+
+bool Rest::CoversOtherLayers(const Layer *layer, int location, bool includeStems) const
+{
+    if (!layer || !this->GetAlignment()) return false;
+
+    const auto [bottom, top] = this->GetVerticalExtent(location);
+
+    // A note reaches one location up and down, and a stem about seven
+    auto coversNote = [&, bottom = bottom, top = top](const Note *note, const LayerElement *element) {
+        if (note->GetVisible() == BOOLEAN_false) return false;
+        const AttStems *stems = dynamic_cast<const AttStems *>(element);
+        const data_STEMDIRECTION stemDir = (includeStems && stems) ? stems->GetStemDir() : STEMDIRECTION_NONE;
+        const Layer *noteLayer = vrv_cast<const Layer *>(element->GetFirstAncestor(LAYER));
+        // For a note from another staff, the clef is the one at its position in the layer it crosses into
+        const LayerElement *clefElement = element;
+        if (element->m_crossLayer) {
+            noteLayer = element->m_crossLayer;
+            clefElement = noteLayer->GetAtPos(element->GetDrawingX());
+        }
+        const int noteLocation = PitchInterface::CalcLoc(note, noteLayer, clefElement);
+        const int noteBottom = noteLocation - ((stemDir == STEMDIRECTION_down) ? 7 : 1);
+        const int noteTop = noteLocation + ((stemDir == STEMDIRECTION_up) ? 7 : 1);
+        return (top > noteBottom) && (bottom < noteTop);
+    };
+
+    for (const Object *object : layer->GetLayerElementsForTimeSpanOf(this, true)) {
+        const LayerElement *element = vrv_cast<const LayerElement *>(object);
+        if (element->GetAlignment()->GetTime() != this->GetAlignment()->GetTime()) continue;
+        if (element->Is(NOTE) && coversNote(vrv_cast<const Note *>(element), element)) return true;
+        if (element->Is(CHORD) && (vrv_cast<const Chord *>(element)->GetVisible() != BOOLEAN_false)) {
+            for (const Object *note : element->FindAllDescendantsByType(NOTE)) {
+                if (coversNote(vrv_cast<const Note *>(note), element)) return true;
+            }
+        }
+        if (element->Is(REST)) {
+            const Rest *rest = vrv_cast<const Rest *>(element);
+            // Rests later in the document don't have their location yet. They will avoid this one.
+            if (!Object::IsPreOrdered(rest, this)) continue;
+            // Two layers can share a rest
+            if ((rest->GetRestGlyph() == this->GetRestGlyph()) && (rest->GetDots() == this->GetDots())
+                && (rest->GetDrawingLoc() == location)) {
+                continue;
+            }
+            const auto [restBottom, restTop] = rest->GetVerticalExtent(rest->GetDrawingLoc());
+            if ((top > restBottom) && (bottom < restTop)) return true;
+        }
+    }
     return false;
+}
+
+int Rest::GetClosestFreeLocation(const Layer *layer, int location) const
+{
+    // Touching only a stem is no reason to move
+    if (!this->CoversOtherLayers(layer, location, false)) return location;
+
+    // Two steps at a time, so that a rest on a line stays on one
+    const int farthest = 20;
+    for (int distance = 2; distance <= farthest; distance += 2) {
+        if (!this->CoversOtherLayers(layer, location + distance, true)) return location + distance;
+        if (!this->CoversOtherLayers(layer, location - distance, true)) return location - distance;
+    }
+    return location;
 }
 
 int Rest::GetOptimalLayerLocation(const Staff *staff, const Layer *layer, int defaultLocation) const

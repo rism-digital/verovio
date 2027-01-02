@@ -103,6 +103,11 @@ public:
     int GetOptimalLayerLocation(const Staff *staff, const Layer *layer, int defaultLocation) const;
 
     /**
+     * Get the closest location to the given one where the rest doesn't cover another layer
+     */
+    int GetClosestFreeLocation(const Layer *layer, int location) const;
+
+    /**
      * Update the rest location based on the input TransPitch
      */
     void UpdateFromTransLoc(const TransPitch &tp);
@@ -162,10 +167,20 @@ private:
         RestLayer layer, const std::pair<int, RestAccidental> &location, bool isTopLayer) const;
 
     /**
-     * Find whether there is correct number of rests for automatic placement and determine position of the rest
-     * (top/bottom) if there is.
+     * Find whether the rest belongs above or below the other layers that sound with it. Return false if there are none.
+     * With several other layers, only a rest in the top one, against notes on its own staff, has a side.
      */
     bool DetermineRestPosition(const Staff *staff, const Layer *layer, bool &isTopLayer) const;
+
+    /**
+     * Get the bottom and the top of the rest, in locations, if it is drawn at the given one
+     */
+    std::pair<double, double> GetVerticalExtent(int location) const;
+
+    /**
+     * Whether a rest at this location would cover a note or rest that starts at the same time in another layer
+     */
+    bool CoversOtherLayers(const Layer *layer, int location, bool includeStems) const;
 
 public:
     //
