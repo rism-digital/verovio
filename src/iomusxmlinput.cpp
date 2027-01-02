@@ -3451,7 +3451,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                     }
                 }
                 else {
-                    m_alterAccids[pitchAlter].clear();
+                    std::vector<musicxml::Accidental> staffAccids;
                     for (Object *object : accids) {
                         Accid *accid = vrv_cast<Accid *>(object);
                         // skip musica ficta
@@ -3460,9 +3460,11 @@ void MusicXmlInput::ReadMusicXmlNote(
                         if (Att::AccidentalGesturalToWritten(ges) != accid->GetAccid()) {
                             accid->SetAccidGes(ges);
                         }
-                        m_alterAccids[pitchAlter].push_back(
+                        staffAccids.push_back(
                             musicxml::Accidental(accid->GetAccid(), accid->GetGlyphName(), accid->GetGlyphAuth()));
                     }
+                    // a note with only musica ficta does not change the accidentals of the following notes
+                    if (!staffAccids.empty()) m_alterAccids[pitchAlter] = staffAccids;
                 }
             }
         }
